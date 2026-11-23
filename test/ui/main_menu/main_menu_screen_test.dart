@@ -370,10 +370,11 @@ void main() {
       expect(agenda, findsOneWidget);
       Finder inAgenda(Finder f) => find.descendant(of: agenda, matching: f);
 
-      // Jam berjalan HH.MM.SS (V2.1) dan tanggal hari ini.
+      // Jam berjalan HH.MM tanpa detik (keputusan pemilik project
+      // 2026-11-23; V2.1 HH.MM.SS) dan tanggal hari ini.
       final clock = inAgenda(
         find.byWidgetPredicate(
-          (w) => w is Text && RegExp(r'^\d\d\.\d\d\.\d\d$').hasMatch(w.data!),
+          (w) => w is Text && RegExp(r'^\d\d\.\d\d$').hasMatch(w.data!),
         ),
       );
       expect(clock, findsOneWidget);
@@ -472,14 +473,14 @@ void main() {
       expect(tester.getSize(clockIn).height, greaterThanOrEqualTo(52));
       expect(find.textContaining('berhasil'), findsNothing);
 
-      // Jam diperbarui tiap detik: Timer (waktu palsu tes) membaca
+      // Jam mengikuti waktu nyata: Timer (waktu palsu tes) membaca
       // DateTime.now() (waktu nyata), jadi keduanya dimajukan.
-      final before = clockText();
+      final before = DateTime.now();
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 1100)),
       );
       await tester.pump(const Duration(seconds: 1));
-      expect(clockText(), isNot(before));
+      expect(clockText(), anyOf(formatHm(before), formatHm(DateTime.now())));
       handle.dispose();
     },
   );

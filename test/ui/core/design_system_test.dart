@@ -850,24 +850,30 @@ void main() {
       ),
     );
 
-    testWidgets('V2.1: menempel, putih, tepi atas hairline, tanpa bayangan', (
-      tester,
-    ) async {
+    testWidgets('mengambang (2026-11-15): jarak dari tepi, radius lg, '
+        'tepi hairline, bayangan', (tester) async {
+      tester.view.padding = const FakeViewPadding(bottom: 48); // gesture bar
+      addTearDown(tester.view.reset);
       await tester.pumpWidget(nav());
       final bar = find.byType(MooverBottomNavigation);
-      final rect = tester.getRect(bar);
+      final material = find
+          .descendant(of: bar, matching: find.byType(Material))
+          .first;
+      final rect = tester.getRect(material);
       final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
-      expect(rect.left, 0);
-      expect(rect.right, screen.width);
-      expect(rect.bottom, screen.height);
-      final material = tester.widget<Material>(
-        find.descendant(of: bar, matching: find.byType(Material)).first,
-      );
-      expect(material.color, MooverColors.surface);
-      expect(material.elevation, 0);
+      final inset = tester.view.padding.bottom / tester.view.devicePixelRatio;
+      expect(rect.left, MooverSpace.lg);
+      expect(rect.right, screen.width - MooverSpace.lg);
+      // Di atas gesture bar, bukan menempel di bawah.
+      expect(rect.bottom, screen.height - inset - MooverSpace.md);
+      final m = tester.widget<Material>(material);
+      expect(m.color, MooverColors.surface);
       expect(
-        material.shape,
-        const Border(top: BorderSide(color: MooverColors.hairline)),
+        m.shape,
+        RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(MooverRadius.lg),
+          side: const BorderSide(color: MooverColors.hairline),
+        ),
       );
       expect(
         find.descendant(
@@ -879,7 +885,7 @@ void main() {
                 (w.decoration as BoxDecoration).boxShadow != null,
           ),
         ),
-        findsNothing,
+        findsOneWidget,
       );
     });
 

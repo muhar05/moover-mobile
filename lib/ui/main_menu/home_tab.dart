@@ -87,7 +87,8 @@ class _HomeTabState extends State<_HomeTab> {
               }
               return MooverAgendaCard(
                 date: formatDate(_now),
-                clock: formatClock(_now),
+                // Tanpa detik (keputusan pemilik project 2026-11-23).
+                clock: formatHm(_now),
                 tripCount: todayTrips().length,
                 clockInStatus: inAt == null
                     ? 'Belum clock-in hari ini.'

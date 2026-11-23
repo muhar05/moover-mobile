@@ -4,8 +4,10 @@ import '../themes/theme.dart';
 
 typedef MooverNavItem = ({String label, IconData icon, IconData selectedIcon});
 
-/// Navigasi bawah Moover (V2.1, 2026-10-10): bar putih menempel di bawah,
-/// tepi atas hairline, tanpa bayangan. Tab aktif: pill blueTint 56×30 di
+/// Navigasi bawah Moover: bar putih mengambang (keputusan pemilik project
+/// 2026-11-15, menggantikan bar menempel V2.1): jarak 16 samping dan 12 di
+/// atas gesture bar/safe area, radius lg, tepi hairline, bayangan halus.
+/// Tab aktif: pill blueTint 56×30 di
 /// ikon (primary 6,67:1), label primary w800 (7,59:1); tak aktif textMuted
 /// w600 (6,13:1).
 /// Label dibatasi 130% seperti NavigationBar M3 agar empat tab muat di layar
@@ -27,33 +29,58 @@ class MooverBottomNavigation extends StatelessWidget {
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : const Duration(milliseconds: 200);
-    return Material(
-      color: MooverColors.surface,
-      shape: const Border(top: BorderSide(color: MooverColors.hairline)),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          // V2.1: 6 atas, 8 samping, 12 bawah (+ safe area).
-          padding: const EdgeInsets.fromLTRB(
-            MooverSpace.sm,
-            6,
-            MooverSpace.sm,
-            MooverSpace.md,
+    final radius = BorderRadius.circular(MooverRadius.lg);
+    return SafeArea(
+      top: false,
+      // Padding di dalam SafeArea: jarak bawah ditambahkan di atas gesture
+      // bar, bukan tertelan olehnya.
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          MooverSpace.lg,
+          MooverSpace.sm,
+          MooverSpace.lg,
+          MooverSpace.md,
+        ),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            boxShadow: [
+              BoxShadow(
+                color: MooverColors.text.withValues(alpha: 0.08),
+                blurRadius: 24,
+                offset: const Offset(0, 8),
+              ),
+            ],
           ),
-          child: MediaQuery.withClampedTextScaling(
-            maxScaleFactor: 1.3,
-            child: Row(
-              children: [
-                for (final (i, item) in items.indexed)
-                  Expanded(
-                    child: _NavButton(
-                      item: item,
-                      selected: i == selectedIndex,
-                      duration: duration,
-                      onTap: () => onSelected(i),
-                    ),
-                  ),
-              ],
+          child: Material(
+            color: MooverColors.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: radius,
+              side: const BorderSide(color: MooverColors.hairline),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              // 6 atas-bawah (V2.1 atas 6), 8 samping.
+              padding: const EdgeInsets.symmetric(
+                horizontal: MooverSpace.sm,
+                vertical: 6,
+              ),
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.3,
+                child: Row(
+                  children: [
+                    for (final (i, item) in items.indexed)
+                      Expanded(
+                        child: _NavButton(
+                          item: item,
+                          selected: i == selectedIndex,
+                          duration: duration,
+                          onTap: () => onSelected(i),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),

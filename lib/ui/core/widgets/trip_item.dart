@@ -4,17 +4,9 @@ import '../themes/theme.dart';
 import 'route_timeline.dart';
 import 'status_badge.dart';
 
-/// Kartu trip V2.1 (2026-10-10): kartu putih bertepi hairline (tema Card),
-/// kolom waktu 54dp (ikut skala teks) dengan garis pemisah, lalu badge
-/// (+ "Berikutnya" bila [next]), tujuan, penumpang (opsional, muted 6,13:1 di
-/// putih). Dibaca TalkBack sebagai satu item.
-/// Tujuan mengikuti V2.1 (keputusan pemilik project 2026-10-10): dengan
-/// [origin] = rute [MooverRouteTimeline] (Riwayat); tanpa [origin] = nama
-/// tempat tebal + [address] muted maks. 2 baris (Jadwal hari ini, Home V2.1).
-/// ponytail: pemisah V2 putus-putus diganti garis solid hairline; tambahkan
-/// CustomPainter bila diminta. Chip "NEXT" V2 dipindah ke kolom kanan
-/// sebagai badge info: "Berikutnya" tidak muat di kolom 54dp.
-/// [onTap]: kartu bisa diketuk (buka S07); null = hanya tampil.
+/// Kartu trip V2.1 (pemilik project 2026-10-10); penumpang muted 6,13:1.
+/// Dengan [origin] = [MooverRouteTimeline], tanpa = tempat + [address].
+/// ponytail: pemisah solid (bukan putus-putus V2), "NEXT" jadi badge kanan.
 class MooverTripItem extends StatelessWidget {
   const MooverTripItem({
     super.key,
@@ -48,15 +40,13 @@ class MooverTripItem extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            // V2.1: 14 14 14 16.
             padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
             child: IntrinsicHeight(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 14,
                 children: [
-                  // 54 isi (V2.1) + 8 jarak ke garis; ikut skala teks agar
-                  // "09.30" tidak terpotong di tengah angka.
+                  // 54 + 8 (V2.1), ikut skala teks agar "09.30" tak terpotong.
                   Container(
                     width: MediaQuery.textScalerOf(context).scale(62),
                     padding: const EdgeInsets.only(right: MooverSpace.sm),
@@ -100,7 +90,6 @@ class MooverTripItem extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             spacing: MooverSpace.xs,
                             children: [
-                              // V2.1: 15/w800.
                               Text(
                                 destination,
                                 semanticsLabel: 'Ke $destination',

@@ -39,9 +39,7 @@ void main() {
         reason: label,
       );
     }
-    // Avatar dari nama yang diberikan (inisial, maks. 2, huruf besar).
     expect(find.text('NU'), findsOneWidget);
-    // Tanpa aksi edit: field dan tombol tidak ada.
     expect(find.byType(TextField), findsNothing);
     expect(find.byType(FilledButton), findsNothing);
     expect(find.text('Mengubah data profil belum tersedia.'), findsOneWidget);

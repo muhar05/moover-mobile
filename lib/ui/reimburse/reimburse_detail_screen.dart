@@ -12,8 +12,7 @@ import 'reimburse_store.dart';
 /// Format D4 tanpa hari: "8 Okt 2026".
 String shortDate(DateTime d) => formatDate(d).split(', ').last;
 
-/// Buka S15 baru/ajukan ulang; setelah tersimpan beri tahu tanpa klaim
-/// "berhasil" (D10: belum dikonfirmasi server).
+/// Buka S15; setelah tersimpan beri tahu tanpa "berhasil" (D10).
 Future<void> openReimburseForm(
   BuildContext context, {
   Reimbursement? resubmit,
@@ -37,10 +36,9 @@ Future<void> openReimburseForm(
     );
 }
 
-/// S16 Detail & Timeline Reimburse (KAK §5.1.16, §6.4). Usulan aktif.
-/// Data dari SQLite perangkat (keputusan pemilik project 2026-10-14).
-/// ponytail: bukti transfer contoh tanpa file; buka gambar/PDF bukti
-/// menyusul saat API U22 Terverifikasi. Notifikasi status: Q-T2.
+/// S16 Detail & Timeline Reimburse (KAK §5.1.16, §6.4). Usulan aktif;
+/// SQLite perangkat (pemilik project 2026-10-14). Notifikasi status: Q-T2.
+/// ponytail: bukti transfer tanpa file; buka bukti saat U22 Terverifikasi.
 class ReimburseDetailScreen extends StatelessWidget {
   const ReimburseDetailScreen({super.key, required this.id});
 
@@ -252,7 +250,6 @@ class RejectionNote extends StatelessWidget {
   }
 }
 
-/// Satu tahap timeline: titik tone status + garis ke tahap berikutnya.
 class _Step extends StatelessWidget {
   const _Step(this.entry, {required this.last});
 

@@ -12,14 +12,13 @@ import '../core/widgets/spread.dart';
 import '../core/widgets/widgets.dart';
 import '../main_menu/main_menu_screen.dart' show formatDate;
 import '../main_menu/mock_data.dart';
-import '../time_log/time_log_screen.dart' show formatHm;
+import '../time_log/time_log_screen.dart' show formatDuration, formatHm;
 
 part 'active_trip_screen.dart';
 part 'location_picker_screen.dart';
 part 'trip_history_screen.dart';
 
-/// Buka trip: S08 bila trip ini sedang berjalan, S07 bila Terjadwal, selain
-/// itu (sudah diakhiri/dibatalkan) S13.
+/// Buka trip: berjalan → S08, Terjadwal → S07, selain itu S13.
 void openTrip(BuildContext context, Trip trip) {
   final active = activeTrip.value;
   Navigator.of(context).push(
@@ -33,10 +32,8 @@ void openTrip(BuildContext context, Trip trip) {
   );
 }
 
-/// Alasan pembatalan dari V2.1 "Trip detail". Alasan wajib mengikuti mock
-/// web; daftar alasan dan wajib/tidaknya Perlu konfirmasi (Q-B3, K9).
-/// ponytail: "Alasan lain" tanpa isian teks; tambah TextField saat Q-B3
-/// diputuskan.
+/// Alasan batal V2.1; daftar + wajib Perlu konfirmasi (Q-B3, K9).
+/// ponytail: "Alasan lain" tanpa isian; tambah TextField saat Q-B3.
 const cancelReasons = [
   'Penumpang membatalkan',
   'Jadwal berubah',
@@ -44,13 +41,9 @@ const cancelReasons = [
   'Alasan lain',
 ];
 
-/// S07 Detail Daily Task (KAK §5.1.4), gaya V2.1 "Trip detail". Keputusan
-/// pemilik project 2026-10-13 (belum di DESIGN.md): Start/Cancel Trip
-/// disimulasikan di memori, tanpa server (D10: tanpa klaim berhasil).
-/// Start tidak mensyaratkan clock-in, sama dengan mock web: Perlu konfirmasi
-/// (Q-B2).
-/// ponytail: jarak/estimasi/lalu lintas V2.1 belum ada (sumber rute Q-T6;
-/// OSM tanpa data lalu lintas); nama penumpang belum ada di data mock.
+/// S07 Detail Daily Task (KAK §5.1.4). Start/Cancel disimulasikan (pemilik
+/// project 2026-10-13); Start tanpa clock-in Perlu konfirmasi (Q-B2).
+/// ponytail: lalu lintas V2.1 belum ada (Q-T6).
 class TripDetailScreen extends StatelessWidget {
   const TripDetailScreen({super.key, required this.trip});
 
@@ -137,9 +130,9 @@ class TripDetailScreen extends StatelessWidget {
               ),
             ),
           ),
-          if (trip.passengers case final passengers?) ...[
+          if (_Passengers.has(trip)) ...[
             const SizedBox(height: MooverSpace.md),
-            _Passengers(passengers),
+            _Passengers(trip),
           ],
         ],
       ),
@@ -344,83 +337,140 @@ class _CancelSheetState extends State<_CancelSheet> {
   }
 }
 
-/// Jumlah penumpang (V2.1 kartu penumpang, tanpa foto/nama).
+/// Penumpang (KAK §5.1.4–5.1.5): jumlah lalu nama + divisi.
 class _Passengers extends StatelessWidget {
-  const _Passengers(this.passengers);
+  const _Passengers(this.trip);
 
-  final String passengers;
+  final Trip trip;
+
+  static bool has(Trip t) =>
+      tripPassengers.containsKey(t.number) || t.passengers != null;
 
   @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: MooverSpace.lg,
-        vertical: 14, // V2.1
-      ),
-      child: Row(
-        spacing: MooverSpace.md,
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: MooverColors.blueTint,
-              borderRadius: BorderRadius.circular(14), // V2.1
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final list = tripPassengers[trip.number];
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: MooverSpace.lg,
+          vertical: 14, // V2.1
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: MooverSpace.md,
+          children: [
+            Row(
+              spacing: MooverSpace.md,
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: MooverColors.blueTint,
+                    borderRadius: BorderRadius.circular(14), // V2.1
+                  ),
+                  child: const Icon(
+                    LucideIcons.users,
+                    color: MooverColors.primary,
+                  ),
+                ),
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      list == null
+                          ? trip.passengers!
+                          : '${list.length} penumpang',
+                      style: textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-            child: const Icon(LucideIcons.users, color: MooverColors.primary),
-          ),
-          Expanded(
-            child: Text(
-              passengers,
-              style: Theme.of(context).textTheme.titleSmall
-                  ?.copyWith(fontWeight: FontWeight.w800),
-            ),
-          ),
-        ],
+            for (final p in list ?? const <Passenger>[])
+              // Sejajar dengan teks jumlah (ikon 44 + jarak 12).
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 56),
+                child: MergeSemantics(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        p.name,
+                        style: textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        p.division,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: MooverColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
-/// Titik rute trip: jemput, lalu tujuan berurutan (S09); null = trip tanpa
-/// titik peta.
+/// Titik rute: jemput lalu tujuan (S09); null = tanpa titik peta.
 List<LatLng>? routeOf(Trip t) => switch (tripPoints[t.number]) {
   (final origin, _) => [origin, for (final s in stopsOf(t)) ?s.point],
   null => null,
 };
 
-/// Peta rute jemput → tujuan (Leaflet/OSM, KAK §9.2) untuk S07/S08/S11. Peta
-/// dekoratif bagi pembaca layar: asal, tujuan, dan alamat sudah ada sebagai
-/// teks di layar. Tile gagal dimuat → catatan di atas peta, detail teks tetap
-/// tampil (DESIGN.md S07).
-/// Garis mengikuti jalan dari [fetchRoute] (permintaan pemilik project
-/// 2026-10-14); gagal/offline → garis lurus.
-/// ponytail: peta statis (tanpa geser/zoom, tanpa posisi GPS); lokasi driver
-/// saat izin GPS diputuskan (Q-T4/Q-T5).
-/// Tile OSM publik hanya untuk demo (kebijakan tile.openstreetmap.org); untuk
-/// produksi butuh tile server sendiri/penyedia: Belum ditentukan.
+/// Peta rute (OSM, KAK §9.2), dekoratif bagi pembaca layar. Rute jalan dari
+/// [fetchRoute] (2026-10-14), offline = garis lurus. [fullScreen] S08
+/// (pemilik project 2026-11-24). ponytail: tanpa GPS (Q-T4/Q-T5); tile OSM
+/// publik hanya demo, produksi Belum ditentukan.
 class RouteMap extends StatefulWidget {
-  const RouteMap(this.points, {super.key, required this.height})
-    : assert(points.length > 1);
+  const RouteMap(
+    this.points, {
+    super.key,
+    required this.height,
+    this.fullScreen = false,
+    this.padding = const EdgeInsets.all(MooverSpace.xxl),
+    this.controller,
+    this.onTap,
+    this.onRoute,
+  }) : assert(points.length > 1);
 
-  /// Jemput, lalu tujuan berurutan. Berubah = beri key baru (rute dimuat di
-  /// initState).
+  /// Jemput, lalu tujuan. Berubah = key baru (rute dimuat di initState).
   final List<LatLng> points;
   final double height;
+  final bool fullScreen;
+  final EdgeInsets padding;
+
+  /// Kamera dari luar (S08: fokus ke rute saat ini).
+  final MapController? controller;
+
+  /// Ketuk peta (S08: fokus peta).
+  final VoidCallback? onTap;
+
+  /// Rute jalan tiba (S08: total rute di panel).
+  final ValueChanged<RoadRoute>? onRoute;
 
   @override
   State<RouteMap> createState() => _RouteMapState();
 }
 
-/// Geometri rute jalan melewati semua titik; null = tidak ada. Tes
-/// menggantinya.
-/// ponytail: server demo OSRM publik langsung dari HP (maks. 1
-/// permintaan/detik, tidak untuk produksi); ganti dengan rute lewat backend
-/// (Q-T6).
-@visibleForTesting
-Future<List<LatLng>?> Function(List<LatLng>) fetchRoute = _osrm;
+/// Rute jalan: geometri, jarak (meter), dan durasi (detik).
+typedef RoadRoute = ({List<LatLng> line, num meters, num seconds});
 
-Future<List<LatLng>?> _osrm(List<LatLng> points) async => routeFromOsrm(
+/// Rute jalan melewati semua titik; null = tidak ada. Tes menggantinya.
+/// ponytail: OSRM publik hanya demo; ganti rute lewat backend (Q-T6).
+@visibleForTesting
+Future<RoadRoute?> Function(List<LatLng>) fetchRoute = _osrm;
+
+Future<RoadRoute?> _osrm(List<LatLng> points) async => routeFromOsrm(
   await getJson(
     Uri.https(
       'router.project-osrm.org',
@@ -433,17 +483,41 @@ Future<List<LatLng>?> _osrm(List<LatLng> points) async => routeFromOsrm(
 
 /// Rute pertama dari respons OSRM (GeoJSON: [lng, lat]); lainnya null.
 @visibleForTesting
-List<LatLng>? routeFromOsrm(Object? json) => switch (json) {
+RoadRoute? routeFromOsrm(Object? json) => switch (json) {
   {
-    'routes': [{'geometry': {'coordinates': final List<Object?> coords}}, ...],
-  } =>
-    [
-      for (final c in coords)
-        if (c case [final num lng, final num lat, ...])
-          LatLng(lat.toDouble(), lng.toDouble()),
+    'routes': [
+      {
+        'geometry': {'coordinates': final List<Object?> coords},
+        'distance': final num meters,
+        'duration': final num seconds,
+      },
+      ...,
     ],
+  } =>
+    (
+      line: [
+        for (final c in coords)
+          if (c case [final num lng, final num lat, ...])
+            LatLng(lat.toDouble(), lng.toDouble()),
+      ],
+      meters: meters,
+      seconds: seconds,
+    ),
   _ => null,
 };
+
+/// Estimasi D4: "25 mnt", "1 j 5 mnt"; jarak "850 m", "12,4 km".
+@visibleForTesting
+(String, String) routeSummary(RoadRoute r) {
+  final minutes = (r.seconds / 60).ceil().clamp(1, 1 << 30);
+  final time = minutes < 60
+      ? '$minutes mnt'
+      : '${minutes ~/ 60} j${minutes % 60 == 0 ? '' : ' ${minutes % 60} mnt'}';
+  final distance = r.meters < 1000
+      ? '${r.meters.round()} m'
+      : '${(r.meters / 1000).toStringAsFixed(1).replaceAll('.', ',')} km';
+  return (time, distance);
+}
 
 /// GET JSON (Nominatim, OSRM); bukan 200 → null.
 Future<Object?> getJson(Uri uri) async {
@@ -460,15 +534,16 @@ Future<Object?> getJson(Uri uri) async {
 
 class _RouteMapState extends State<RouteMap> {
   bool _failed = false;
-  List<LatLng>? _road;
+  RoadRoute? _road;
 
   @override
   void initState() {
     super.initState();
     fetchRoute(widget.points).timeout(const Duration(seconds: 8)).then(
       (road) {
-        if (mounted && road != null && road.length > 1) {
+        if (mounted && road != null && road.line.length > 1) {
           setState(() => _road = road);
+          widget.onRoute?.call(road);
         }
       },
       onError: (_) {}, // offline / timeout: garis lurus
@@ -478,9 +553,15 @@ class _RouteMapState extends State<RouteMap> {
   @override
   Widget build(BuildContext context) {
     final points = widget.points;
-    final line = _road ?? points;
+    final line = _road?.line ?? points;
+    final full = widget.fullScreen;
+    final padding = widget.padding;
+    final summary = switch (_road) {
+      final road? when full => routeSummary(road),
+      _ => null,
+    };
     return ClipRRect(
-      borderRadius: BorderRadius.circular(MooverRadius.card),
+      borderRadius: BorderRadius.circular(full ? 0 : MooverRadius.card),
       child: SizedBox(
         height: widget.height,
         child: Stack(
@@ -489,16 +570,22 @@ class _RouteMapState extends State<RouteMap> {
               child: FlutterMap(
                 // Dibuat ulang saat rute jalan tiba agar kamera memuat rute.
                 key: ValueKey(_road != null),
+                mapController: widget.controller,
                 options: MapOptions(
+                  onTap: widget.onTap == null
+                      ? null
+                      : (_, _) => widget.onTap!(),
                   initialCameraFit: CameraFit.coordinates(
                     coordinates: [...line, ...points],
-                    padding: const EdgeInsets.all(MooverSpace.xxl),
+                    padding: padding,
                     // Jemput = tujuan: luas nol, zoom tak hingga.
                     maxZoom: 18,
                   ),
                   backgroundColor: MooverColors.blueTint,
-                  interactionOptions: const InteractionOptions(
-                    flags: InteractiveFlag.none,
+                  interactionOptions: InteractionOptions(
+                    flags: full
+                        ? InteractiveFlag.all & ~InteractiveFlag.rotate
+                        : InteractiveFlag.none,
                   ),
                 ),
                 children: [
@@ -532,7 +619,6 @@ class _RouteMapState extends State<RouteMap> {
                           ),
                         ),
                       ),
-                      // Tujuan antara (S09) lebih kecil dari tujuan akhir.
                       for (final (i, p) in points.indexed.skip(1))
                         Marker(
                           point: p,
@@ -547,18 +633,79 @@ class _RouteMapState extends State<RouteMap> {
                                 : MooverColors.primary,
                           ),
                         ),
+                      // Label waktu di pin tujuan akhir; putih 14,9:1.
+                      if (summary case (final time, _))
+                        Marker(
+                          point: points.last,
+                          width: 96,
+                          height: 36 + 32,
+                          alignment: Alignment.topCenter,
+                          child: Column(
+                            children: [
+                              DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: MooverColors.navy,
+                                  borderRadius: BorderRadius.circular(
+                                    MooverRadius.sm,
+                                  ),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: MooverSpace.sm,
+                                    vertical: MooverSpace.xs,
+                                  ),
+                                  child: Text(
+                                    '± $time',
+                                    textScaler: TextScaler.noScaling,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelMedium
+                                        ?.copyWith(
+                                          color: MooverColors.surface,
+                                          fontWeight: FontWeight.w700,
+                                          fontFeatures: tabularFigures,
+                                        ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                     ],
                   ),
-                  _osmAttribution(context),
+                  Padding(
+                    padding: EdgeInsets.only(bottom: full ? padding.bottom : 0),
+                    child: _osmAttribution(context),
+                  ),
                 ],
               ),
             ),
-            if (_failed) _mapError(context),
+            if (_failed) _mapError(context, top: full ? padding.top : null),
           ],
         ),
       ),
     );
   }
+}
+
+/// Baris label–nilai (sheet End Trip, panel S08).
+Widget _infoRow(BuildContext context, String label, String value) {
+  final textTheme = Theme.of(context).textTheme;
+  return MergeSemantics(
+    child: spread(
+      Text(
+        label,
+        style: textTheme.bodyMedium?.copyWith(color: MooverColors.textMuted),
+      ),
+      Text(
+        value,
+        style: textTheme.bodyMedium?.copyWith(
+          fontWeight: FontWeight.w600,
+          fontFeatures: tabularFigures,
+        ),
+      ),
+    ),
+  );
 }
 
 /// Tile OSM publik (lihat batasan di [RouteMap]).
@@ -588,8 +735,8 @@ Widget _osmAttribution(BuildContext context) => Align(
 );
 
 /// Catatan di atas peta saat tile gagal dimuat (di dalam Stack).
-Widget _mapError(BuildContext context) => Positioned(
-  top: MooverSpace.sm,
+Widget _mapError(BuildContext context, {double? top}) => Positioned(
+  top: top ?? MooverSpace.sm,
   left: MooverSpace.sm,
   right: MooverSpace.sm,
   child: Center(

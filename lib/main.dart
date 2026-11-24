@@ -6,7 +6,7 @@ import 'ui/core/themes/theme.dart';
 import 'ui/splash/splash_screen.dart';
 
 void main() {
-  // Lisensi OFL font yang dibundel, agar tampil di halaman lisensi aplikasi.
+  // Lisensi OFL font yang dibundel.
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks([
       'Plus Jakarta Sans',
@@ -23,8 +23,7 @@ class MainApp extends StatelessWidget {
     return MaterialApp(
       title: 'Moover',
       theme: mooverTheme(),
-      // ponytail: Splash belum mengecek sesi (menunggu kontrak sesi); selalu
-      // lanjut ke Landing.
+      // ponytail: belum cek sesi (tunggu kontrak sesi); selalu Landing.
       home: const SplashScreen(),
     );
   }

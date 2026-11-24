@@ -21,8 +21,7 @@ Widget app({double textScale = 1}) => MaterialApp(
   home: const AttendanceScreen(),
 );
 
-/// Kanal paket camera (implementasi bawaan di tes): satu kamera depan.
-/// [create] melempar = izin ditolak; [calls] mencatat nama metode.
+/// Kanal camera palsu: 1 kamera depan; [create] melempar = izin ditolak.
 List<String> fakeCamera(
   WidgetTester tester, {
   Object? Function()? create,
@@ -77,7 +76,7 @@ List<String> fakeCamera(
   return calls;
 }
 
-/// Lembar bawah bisa di luar layar tes (800×600): gulir dulu, lalu ketuk.
+/// Lembar bawah bisa di luar layar 800×600: gulir dulu.
 Future<void> tapText(WidgetTester tester, String text) async {
   await tester.ensureVisible(find.text(text));
   await tester.pump();
@@ -109,13 +108,12 @@ void main() {
     final calls = fakeCamera(tester);
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
-    // Di dalam layar app (bukan aplikasi kamera bawaan), kamera depan.
+    // Kamera di dalam app (bukan app kamera bawaan), kamera depan.
     expect(find.byType(CameraPreview), findsOneWidget);
     expect(calls, contains('create:front'));
     expect(find.textContaining('Foto diambil'), findsNothing);
     expect(primary(tester).onPressed, isNull);
 
-    // Preview memenuhi kotak kamera; oval panduan di tengah, di dalamnya.
     final preview = tester.getRect(
       find
           .ancestor(
@@ -170,7 +168,6 @@ void main() {
     expect(calls.last, 'dispose');
     expect(primary(tester).onPressed, isNotNull);
 
-    // Ulangi: kamera dibuka lagi.
     await tapText(tester, 'Ulangi');
     await tester.pumpAndSettle();
     expect(find.byType(CameraPreview), findsOneWidget);
@@ -193,13 +190,12 @@ void main() {
     const msg =
         'Kamera tidak dapat dibuka. Izinkan akses kamera, lalu coba lagi.';
     expect(find.text(msg), findsOneWidget);
-    // Amber di bidang kamera (putih 8% di atas navy).
     final bg = Color.alphaBlend(const Color(0x14FFFFFF), MooverColors.navy);
     expect(
       contrast(tester.widget<Text>(find.text(msg)).style!.color!, bg),
       greaterThanOrEqualTo(4.5),
     );
-    // Ketuk tombol jepret = buka kamera lagi (mis. setelah izin diberikan).
+    // Jepret = buka kamera lagi (mis. setelah izin diberikan).
     deny = false;
     await tester.tap(find.byTooltip('Ambil foto'));
     await tester.pumpAndSettle();

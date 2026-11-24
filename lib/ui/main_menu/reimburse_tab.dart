@@ -1,10 +1,7 @@
 part of 'main_menu_screen.dart';
 
-/// S14 Daftar Reimburse (KAK §5.1.16), gaya disamakan dengan tab Trip V2.1
-/// (V2.1 tidak punya layar reimburse): judul di Ground, kartu navy aksi
-/// Ajukan, filter status, lalu kartu per pengajuan. Usulan aktif. Ajukan →
-/// S15, kartu → S16; data SQLite perangkat (keputusan pemilik project
-/// 2026-10-14).
+/// S14 Daftar Reimburse (KAK §5.1.16), gaya tab Trip V2.1. Usulan aktif.
+/// Data SQLite perangkat (pemilik project 2026-10-14).
 class _ReimburseTab extends StatefulWidget {
   const _ReimburseTab();
 
@@ -59,7 +56,6 @@ class _ReimburseTabState extends State<_ReimburseTab> {
             onRetry: reimburseStore.load,
           )
         else if (all == null)
-          // D10: skeleton saat memuat.
           Semantics(
             label: 'Memuat pengajuan',
             child: Column(
@@ -105,9 +101,8 @@ class _ReimburseTabState extends State<_ReimburseTab> {
   }
 }
 
-/// Kartu navy aksi Ajukan (pola kartu trip tambahan V2.1). Putih di navy
-/// 14,5:1, sky 9,54:1, label navy di cyan 8,63:1, ikon cyan di bidang putih
-/// 8% (#1A3869) 6,9:1.
+/// Kartu navy aksi Ajukan. Putih 14,5:1, sky 9,54:1, label navy di cyan
+/// 8,63:1, ikon cyan 6,9:1.
 class _SubmitCard extends StatelessWidget {
   const _SubmitCard();
 

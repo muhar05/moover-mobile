@@ -4,12 +4,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../themes/theme.dart';
 import 'road_illustration.dart';
 
-/// Kartu navy "Butuh trip tambahan?" di tab Trip (V2.1 Trip tab, keputusan
-/// pemilik project 2026-10-10). [available] = driver sudah clock-in
-/// (keputusan 2026-10-10; definisi Available Q-B1/K2 belum di DESIGN.md):
-/// tombol tambah trip memanggil [onAdd]; selain itu diganti petunjuk
-/// clock-in. Teks putih di navy 14,5:1, sky 9,54:1; label navy di cyan
-/// 8,63:1.
+/// Kartu "Butuh trip tambahan?" (V2.1, 2026-10-10). [available] = sudah
+/// clock-in (Q-B1/K2 belum di DESIGN.md), selain itu petunjuk clock-in.
+/// Putih di navy 14,5:1, sky 9,54:1; label navy di cyan 8,63:1.
 class MooverExtraTripCard extends StatelessWidget {
   const MooverExtraTripCard({
     super.key,
@@ -26,7 +23,7 @@ class MooverExtraTripCard extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: MooverColors.navy,
-        // V2.1: 26, di antara lg (24) dan kartu; komposisi optik kartu hero.
+        // V2.1: 26, komposisi optik kartu hero.
         borderRadius: BorderRadius.circular(26),
       ),
       child: Padding(
@@ -74,8 +71,7 @@ class MooverExtraTripCard extends StatelessWidget {
                 label: const Text('Tambah trip baru'),
               )
             else
-              // Bukan tombol: driver belum Available. Sky di bidang putih 8%
-              // (#1A3869) 7,6:1.
+              // Bukan tombol: belum Available. Sky di #1A3869 7,6:1.
               Container(
                 constraints: const BoxConstraints(minHeight: 52),
                 alignment: Alignment.center,

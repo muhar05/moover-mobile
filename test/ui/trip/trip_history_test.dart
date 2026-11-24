@@ -40,7 +40,6 @@ void main() {
     expect(numbers(filterTrips(tripHistory)), [
       for (final t in tripHistory) t.number,
     ]);
-    // Asal, tujuan, dan nomor; tanpa beda huruf besar/kecil.
     expect(numbers(filterTrips(tripHistory, query: ' BANDARA ')), [
       'TRP-20261008-0003',
     ]);
@@ -63,7 +62,6 @@ void main() {
       numbers(filterTrips(tripHistory, status: 'Selesai', query: 'cabang')),
       isEmpty,
     );
-    // Batas akhir ikut dihitung: trip setelahnya tidak masuk.
     final oct7 = DateTimeRange(
       start: DateTime(2026, 10, 7),
       end: DateTime(2026, 10, 7),
@@ -92,7 +90,6 @@ void main() {
       'Kantor Cabang (contoh)',
       'Kantor Pusat (contoh)',
     ]);
-    // Jumlah di chip mengikuti kata kunci (V2.1).
     expect(find.text('Semua 2'), findsOneWidget);
     expect(find.text('Selesai 0'), findsOneWidget);
 
@@ -110,7 +107,6 @@ void main() {
       isEmpty,
     );
 
-    // Tombol hapus pencarian hanya saat ada isian.
     expect(find.byTooltip('Hapus pencarian'), findsNothing);
     await tester.enterText(find.byType(TextField), 'bandara');
     await tester.pumpAndSettle();
@@ -147,7 +143,6 @@ void main() {
     );
     expect(find.text('TRP-20261008-0003'), findsOneWidget);
     expect(find.text('Selesai'), findsOneWidget);
-    // Bintang dekoratif; nilai dibaca dari teks.
     expect(
       tester.getSemantics(find.text('Feedback penumpang')),
       isSemantics(
@@ -232,7 +227,6 @@ void main() {
       await tester.pumpWidget(app(home: const TripHistoryScreen()));
       expect(find.text('9 Okt 2026'), findsOneWidget);
       expect(find.text('Semua 5'), findsOneWidget);
-      // Riwayat = rute asal → tujuan, tanpa alamat.
       final first = tester.widget<MooverTripItem>(
         find.byType(MooverTripItem).first,
       );
@@ -250,8 +244,6 @@ void main() {
       expect(find.text('09.40 WIB'), findsOneWidget);
       expect(find.text('2 penumpang'), findsOneWidget);
 
-      // Trip Terjadwal tidak masuk riwayat; yang selesai dibuka ke S13
-      // juga dari Beranda.
       await tester.pageBack();
       await tester.pumpAndSettle();
       tripStatus.value = {ended.number: waitingFeedback};

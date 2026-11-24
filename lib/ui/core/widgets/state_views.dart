@@ -18,8 +18,7 @@ class ErrorView extends StatelessWidget {
   );
 }
 
-/// Disetujui (D10): satu kalimat; aksi hanya jika relevan.
-/// Ikon + teks: Usulan aktif (UD3).
+/// Disetujui (D10): satu kalimat; ikon + teks Usulan aktif (UD3).
 class EmptyView extends StatelessWidget {
   const EmptyView({
     super.key,
@@ -69,9 +68,7 @@ class _StateMessage extends StatelessWidget {
   }
 }
 
-/// Disetujui (D10): skeleton saat loading. Statis karena animasi loading
-/// Belum ditentukan. Disembunyikan dari pembaca layar; layar pemanggil
-/// bertanggung jawab memberi label "Memuat".
+/// Disetujui (D10): skeleton statis (animasi Belum ditentukan), tanpa semantik.
 class SkeletonBox extends StatelessWidget {
   const SkeletonBox({super.key, this.width, required this.height});
 

@@ -7,23 +7,15 @@ import '../core/themes/theme.dart';
 import '../core/widgets/widgets.dart';
 import '../main_menu/main_menu_screen.dart';
 
-// MOCK/DEMO: kredensial hardcode sementara, bukan autentikasi. Tidak ada
-// server, token, atau sesi tersimpan.
+// MOCK/DEMO: kredensial hardcode, bukan autentikasi.
 // ponytail: hapus saat login AP (API_CONTRACT U1) Terverifikasi.
 const demoEmployeeId = 'DEMO001';
 const demoPassword = 'demo1234';
 const demoDriverName = 'Driver Demo';
 
-/// S02 Login (DESIGN.md §6.3, Usulan aktif). Employee ID + kata sandi; akun
-/// dibuat admin (KAK §5.1.1).
-///
-/// Mengikuti halaman Login V2.1 (keputusan pemilik project 2026-10-10, belum
-/// di DESIGN.md planning): header navy + watermark, kartu form menumpang,
-/// tombol Login di footer. Trade-off yang disetujui: tanpa tab Register
-/// (registrasi lewat admin), Work email, Remember me, dan Forgot password
-/// (Q-B8 Perlu konfirmasi); "Contact support" diganti "Akun dibuat oleh
-/// admin."; aturan minimal 8 karakter tidak dibuat (aturan belum ada); tepi
-/// input Slate, bukan #D5DCE7 (gagal 3:1, D9).
+/// S02 Login (§6.3, Usulan aktif; V2.1 pemilik project 2026-10-10). Akun
+/// dari admin (KAK §5.1.1); tanpa Register, lupa sandi (Q-B8 Perlu
+/// konfirmasi). Tepi input Slate, bukan #D5DCE7 (gagal 3:1, D9).
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -48,22 +40,19 @@ class _LoginScreenState extends State<LoginScreen> {
   void _submit() {
     setState(() => _message = null);
     if (!_formKey.currentState!.validate()) return;
-    // MOCK/DEMO. ponytail: ganti dengan panggilan login + state akun nonaktif
-    // / tanpa koneksi saat kontrak backend (U1) Terverifikasi.
+    // MOCK/DEMO. ponytail: ganti dengan login sungguhan saat U1 Terverifikasi.
     if (_employeeId.text.trim() != demoEmployeeId ||
         _password.text != demoPassword) {
       setState(() => _message = 'Employee ID atau kata sandi salah.');
       return;
     }
-    // Hapus Landing dan Login dari stack: Back dari Main Menu menutup app.
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute<void>(builder: (_) => const MainMenuScreen()),
       (_) => false,
     );
   }
 
-  /// MOCK/DEMO, hanya build debug/profile (permintaan pemilik project
-  /// 2026-10-10). ponytail: hapus bersama kredensial demo.
+  /// MOCK/DEMO debug/profile (pemilik project 2026-10-10). ponytail: hapus.
   void _fillDemo() {
     _employeeId.text = demoEmployeeId;
     _password.text = demoPassword;
@@ -82,7 +71,7 @@ class _LoginScreenState extends State<LoginScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Header navy V2.1: padding 52 24 64 (52 ≈ status bar + 20).
+              // Header navy V2.1 (52 ≈ status bar + 20).
               ColoredBox(
                 color: MooverColors.navy,
                 child: Stack(
@@ -187,7 +176,6 @@ class _LoginScreenState extends State<LoginScreen> {
                       margin: const EdgeInsets.symmetric(
                         horizontal: MooverSpace.lg,
                       ),
-                      // V2.1: 6 18 20 + padding form 20; tanpa tab Register.
                       padding: const EdgeInsets.fromLTRB(18, 26, 18, 20),
                       decoration: BoxDecoration(
                         color: MooverColors.surface,
@@ -224,7 +212,6 @@ class _LoginScreenState extends State<LoginScreen> {
             ],
           ),
         ),
-        // V2.1 footer: putih, garis atas, tombol 56.
         bottomNavigationBar: DecoratedBox(
           decoration: const BoxDecoration(
             color: MooverColors.surface,
@@ -248,8 +235,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Widget _form(TextTheme textTheme) {
-    // V2.1: label 13/700 di atas kotak isian, jarak 6. Digabung dengan
-    // field-nya agar TalkBack membaca label + isian sebagai satu kontrol.
+    // Label + isian digabung: TalkBack membaca satu kontrol.
     Widget field(String label, Widget input) => MergeSemantics(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -275,7 +261,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
     return Form(
       key: _formKey,
-      // Pesan validasi hilang saat field diperbaiki.
       autovalidateMode: AutovalidateMode.onUserInteractionIfError,
       child: AutofillGroup(
         child: Column(

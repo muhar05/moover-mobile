@@ -40,6 +40,34 @@ void main() {
     expect(formatRupiah(1234567), 'Rp 1.234.567');
   });
 
+  testWidgets('S15 gaya isian = Login: label di atas, ikon kiri, tanpa '
+      'label mengambang (2026-11-24)', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(theme: mooverTheme(), home: const ReimburseFormScreen()),
+    );
+    await tester.pumpAndSettle();
+    final decorations = [
+      for (final f in tester.widgetList<TextField>(
+        find.byType(TextField, skipOffstage: false),
+      ))
+        f.decoration!,
+      for (final d in tester.widgetList<InputDecorator>(
+        find.descendant(
+          of: find.byWidgetPredicate((w) => w is DropdownButtonFormField),
+          matching: find.byType(InputDecorator),
+          skipOffstage: false,
+        ),
+      ))
+        d.decoration,
+    ];
+    expect(decorations, hasLength(5)); // 3 isian + 2 pilihan
+    for (final d in decorations) {
+      expect(d.labelText, isNull);
+      expect(d.prefixIcon, isNotNull);
+    }
+    expect(find.byType(MooverField, skipOffstage: false), findsNWidgets(5));
+  });
+
   testWidgets('S14: seed SQLite, nomor, urutan terbaru, filter', (
     tester,
   ) async {
@@ -50,7 +78,6 @@ void main() {
       ))
         w.number,
     ];
-    // Beranda (reimburse terakhir) + 4 di tab.
     expect(numbers, [
       'RMB-202610-0004',
       'RMB-202610-0004',
@@ -71,7 +98,7 @@ void main() {
     await tap(tester, find.text('Ajukan reimburse'));
     expect(find.byType(ReimburseFormScreen), findsOneWidget);
 
-    // Semua wajib kecuali trip; foto nota juga.
+    // Semua wajib kecuali trip, termasuk foto nota.
     await tap(tester, find.text('Kirim pengajuan'));
     for (final e in [
       'Pilih kategori.',
@@ -88,22 +115,25 @@ void main() {
     expect(contrast(err, MooverColors.surface), greaterThanOrEqualTo(4.5));
     expect(find.byType(ReimburseFormScreen), findsOneWidget);
 
-    await tap(tester, find.text('Kategori'));
+    // Ketuk kotak pilihan (teks petunjuk tidak menerima ketukan).
+    await tap(
+      tester,
+      find.byWidgetPredicate(
+        (w) => w is DropdownButtonFormField<ReimburseCategory>,
+      ),
+    );
     await tap(tester, find.text('BBM').last);
-    // Hanya angka (formatter).
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'Nominal'),
-      '1a5000',
+    Finder labeled(String label) => find.descendant(
+      of: find.widgetWithText(MooverField, label),
+      matching: find.byType(TextFormField),
     );
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'Keterangan'),
-      'Isi bensin uji',
-    );
+    await tester.enterText(labeled('Nominal'), '1a5000');
+    await tester.enterText(labeled('Keterangan'), 'Isi bensin uji');
     await tap(tester, find.text('Simulasi tanpa kamera'));
     expect(find.text('Foto nota contoh'), findsOneWidget);
     await tap(tester, find.text('Kirim pengajuan'));
 
-    // Kembali ke S14; D10: tanpa "berhasil".
+    // D10: tanpa "berhasil".
     expect(find.byType(ReimburseFormScreen), findsNothing);
     final now = DateTime.now();
     final number =
@@ -117,7 +147,6 @@ void main() {
     expect(item(number), findsWidgets);
     expect(find.text('Rp 15.000'), findsWidgets);
 
-    // Tersimpan di SQLite: muat ulang dari DB.
     await reimburseStore.load();
     final saved = reimburseStore.items!.firstWhere((r) => r.number == number);
     expect(saved.draft.amount, 15000);
@@ -133,7 +162,6 @@ void main() {
     expect(find.text('Parkir di Kantor Cabang (contoh)'), findsOneWidget);
     expect(find.text('Bukti transfer'), findsOneWidget);
     expect(find.text('Nominal transfer'), findsOneWidget);
-    // Timeline terbaru dulu: Dibayar, Disetujui, Diajukan; waktu + pelaku.
     final labels = find.descendant(
       of: find.byType(ListView),
       matching: find.textContaining(RegExp(r'^(Diajukan|Disetujui|Dibayar)$')),
@@ -156,11 +184,9 @@ void main() {
         'Foto nota buram, nominal tidak terbaca. Unggah ulang foto nota.';
     await openTab(tester);
     await tap(tester, item('RMB-202610-0001').last);
-    // Catatan di atas rincian + di timeline.
     expect(find.text(note), findsNWidgets(2));
     await tap(tester, find.text('Perbaiki & ajukan ulang'));
 
-    // S15 ajukan ulang: catatan di atas form, isian lama terisi.
     expect(find.text('Ajukan ulang'), findsOneWidget);
     expect(find.text(note), findsOneWidget);
     expect(
@@ -174,7 +200,6 @@ void main() {
     );
     await tap(tester, find.text('Kirim ulang'));
 
-    // Kembali ke S16: Diajukan, tanpa tombol ajukan ulang; riwayat tolak tetap.
     expect(find.byType(ReimburseDetailScreen), findsOneWidget);
     expect(find.text('Rp 70.000'), findsOneWidget);
     expect(find.text('Perbaiki & ajukan ulang'), findsNothing);
@@ -231,8 +256,7 @@ void main() {
     expect(tester.takeException(), isNull);
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-    // Kirim di akhir isi yang digulir (S15 form panjang), bukan bar bawah.
-    // Gulir bertahap sampai Kirim: overflow tiap baris form ikut tertangkap.
+    // Kirim di akhir isi; gulir bertahap agar overflow tertangkap.
     for (
       var i = 0;
       i < 40 && find.text('Kirim ulang').evaluate().isEmpty;

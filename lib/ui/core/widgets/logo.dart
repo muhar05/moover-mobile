@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Logo Moover. File dipilih pemilik project (2026-10-09):
-/// `assets/brand/moover-logo.png`.
+/// Logo Moover (dipilih pemilik project 2026-10-09).
 class MooverLogo extends StatelessWidget {
   const MooverLogo({super.key, required this.height});
 
@@ -15,8 +14,7 @@ class MooverLogo extends StatelessWidget {
   );
 }
 
-/// Tanda loop Moover sebagai watermark dekoratif header navy (V2.1,
-/// 2026-10-10): `assets/brand/moover-mark.png`. Tidak dibaca pembaca layar.
+/// Watermark loop Moover untuk header navy (V2.1, 2026-10-10). Dekoratif.
 class MooverMark extends StatelessWidget {
   const MooverMark({super.key, required this.opacity});
 

@@ -4,14 +4,9 @@ import '../themes/theme.dart';
 
 typedef MooverNavItem = ({String label, IconData icon, IconData selectedIcon});
 
-/// Navigasi bawah Moover: bar putih mengambang (keputusan pemilik project
-/// 2026-11-15, menggantikan bar menempel V2.1): jarak 16 samping dan 12 di
-/// atas gesture bar/safe area, radius lg, tepi hairline, bayangan halus.
-/// Tab aktif: pill blueTint 56×30 di
-/// ikon (primary 6,67:1), label primary w800 (7,59:1); tak aktif textMuted
-/// w600 (6,13:1).
-/// Label dibatasi 130% seperti NavigationBar M3 agar empat tab muat di layar
-/// 320dp; teks konten tetap mengikuti skala OS. Reduced motion: tanpa animasi.
+/// Navigasi bawah mengambang (pemilik project 2026-11-15). Aktif: ikon
+/// 6,67:1, label w800 7,59:1; tak aktif w600 6,13:1. Label maks. 130% agar
+/// 4 tab muat di 320dp. Reduced motion: tanpa animasi.
 class MooverBottomNavigation extends StatelessWidget {
   const MooverBottomNavigation({
     super.key,
@@ -32,8 +27,7 @@ class MooverBottomNavigation extends StatelessWidget {
     final radius = BorderRadius.circular(MooverRadius.lg);
     return SafeArea(
       top: false,
-      // Padding di dalam SafeArea: jarak bawah ditambahkan di atas gesture
-      // bar, bukan tertelan olehnya.
+      // Padding di dalam SafeArea: jarak bawah di atas gesture bar.
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
           MooverSpace.lg,
@@ -60,7 +54,6 @@ class MooverBottomNavigation extends StatelessWidget {
             ),
             clipBehavior: Clip.antiAlias,
             child: Padding(
-              // 6 atas-bawah (V2.1 atas 6), 8 samping.
               padding: const EdgeInsets.symmetric(
                 horizontal: MooverSpace.sm,
                 vertical: 6,
@@ -142,7 +135,6 @@ class _NavButton extends StatelessWidget {
                   child: Text(
                     item.label,
                     maxLines: 1,
-                    // labelSmall 11sp (V2.1).
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
                       fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                       color: color,

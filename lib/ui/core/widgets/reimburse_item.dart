@@ -4,10 +4,8 @@ import '../themes/theme.dart';
 import 'spread.dart';
 import 'status_badge.dart';
 
-/// Kartu pengajuan reimburse (dipakai di Beranda dan tab Reimburse): ikon
-/// kategori, kategori + nominal, tanggal + badge status. Kartu sendiri seperti
-/// [MooverTripItem]; dibaca TalkBack sebagai satu item. [number] nomor
-/// reimburse (S14); [onTap] buka detail (S16), null = hanya tampil.
+/// Kartu pengajuan reimburse (Beranda, tab Reimburse), satu item TalkBack.
+/// [number]: nomor S14; [onTap]: buka S16, null = hanya tampil.
 class MooverReimburseItem extends StatelessWidget {
   const MooverReimburseItem({
     super.key,
@@ -43,7 +41,7 @@ class MooverReimburseItem extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // V2.1: tile ikon 40, radius 12, blueTint (ikon primary 6,67:1).
+                // V2.1: tile ikon blueTint (ikon primary 6,67:1).
                 ExcludeSemantics(
                   child: Container(
                     width: 40,

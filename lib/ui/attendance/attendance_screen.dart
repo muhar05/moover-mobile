@@ -14,17 +14,10 @@ import '../main_menu/main_menu_screen.dart' show formatClock, formatDate;
 import '../main_menu/mock_data.dart' show Punch;
 import '../time_log/time_log_screen.dart' show shiftEnd;
 
-/// S04 Absensi: clock-in dengan foto + lokasi + waktu (KAK §5.1.2, §6.1),
-/// gaya V2.1 "Clock in". Keputusan pemilik project 2026-10-11 (belum di
-/// DESIGN.md): clock-in disimulasikan di aplikasi, lokasi MOCK. Kamera
-/// tampil di dalam bingkai wajah (paket camera, disetujui pemilik project
-/// 2026-10-14), bukan aplikasi kamera bawaan; diuji di HP Android.
-/// Tidak ada server (API U5 masih Usulan): "Kirim" hanya menutup layar dan
-/// mengembalikan waktu clock-in ke pemanggil, tanpa klaim berhasil (D10).
-/// ponytail: latar V2.1 #0B1220 diganti navy (token yang ada); garis oval
-/// putus-putus + garis pindai beranimasi diganti oval garis penuh.
-/// [clockOut]: layar yang sama untuk clock-out (KAK §6.1: foto + lokasi +
-/// waktu juga wajib), keputusan pemilik project 2026-10-13.
+/// S04 Absensi: clock-in/out foto + lokasi + waktu (KAK §5.1.2, §6.1).
+/// Simulasi, lokasi MOCK (pemilik project 2026-10-11); [clockOut] 2026-10-13;
+/// kamera in-app 2026-10-14. Tanpa server (U5): tanpa klaim berhasil (D10).
+/// ponytail: latar navy dan oval garis penuh, bukan pindai animasi V2.1.
 class AttendanceScreen extends StatefulWidget {
   const AttendanceScreen({super.key, this.clockOut = false});
 
@@ -39,7 +32,6 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   DateTime _now = DateTime.now();
   late final Timer _timer;
 
-  /// Waktu foto diambil; null = belum ada foto.
   DateTime? _shotAt;
 
   /// File foto kamera; null bersama [_shotAt] = foto simulasi (emulator).
@@ -47,7 +39,6 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   String? _error;
   bool _busy = false;
 
-  /// Preview kamera; null = belum siap, gagal, atau sudah ada foto.
   CameraController? _camera;
 
   @override
@@ -69,8 +60,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     super.dispose();
   }
 
-  // Kamera dilepas saat app ke latar belakang (dipakai app lain), lalu
-  // dibuka lagi saat kembali bila belum ada foto.
+  // Kamera dilepas saat app ke latar, dibuka lagi bila belum ada foto.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.inactive) {
@@ -112,8 +102,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       setState(() => _camera = camera);
     } on Exception {
       await camera?.dispose();
-      // ponytail: tombol ke Pengaturan perangkat (S04, Usulan aktif) butuh
-      // dependency baru; tambahkan saat penanganan izin diputuskan.
+      // ponytail: tombol Pengaturan (S04) butuh dependency; tunggu izin.
       if (mounted) {
         setState(
           () => _error = 'Kamera tidak dapat dibuka. Izinkan akses kamera, lalu coba lagi.',
@@ -169,8 +158,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
         backgroundColor: MooverColors.navy,
-        // Tinggi layar cukup: area kamera mengisi sisa; tidak cukup (320dp,
-        // teks 200%): seluruh isi digulir.
+        // Layar cukup: kamera mengisi sisa; 320dp/teks 200%: semua digulir.
         body: CustomScrollView(
           slivers: [
             SliverFillRemaining(
@@ -220,8 +208,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                     ),
                   ),
                   Expanded(
-                    // Koreksi pemilik project 2026-10-14: preview memenuhi
-                    // kotak kamera, oval hanya panduan wajah di tengahnya.
+                    // Pemilik project 2026-10-14: preview penuh, oval panduan.
                     child: Container(
                       constraints: const BoxConstraints(minHeight: 280),
                       margin: const EdgeInsets.fromLTRB(
@@ -293,8 +280,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     );
   }
 
-  /// Bingkai wajah (panduan) di atas preview. V2.1 180×228, diperkecil agar
-  /// tombol Kirim muat tanpa gulir di layar ±830dp (Pixel 4).
+  /// Bingkai wajah, diperkecil dari V2.1 agar Kirim muat tanpa gulir.
   static const _oval = SizedBox(
     width: 140,
     height: 176,
@@ -305,10 +291,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     ),
   );
 
-  /// Petunjuk, galat, dan tombol di bawah kotak kamera. [scrim]: preview
-  /// tampil di belakangnya, jadi diberi lapisan [_scrimColor] (pudar di
-  /// atas) agar teks terbaca di atas gambar apa pun, termasuk putih penuh
-  /// (kontras diuji). Tanpa preview: bidang kamera #1A3869, sky 7,6:1.
+  /// Petunjuk + tombol. [scrim]: lapisan agar teks terbaca di atas preview
+  /// (diuji); tanpa preview sky 7,6:1.
   Widget _controls(
     BuildContext context,
     DateTime? shot, {
@@ -370,8 +354,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                 if (shot == null) ...[
                   IconButton(
                     tooltip: 'Ambil foto',
-                    // Nonaktif selama kamera disiapkan; setelah galat,
-                    // ketuk = buka kamera lagi.
+                    // Nonaktif saat kamera siap-siap; galat: buka lagi.
                     onPressed: _camera == null && _error == null
                         ? null
                         : _takePhoto,
@@ -393,8 +376,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                       ),
                     ),
                   ),
-                  // Emulator tanpa kamera: foto diganti tanda simulasi.
-                  // Tidak ada di build release.
+                  // Emulator tanpa kamera: simulasi, tidak ada di release.
                   if (!kReleaseMode)
                     TextButton(
                       onPressed: () {
@@ -426,11 +408,9 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   }
 }
 
-/// Lapisan di bawah teks/tombol saat preview tampil (navy 85%).
 const _scrimColor = Color(0xD906275C);
 
-/// Preview kamera memenuhi bingkai (dipotong, rasio tetap). Dekoratif bagi
-/// pembaca layar: petunjuk ada di teks bawahnya.
+/// Preview kamera memenuhi bingkai (dipotong). Dekoratif bagi TalkBack.
 class _Preview extends StatelessWidget {
   const _Preview(this.camera);
 
@@ -450,8 +430,7 @@ class _Preview extends StatelessWidget {
   );
 }
 
-/// Foto selfie bulat bertepi cyan + tanda centang (V2.1). [path] null =
-/// foto simulasi (emulator).
+/// Foto selfie bulat bertepi cyan (V2.1). [path] null = simulasi.
 class _Photo extends StatelessWidget {
   const _Photo({required this.path, required this.kind});
 
@@ -510,8 +489,7 @@ class _Photo extends StatelessWidget {
   }
 }
 
-/// Lembar putih bawah: tanggal + jam berjalan, jam operasional, lokasi
-/// MOCK, [warning] opsional, lalu [action].
+/// Lembar bawah: waktu, lokasi MOCK, [warning] opsional, [action].
 class _Sheet extends StatelessWidget {
   const _Sheet({required this.now, this.warning, required this.action});
 
@@ -569,9 +547,8 @@ class _Sheet extends StatelessWidget {
                 ],
               ),
             ),
-            // MOCK/DEMO: lokasi simulasi, belum GPS (keputusan pemilik
-            // project 2026-10-11). Radius area kantor: Belum ditentukan,
-            // jadi tidak ada klaim "di dalam area".
+            // MOCK/DEMO lokasi (pemilik project 2026-10-11). Radius
+            // kantor Belum ditentukan: tanpa klaim "di dalam area".
             MergeSemantics(
               child: Container(
                 padding: const EdgeInsets.all(14), // V2.1

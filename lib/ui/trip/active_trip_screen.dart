@@ -1,28 +1,72 @@
 part of 'trip_detail_screen.dart';
 
-/// S08 Active Trip (KAK §5.1.5), layar penuh tanpa bottom nav (UD1), gaya
-/// V2.1 "Active trip". Back kembali ke Beranda tanpa mengakhiri trip (UD1).
-/// Simulasi tanpa server (keputusan pemilik project 2026-10-13).
-/// ponytail: peta tanpa posisi driver; ETA, jarak, dan lalu lintas V2.1
-/// belum ada (sumber rute Q-T6, GPS hilang Q-T4/Q-T5).
-/// S09 Tambah tujuan seperti "add stops" Google Maps (keputusan pemilik
-/// project 2026-10-14, Q-B4): tujuan baru di akhir daftar, dipilih lewat
-/// [LocationPickerScreen] yang sama dengan S11 (bukan bottom sheet DESIGN.md
-/// S09, agar search bar ikut). Tujuan antara ditandai "Tiba" berurutan;
-/// tujuan terakhir tiba saat End Trip.
-/// Alamat lengkap diketik manual, opsional, setelah titik dipilih
-/// (2026-10-14). Hapus/ubah urutan tujuan oleh driver tidak dibuat: keputusan
-/// pemesan + approval (keputusan pemilik project 2026-10-14).
-/// ponytail: End Trip tidak menunggu tujuan antara
-/// (aturannya Perlu konfirmasi); tambah bila diminta.
-class ActiveTripScreen extends StatelessWidget {
+/// S08 Active Trip (KAK §5.1.5), layar penuh (UD1), simulasi (2026-10-13).
+/// Panel tetap ringkas/detail 90%, tanpa geser (pemilik project 2026-11-24).
+/// S09 tambah tujuan "add stops" (2026-10-14, Q-B4).
+/// ponytail: tanpa GPS (Q-T4/Q-T5/Q-T6), fokus = segmen rute. End Trip
+/// tidak menunggu tujuan antara (Perlu konfirmasi).
+class ActiveTripScreen extends StatefulWidget {
   const ActiveTripScreen({super.key, required this.active});
 
   final ActiveTrip active;
 
   @override
+  State<ActiveTripScreen> createState() => _ActiveTripScreenState();
+}
+
+class _ActiveTripScreenState extends State<ActiveTripScreen>
+    with SingleTickerProviderStateMixin {
+  final _map = MapController();
+
+  /// Detail naik/turun dari dasar layar seperti sheet, tanpa pudar
+  /// (pemilik project 2026-11-24).
+  late final _slide = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 300),
+  );
+  RoadRoute? _road;
+
+  /// Panel detail terbuka; false = ringkas.
+  bool _detail = false;
+
+  /// Perkiraan tinggi panel ringkas, untuk memas rute di atasnya.
+  static const _compactSize = 0.3;
+
+  ActiveTrip get active => widget.active;
+
+  @override
+  void dispose() {
+    _slide.dispose();
+    _map.dispose();
+    super.dispose();
+  }
+
+  void _setDetail(bool open) {
+    setState(() => _detail = open);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _slide.value = open ? 1 : 0;
+    } else if (open) {
+      _slide.forward();
+    } else {
+      _slide.reverse();
+    }
+  }
+
+  /// Fokus peta: detail ditutup, kamera ke segmen rute saat ini.
+  void _focusMap(List<LatLng> segment, EdgeInsets padding) {
+    _setDetail(false);
+    _map.fitCamera(
+      CameraFit.coordinates(
+        coordinates: segment,
+        padding: padding,
+        maxZoom: 17,
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: tripStops,
+    listenable: Listenable.merge([tripStops, tripReports]),
     builder: (context, _) => _build(context),
   );
 
@@ -37,176 +81,333 @@ class ActiveTripScreen extends StatelessWidget {
       final i => i,
     };
     final points = routeOf(trip);
-    return Scaffold(
-      body: ListView(
-        padding: EdgeInsets.zero,
-        children: [
-          // Area peta V2.1. Tanpa titik peta: teks muted di blueTint 5,58:1.
-          Container(
-            color: MooverColors.blueTint,
-            padding: EdgeInsets.fromLTRB(
-              MooverSpace.lg,
-              MediaQuery.paddingOf(context).top + MooverSpace.sm,
-              MooverSpace.lg,
-              MooverSpace.xl,
+    // Segmen saat ini: titik terakhir yang dilewati → tujuan saat ini.
+    final segment = <LatLng>[
+      ?(current == 0 ? null : stops[current - 1].point) ?? points?.first,
+      ?stops[current].point,
+    ];
+    final top = MediaQuery.paddingOf(context).top;
+    // Tujuan saat ini + Tiba (posisi ringkas, keputusan 2026-11-24).
+    final currentStop = Card(
+      child: Padding(
+        padding: const EdgeInsets.all(MooverSpace.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: MooverSpace.md,
+          children: [
+            MergeSemantics(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 2,
+                children: [
+                  // V2.1 "CURRENT DESTINATION": tag live 6,9:1.
+                  Text(
+                    stops.length > 1
+                        ? 'Tujuan saat ini · ${current + 1} dari '
+                              '${stops.length}'
+                        : 'Tujuan saat ini',
+                    style: textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: StatusTone.live.foreground,
+                    ),
+                  ),
+                  Text(
+                    stops[current].name,
+                    style: textTheme.titleSmall?.copyWith(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  if (stops[current].address case final address?)
+                    Text(address, style: muted),
+                  if (_road case final road?)
+                    Text(
+                      switch (routeSummary(road)) {
+                        (final time, final distance) =>
+                          'Total rute ± $time · $distance',
+                      },
+                      style: muted?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: tabularFigures,
+                      ),
+                    ),
+                ],
+              ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: MooverSpace.lg,
+            if (current < last)
+              OutlinedButton.icon(
+                onPressed: () => arriveAt(trip, current),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: MooverColors.primary,
+                ),
+                icon: const Icon(LucideIcons.mapPinCheck),
+                label: const Text('Tiba di tujuan ini'),
+              ),
+          ],
+        ),
+      ),
+    );
+    // Back/gesture back: tutup detail dulu, baru keluar ke Beranda.
+    return PopScope(
+      canPop: !_detail,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _setDetail(false);
+      },
+      child: Scaffold(
+        body: LayoutBuilder(
+          builder: (context, box) {
+            // Detail sampai di bawah tombol atas + jarak (≈90% layar,
+            // pemilik project 2026-11-24): tidak menabrak Back/fokus.
+            final detailHeight =
+                box.maxHeight - (top + MooverSpace.sm + 48 + MooverSpace.md);
+            EdgeInsets above(double panel) => EdgeInsets.fromLTRB(
+              MooverSpace.xxl,
+              top + 48 + MooverSpace.xl,
+              MooverSpace.xxl,
+              panel + MooverSpace.lg,
+            );
+            final compactGuess = box.maxHeight * _compactSize;
+            void focusMap() => _focusMap(
+              segment.length > 1 ? segment : points!,
+              above(compactGuess),
+            );
+            return Stack(
               children: [
-                Row(
-                  spacing: MooverSpace.md,
-                  children: [
-                    IconButton.filled(
-                      onPressed: () => Navigator.of(context).maybePop(),
-                      tooltip: 'Kembali ke Beranda',
-                      style: IconButton.styleFrom(
-                        backgroundColor: MooverColors.surface,
-                        foregroundColor: MooverColors.text,
-                      ),
-                      icon: const Icon(LucideIcons.arrowLeft),
-                    ),
-                    Flexible(
-                      child: Text(
-                        trip.number,
-                        style: textTheme.labelLarge?.copyWith(
-                          fontFeatures: tabularFigures,
+                Positioned.fill(
+                  child: points != null
+                      ? RouteMap(
+                          points,
+                          key: ValueKey(Object.hashAll(points)),
+                          height: box.maxHeight,
+                          fullScreen: true,
+                          padding: above(compactGuess),
+                          controller: _map,
+                          onTap: focusMap,
+                          onRoute: (r) => setState(() => _road = r),
+                        )
+                      // Tanpa titik peta: teks muted di blueTint 5,58:1.
+                      : GestureDetector(
+                          onTap: () => _setDetail(false),
+                          child: ColoredBox(
+                            color: MooverColors.blueTint,
+                            child: Padding(
+                              padding: EdgeInsets.only(
+                                top: top + 48 + MooverSpace.xl,
+                              ),
+                              child: Align(
+                                alignment: Alignment.topCenter,
+                                child: Text(
+                                  'Peta rute belum tersedia.',
+                                  textAlign: TextAlign.center,
+                                  style: muted,
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
+                ),
+                Positioned(
+                  top: top + MooverSpace.sm,
+                  left: MooverSpace.lg,
+                  child: IconButton.filled(
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    tooltip: _detail ? 'Tutup detail' : 'Kembali ke Beranda',
+                    style: IconButton.styleFrom(
+                      backgroundColor: MooverColors.surface,
+                      foregroundColor: MooverColors.text,
+                      side: const BorderSide(color: MooverColors.hairline),
                     ),
-                  ],
+                    icon: const Icon(LucideIcons.arrowLeft),
+                  ),
                 ),
                 if (points != null)
-                  RouteMap(
-                    points,
-                    key: ValueKey(Object.hashAll(points)),
-                    height: 240,
-                  )
-                else
-                  Text(
-                    'Peta rute belum tersedia.',
-                    textAlign: TextAlign.center,
-                    style: muted,
-                  ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              MooverSpace.screen,
-              MooverSpace.lg,
-              MooverSpace.screen,
-              MooverSpace.xl,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: MooverSpace.md,
-              children: [
-                // Ilustrasi 2D trip berjalan (permintaan pemilik project
-                // 2026-10-14), dekoratif; diam saat reduced motion.
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: MooverColors.navy,
-                    borderRadius: BorderRadius.circular(MooverRadius.card),
-                  ),
-                  child: const Padding(
-                    padding: EdgeInsets.all(MooverSpace.md),
-                    child: SizedBox(
-                      height: 96,
-                      child: MooverRoadIllustration(),
+                  Positioned(
+                    top: top + MooverSpace.sm,
+                    right: MooverSpace.lg,
+                    child: IconButton.filled(
+                      onPressed: focusMap,
+                      tooltip: 'Fokus ke rute saat ini',
+                      style: IconButton.styleFrom(
+                        backgroundColor: MooverColors.surface,
+                        foregroundColor: MooverColors.primary,
+                        side: const BorderSide(color: MooverColors.hairline),
+                      ),
+                      icon: const Icon(LucideIcons.locateFixed),
                     ),
                   ),
-                ),
-                spread(
-                  StatusBadge(label: onTrip.$1, tone: onTrip.$2),
-                  Text(
-                    'Mulai ${formatHm(active.startedAt)} WIB',
-                    style: muted?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      fontFeatures: tabularFigures,
-                    ),
-                  ),
-                ),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(MooverSpace.lg),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: MooverSpace.md,
-                      children: [
-                        MergeSemantics(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            spacing: 2,
-                            children: [
-                              // V2.1 "CURRENT DESTINATION": tag live 6,9:1.
-                              Text(
-                                stops.length > 1
-                                    ? 'Tujuan saat ini · ${current + 1} dari '
-                                          '${stops.length}'
-                                    : 'Tujuan saat ini',
-                                style: textTheme.labelMedium?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                  color: StatusTone.live.foreground,
-                                ),
-                              ),
-                              Text(
-                                stops[current].name,
-                                style: textTheme.titleSmall?.copyWith(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              if (stops[current].address case final address?)
-                                Text(address, style: muted),
-                            ],
+                AnimatedBuilder(
+                  animation: _slide,
+                  builder: (context, _) => Stack(
+                    children: [
+                      // Ringkas tetap di bawah detail sampai detail penuh.
+                      if (_slide.value < 1)
+                        Align(
+                          alignment: Alignment.bottomCenter,
+                          // Teks besar: ringkas dibatasi setinggi detail,
+                          // isinya di-scroll.
+                          child: ConstrainedBox(
+                            key: const ValueKey('compact'),
+                            constraints: BoxConstraints(
+                              maxHeight: detailHeight,
+                            ),
+                            child: _sheet(_compactPanel(context, currentStop)),
                           ),
                         ),
-                        if (current < last)
-                          OutlinedButton.icon(
-                            onPressed: () => arriveAt(trip, current),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: MooverColors.primary,
+                      if (_slide.value > 0)
+                        Align(
+                          alignment: Alignment.bottomCenter,
+                          child: FractionalTranslation(
+                            translation: Offset(
+                              0,
+                              1 - Curves.easeOutCubic.transform(_slide.value),
                             ),
-                            icon: const Icon(LucideIcons.mapPinCheck),
-                            label: const Text('Tiba di tujuan ini'),
+                            child: SizedBox(
+                              key: const ValueKey('detail'),
+                              height: detailHeight,
+                              child: _sheet(
+                                _detailPanel(context, trip, stops, currentStop),
+                              ),
+                            ),
                           ),
-                      ],
-                    ),
+                        ),
+                    ],
                   ),
                 ),
-                if (stops.length > 1) _Stops(stops),
-                if (trip.passengers case final passengers?)
-                  _Passengers(passengers),
               ],
-            ),
-          ),
-        ],
-      ),
-      bottomNavigationBar: _ActionBar(
-        children: [
-          Expanded(
-            child: OutlinedButton.icon(
-              onPressed: () => _addStop(context, stops),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: MooverColors.primary,
-              ),
-              icon: const Icon(LucideIcons.mapPinPlus),
-              label: const Text('Tujuan'),
-            ),
-          ),
-          Expanded(
-            flex: 2, // V2.1: 1fr 1.4fr
-            child: FilledButton.icon(
-              onPressed: () => _end(context),
-              icon: const Icon(LucideIcons.flag),
-              label: const Text('Akhiri trip'),
-            ),
-          ),
-        ],
+            );
+          },
+        ),
       ),
     );
   }
+
+  Widget _sheet(Widget content) => DecoratedBox(
+    decoration: const BoxDecoration(
+      color: MooverColors.background,
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(MooverRadius.lg),
+      ),
+      boxShadow: [BoxShadow(color: Color(0x1F0B1730), blurRadius: 24)],
+    ),
+    child: SafeArea(top: false, child: content),
+  );
+
+  /// Tujuan + Akhiri trip, di isi detail (pemilik project 2026-11-24).
+  Widget _actions(List<TripStop> stops) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: MooverSpace.xs),
+    child: Row(
+      spacing: 10, // V2.1
+      children: [
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: () => _addStop(context, stops),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: MooverColors.primary,
+            ),
+            icon: const Icon(LucideIcons.mapPinPlus),
+            label: const Text('Tujuan'),
+          ),
+        ),
+        Expanded(
+          flex: 2, // V2.1: 1fr 1.4fr
+          child: FilledButton.icon(
+            onPressed: () => _end(context),
+            icon: const Icon(LucideIcons.flag),
+            label: const Text('Akhiri trip'),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  /// Ringkas: status + Lihat detail, tujuan saat ini (+ Tiba, estimasi).
+  Widget _compactPanel(BuildContext context, Widget currentStop) =>
+      SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          MooverSpace.screen,
+          MooverSpace.sm,
+          MooverSpace.screen,
+          MooverSpace.md,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: MooverSpace.sm,
+          children: [
+            spread(
+              StatusBadge(label: onTrip.$1, tone: onTrip.$2),
+              TextButton.icon(
+                onPressed: () => _setDetail(true),
+                icon: const Icon(LucideIcons.chevronUp),
+                label: const Text('Lihat detail'),
+              ),
+            ),
+            currentStop,
+          ],
+        ),
+      );
+
+  /// Detail: judul + tutup tetap di atas, isi di-scroll.
+  Widget _detailPanel(
+    BuildContext context,
+    Trip trip,
+    List<TripStop> stops,
+    Widget currentStop,
+  ) => ListView(
+    // Judul ikut di-scroll: teks 200% di 320dp tetap muat.
+    padding: const EdgeInsets.fromLTRB(
+      MooverSpace.screen,
+      MooverSpace.sm,
+      MooverSpace.screen,
+      MooverSpace.lg,
+    ),
+    children: [
+      Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(
+                'Detail perjalanan',
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w800),
+              ),
+            ),
+          ),
+          IconButton(
+            onPressed: () => _setDetail(false),
+            tooltip: 'Tutup detail',
+            icon: const Icon(LucideIcons.chevronDown),
+          ),
+        ],
+      ),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: MooverSpace.md,
+        children: [
+          _panelHeader(context),
+          currentStop,
+          _actions(stops),
+          _TripInfo(active, road: _road),
+          if (stops.length > 1) _Stops(stops),
+          if (_Passengers.has(trip)) _Passengers(trip),
+          _ReportCard(trip),
+        ],
+      ),
+    ],
+  );
+
+  Widget _panelHeader(BuildContext context) => spread(
+    StatusBadge(label: onTrip.$1, tone: onTrip.$2),
+    Text(
+      'Mulai ${formatHm(active.startedAt)} WIB',
+      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+        color: MooverColors.textMuted,
+        fontWeight: FontWeight.w600,
+        fontFeatures: tabularFigures,
+      ),
+    ),
+  );
 
   /// S09: pilih titik (mulai dari tujuan terakhir), tambahkan di akhir.
   Future<void> _addStop(BuildContext context, List<TripStop> stops) async {
@@ -219,8 +420,7 @@ class ActiveTripScreen extends StatelessWidget {
       ),
     );
     if (picked == null || !context.mounted) return;
-    // Alamat lengkap opsional, diketik manual (2026-10-14). Batal = tujuan
-    // tidak ditambahkan.
+    // Alamat opsional (2026-10-14). Batal = tujuan tidak ditambahkan.
     var address = '';
     final ok = await showDialog<bool>(
       context: context,
@@ -233,16 +433,20 @@ class ActiveTripScreen extends StatelessWidget {
             spacing: MooverSpace.md,
             children: [
               Text(picked.name),
-              TextField(
-                autofocus: true,
-                maxLength:
-                    200, // disetujui pemilik project 2026-10-14 (sementara).
-                maxLines: null,
-                textCapitalization: TextCapitalization.sentences,
-                onChanged: (v) => address = v,
-                decoration: const InputDecoration(
-                  labelText: 'Alamat lengkap (opsional)',
-                  hintText: 'Nama jalan, nomor, gedung',
+              // Gaya isian Login (MooverField, 2026-11-24).
+              MooverField(
+                label: 'Alamat lengkap (opsional)',
+                child: TextField(
+                  autofocus: true,
+                  maxLength:
+                      200, // disetujui pemilik project 2026-10-14 (sementara).
+                  maxLines: null,
+                  textCapitalization: TextCapitalization.sentences,
+                  onChanged: (v) => address = v,
+                  decoration: const InputDecoration(
+                    hintText: 'Nama jalan, nomor, gedung',
+                    prefixIcon: Icon(LucideIcons.house),
+                  ),
                 ),
               ),
             ],
@@ -379,29 +583,14 @@ class _EndSheet extends StatefulWidget {
 }
 
 class _EndSheetState extends State<_EndSheet> {
-  // V2.1: centang "semua penumpang sudah turun" sebelum mengakhiri.
-  // Wajib/tidaknya Perlu konfirmasi (bukan aturan KAK).
+  // V2.1: centang penumpang turun; wajib/tidaknya Perlu konfirmasi.
   bool _dropped = false;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final trip = widget.active.trip;
-    Widget row(String label, String value) => MergeSemantics(
-      child: spread(
-        Text(
-          label,
-          style: textTheme.bodyMedium?.copyWith(color: MooverColors.textMuted),
-        ),
-        Text(
-          value,
-          style: textTheme.bodyMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-            fontFeatures: tabularFigures,
-          ),
-        ),
-      ),
-    );
+    Widget row(String label, String value) => _infoRow(context, label, value);
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         MooverSpace.screen,
@@ -471,12 +660,9 @@ class _EndSheetState extends State<_EndSheet> {
   }
 }
 
-/// S10 QR Feedback (KAK §5.1.7), layar penuh (UD1). Tidak ada judul
-/// "selesai/berhasil" (D10): trip diakhiri di simulasi, belum di server.
-/// QR asli (paket qr_flutter, disetujui pemilik project 2026-11-02).
-/// ponytail: isi QR sementara nomor trip saja, tanpa backend (keputusan
-/// 2026-11-02); link form feedback + keamanannya Perlu konfirmasi (Q-B5,
-/// Q-T3). Kecerahan layar dan buka ulang QR juga Q-B5/Q-T3.
+/// S10 QR Feedback (KAK §5.1.7), tanpa "berhasil" (D10).
+/// ponytail: isi QR = nomor trip (2026-11-02); link feedback, kecerahan,
+/// buka ulang Perlu konfirmasi (Q-B5, Q-T3).
 class QrFeedbackScreen extends StatelessWidget {
   const QrFeedbackScreen({super.key, required this.trip});
 
@@ -568,6 +754,272 @@ class QrFeedbackScreen extends StatelessWidget {
               onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst),
               child: const Text('Selesai'),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Info perjalanan panel S08 (2026-11-24); kendaraan mock (Q-B8).
+class _TripInfo extends StatelessWidget {
+  const _TripInfo(this.active, {required this.road});
+
+  final ActiveTrip active;
+  final RoadRoute? road;
+
+  @override
+  Widget build(BuildContext context) {
+    final elapsed = DateTime.now().difference(active.startedAt);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(MooverSpace.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: MooverSpace.sm,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                'Info perjalanan',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+            ),
+            if (road case final road?)
+              _infoRow(context, 'Total rute', switch (routeSummary(road)) {
+                (final time, final distance) => '± $time · $distance',
+              })
+            else
+              _infoRow(context, 'Total rute', 'Belum tersedia'),
+            _infoRow(context, 'Nomor trip', active.trip.number),
+            _infoRow(
+              context,
+              'Durasi',
+              elapsed.isNegative ? '–' : formatDuration(elapsed),
+            ),
+            _infoRow(
+              context,
+              'Kendaraan',
+              '${vehicle.model} · ${vehicle.plate}',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Kartu Lapor kendala; status "belum dikirim" (D10, tanpa server).
+class _ReportCard extends StatelessWidget {
+  const _ReportCard(this.trip);
+
+  final Trip trip;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final muted = textTheme.bodySmall?.copyWith(color: MooverColors.textMuted);
+    final reports = tripReports.value[trip.number] ?? const <TripReport>[];
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(MooverSpace.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: MooverSpace.md,
+          children: [
+            Semantics(
+              header: true,
+              child: Text('Kendala perjalanan', style: textTheme.titleSmall),
+            ),
+            Text(
+              'Laporkan ke admin bila ada masalah selama perjalanan.',
+              style: muted,
+            ),
+            for (final r in reports)
+              MergeSemantics(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    Text(
+                      '${r.category} · ${formatHm(r.at)}',
+                      style: textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: tabularFigures,
+                      ),
+                    ),
+                    Text(r.note, style: textTheme.bodySmall),
+                    if (r.reassign)
+                      Text(
+                        'Minta driver pengganti',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: StatusTone.err.foreground,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    Text(
+                      'Tercatat di simulasi (belum dikirim ke server).',
+                      style: muted,
+                    ),
+                  ],
+                ),
+              ),
+            OutlinedButton.icon(
+              onPressed: () => _report(context),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: StatusTone.err.foreground,
+                side: BorderSide(color: StatusTone.err.foreground),
+              ),
+              icon: const Icon(LucideIcons.triangleAlert),
+              label: const Text('Lapor kendala ke admin'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _report(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final report = await showModalBottomSheet<TripReport>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: MooverColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (_) => const _ReportSheet(),
+    );
+    if (report == null) return;
+    addTripReport(trip, report);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            report.reassign
+                ? 'Laporan dan permintaan driver pengganti tercatat di '
+                      'simulasi (belum dikirim ke server). Lanjutkan sampai '
+                      'admin memutuskan.'
+                : 'Laporan tercatat di simulasi (belum dikirim ke server).',
+          ),
+        ),
+      );
+  }
+}
+
+/// Sheet Lapor kendala; Kirim nonaktif sampai kategori + keluhan diisi.
+class _ReportSheet extends StatefulWidget {
+  const _ReportSheet();
+
+  @override
+  State<_ReportSheet> createState() => _ReportSheetState();
+}
+
+class _ReportSheetState extends State<_ReportSheet> {
+  String? _category;
+  String _note = '';
+  bool _reassign = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final ready = _category != null && _note.trim().isNotEmpty;
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        MooverSpace.screen,
+        0,
+        MooverSpace.screen,
+        MooverSpace.xl +
+            MediaQuery.paddingOf(context).bottom +
+            MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: MooverSpace.md,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              'Lapor kendala',
+              style: textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          Text(
+            'Laporan diteruskan ke admin. Jika darurat, hubungi juga '
+            'support atau layanan darurat.',
+            style: textTheme.bodyMedium?.copyWith(
+              color: MooverColors.textMuted,
+            ),
+          ),
+          RadioGroup<String>(
+            groupValue: _category,
+            onChanged: (c) => setState(() => _category = c),
+            child: Column(
+              children: [
+                for (final c in reportCategories)
+                  RadioListTile<String>(
+                    value: c,
+                    title: Text(c),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+              ],
+            ),
+          ),
+          MooverField(
+            label: 'Keluhan',
+            child: TextField(
+              maxLength: 500, // usulan, Perlu konfirmasi
+              maxLines: null,
+              minLines: 3,
+              textCapitalization: TextCapitalization.sentences,
+              onChanged: (v) => setState(() => _note = v),
+              decoration: const InputDecoration(
+                hintText: 'Ceritakan masalahnya',
+                prefixIcon: Icon(LucideIcons.messageSquareText),
+              ),
+            ),
+          ),
+          CheckboxListTile(
+            value: _reassign,
+            onChanged: (v) => setState(() => _reassign = v!),
+            controlAffinity: ListTileControlAffinity.leading,
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Urgent: minta driver pengganti'),
+            subtitle: const Text(
+              'Admin yang memutuskan. Trip tetap berjalan sampai ada '
+              'keputusan.',
+            ),
+          ),
+          Row(
+            spacing: 10, // V2.1
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: MooverColors.text,
+                  ),
+                  child: const Text('Batal'),
+                ),
+              ),
+              Expanded(
+                child: FilledButton(
+                  onPressed: ready
+                      ? () => Navigator.pop(context, (
+                          category: _category!,
+                          note: _note.trim(),
+                          reassign: _reassign,
+                          at: DateTime.now(),
+                        ))
+                      : null,
+                  child: const Text('Kirim laporan'),
+                ),
+              ),
+            ],
           ),
         ],
       ),

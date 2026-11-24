@@ -2,11 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../themes/theme.dart';
 
-/// Ilustrasi 2D jalan + mobil V2.1, dekoratif (tidak dibaca TalkBack), untuk
-/// latar navy: kartu trip tambahan dan S08 Active Trip (permintaan pemilik
-/// project 2026-10-14). Bergerak terus; diam saat reduced motion (D9) atau
-/// tidak tampil (IndexedStack tidak mematikan ticker, tapi melapor lewat
-/// Visibility.of).
+/// Jalan + mobil V2.1 dekoratif di latar navy (pemilik project 2026-10-14).
+/// Diam saat reduced motion (D9) atau tak tampil (Visibility.of).
 class MooverRoadIllustration extends StatefulWidget {
   const MooverRoadIllustration({super.key});
 
@@ -45,10 +42,8 @@ class _MooverRoadIllustrationState extends State<MooverRoadIllustration>
       ExcludeSemantics(child: CustomPaint(painter: _RoadPainter(_motion)));
 }
 
-/// Ilustrasi jalan + mobil V2.1 (SVG 320×120), dekoratif. Warna ilustrasi
-/// diambil apa adanya dari SVG, bukan token (tidak dipakai di tempat lain).
-/// Animasi V2.1: marka jalan bergeser 28 px/s (road 1s linear), mobil +
-/// bayangan bergoyang ±6 px (roll 3s ease-in-out). [motion] 0..1 per 3s.
+/// Painter jalan + mobil (SVG V2.1 320×120); warna dari SVG, bukan token.
+/// Marka geser 28 px/s, mobil goyang ±6 px; [motion] 0..1 per 3s.
 class _RoadPainter extends CustomPainter {
   _RoadPainter(this.motion) : super(repaint: motion);
 
@@ -60,13 +55,12 @@ class _RoadPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // viewBox 320×120, preserveAspectRatio "meet": skala seragam, di tengah.
+    // viewBox 320×120, "meet": skala seragam, di tengah.
     final s = (size.width / 320).clamp(0, size.height / 120).toDouble();
     canvas
       ..save()
       ..translate((size.width - 320 * s) / 2, (size.height - 120 * s) / 2)
       ..scale(s)
-      // Marka yang digeser tidak boleh keluar dari ujung jalan (0..320).
       ..clipRect(const Rect.fromLTWH(0, 0, 320, 120));
 
     Paint fill(int c) => Paint()..color = Color(c);
@@ -77,7 +71,6 @@ class _RoadPainter extends CustomPainter {
     final gradientPaint = Paint()
       ..shader = gradient.createShader(const Rect.fromLTWH(0, 0, 320, 120));
 
-    // Jalan + marka putus-putus.
     canvas.drawLine(
       const Offset(0, 100),
       const Offset(320, 100),
@@ -88,14 +81,12 @@ class _RoadPainter extends CustomPainter {
     final dash = Paint.from(stroke)
       ..color = const Color(0xFF5C86C9)
       ..strokeWidth = 2;
-    // stroke-dashoffset 0 → −28: pola bergeser ke kiri; mulai −28 agar
-    // tepi kiri tetap terisi.
+    // dashoffset 0 → −28 (geser kiri); mulai −28 agar tepi kiri terisi.
     final shift = (motion.value * 3 % 1) * 28;
     for (var x = -shift; x < 320; x += 28) {
       canvas.drawLine(Offset(x, 100), Offset(x + 14, 100), dash);
     }
 
-    // Gedung.
     final building = fill(0xFF0D3170);
     for (final r in const [
       Rect.fromLTWH(28, 20, 34, 56),
@@ -108,7 +99,6 @@ class _RoadPainter extends CustomPainter {
       );
     }
 
-    // Pin tujuan.
     canvas
       ..drawPath(
         Path()
@@ -122,7 +112,6 @@ class _RoadPainter extends CustomPainter {
       )
       ..drawCircle(const Offset(268, 22), 6, fill(0xFF06275C));
 
-    // Mobil.
     canvas
       ..save()
       ..translate(carShift(motion.value), 0)

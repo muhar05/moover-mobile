@@ -6,21 +6,12 @@ import '../core/themes/theme.dart';
 import '../main_menu/main_menu_screen.dart' show formatDate;
 import '../main_menu/mock_data.dart';
 
-/// Penyimpanan trip di SQLite perangkat (keputusan pemilik project
-/// 2026-10-14, belum di DESIGN.md): trip tambahan Tipe A (S11) dan hasil
-/// simulasi Start/Cancel/End semua trip, agar tetap ada saat app dibuka
-/// ulang. Jadwal dari Admin/GA tetap konstanta mock (data server). Tipe dan
-/// skema di sini jadi usulan data ke backend (docs/TRIP_DATA.md); API
-/// U10–U18 masih Usulan (API_CONTRACT.md).
-/// ponytail: tanpa server, tanpa sinkronisasi, tanpa reset per hari (sama
-/// dengan [clockIn]); ganti dengan klien API saat U11–U17 Terverifikasi
-/// (offline/antrean: Q-T5).
+/// Trip Tipe A + hasil simulasi di SQLite (pemilik project 2026-10-14).
+/// ponytail: tanpa server/sinkronisasi/reset harian; ganti klien API saat
+/// U11–U17 Terverifikasi (offline: Q-T5).
 
-/// Isian S11 Add New Trip (KAK §5.1.6: nama dan divisi penumpang, tujuan).
-/// Satu penumpang per trip; format input penumpang (pilih karyawan atau
-/// teks bebas) Perlu konfirmasi (K5). [origin]: lokasi jemput, tidak disebut
-/// KAK (bisa dari GPS, Q-T4): Perlu konfirmasi. Titik dipilih di peta
-/// (keputusan pemilik project 2026-10-14).
+/// Isian S11 (KAK §5.1.6), satu penumpang. Format penumpang (K5) dan
+/// [origin] (Q-T4) Perlu konfirmasi. Titik dari peta (2026-10-14).
 typedef NewTrip = ({
   String passengerName,
   String passengerDivision,
@@ -32,8 +23,7 @@ typedef NewTrip = ({
   String? destinationAddress,
 });
 
-/// Path DB; tes menggantinya dengan [inMemoryDatabasePath]. File terpisah
-/// dari reimburse: tiap store punya versi skema sendiri.
+/// Path DB; tes memakai [inMemoryDatabasePath]. Terpisah dari reimburse.
 @visibleForTesting
 String tripDbPath = 'trip.db';
 
@@ -54,7 +44,7 @@ class TripStore {
 
   Future<Database> _openNew() async => _opened = await openDatabase(
     tripDbPath,
-    version: 4,
+    version: 5,
     // Sudah satu instance lewat [_db]; tanpa ini sqflite memakai ulang DB
     // lain dengan path sama (tes: ':memory:' reimburse).
     singleInstance: false,
@@ -64,6 +54,7 @@ class TripStore {
         ..._addPoints,
         _addStops,
         ..._addAddress,
+        _addReports,
       ]) {
         await db.execute(sql);
       }
@@ -81,11 +72,11 @@ class TripStore {
           await db.execute(sql);
         }
       }
+      if (from < 5) await db.execute(_addReports);
     },
   );
 
-  /// Muat sekali ke [extraTrips], [tripStatus], [tripResults], [activeTrip].
-  /// Nilai di memori menang (sudah diisi simulasi lebih dulu).
+  /// Muat sekali dari DB; nilai di memori menang.
   Future<void> load() => _loaded ??= _load();
 
   Future<void> _load() async {
@@ -139,6 +130,16 @@ class TripStore {
         ));
       }
       tripStops.value = {...stops, ...tripStops.value};
+      final reports = <String, List<TripReport>>{};
+      for (final r in await db.query('trip_report', orderBy: 'reported_at')) {
+        (reports[r['trip_number']! as String] ??= []).add((
+          category: r['category']! as String,
+          note: r['note']! as String,
+          reassign: r['reassign'] == 1,
+          at: DateTime.parse(r['reported_at']! as String),
+        ));
+      }
+      tripReports.value = {...reports, ...tripReports.value};
       // Terakhir: pendengar [tripStatus] membaca [tripResults].
       tripStatus.value = {...statuses, ...tripStatus.value};
     } on Exception catch (e) {
@@ -147,8 +148,7 @@ class TripStore {
     }
   }
 
-  /// Simpan trip Tipe A baru (Terjadwal, jemput sekarang, seperti mock web)
-  /// dan tampilkan di jadwal hari ini.
+  /// Simpan trip Tipe A baru (Terjadwal) ke jadwal hari ini.
   Future<Trip> add(NewTrip n) async {
     await load();
     final db = await _open();
@@ -165,8 +165,7 @@ class TripStore {
           r['number']! as String,
       }.where((number) => number.startsWith(prefix)).length;
       final row = {
-        // Format nomor dari mock web (belum Terverifikasi); di server nomor
-        // diterbitkan sistem.
+        // Format nomor mock web (belum Terverifikasi); server menerbitkan.
         'number': '$prefix${(taken + 1).toString().padLeft(4, '0')}',
         'trip_date': day,
         'pickup_time': '${two(now.hour)}:${two(now.minute)}',
@@ -188,8 +187,7 @@ class TripStore {
     return trip;
   }
 
-  /// Dari [setTripStatus]; baris lama ditimpa. [startedAt] memulihkan trip
-  /// berjalan saat app dibuka ulang. Gagal simpan: status tetap di memori.
+  /// Dari [setTripStatus]; [startedAt] memulihkan trip berjalan.
   Future<void> saveState(
     String number,
     TripStatus status,
@@ -243,6 +241,23 @@ class TripStore {
     }
   }
 
+  /// Dari [addTripReport]. Gagal simpan: laporan tetap di memori.
+  Future<void> saveReport(String number, TripReport r) async {
+    try {
+      await load();
+      final db = await _open();
+      await db.insert('trip_report', {
+        'trip_number': number,
+        'category': r.category,
+        'note': r.note,
+        'reassign': r.reassign ? 1 : 0,
+        'reported_at': r.at.toIso8601String(),
+      });
+    } on Exception catch (e) {
+      debugPrint('Laporan trip $number gagal disimpan: $e');
+    }
+  }
+
   /// Tidak menunggu [_db]: future dari zona waktu palsu tes sebelumnya bisa
   /// tidak pernah selesai.
   @visibleForTesting
@@ -256,6 +271,7 @@ class TripStore {
     }
     extraTrips.value = const [];
     tripStops.value = const {};
+    tripReports.value = const {};
     await db?.close();
   }
 }
@@ -276,7 +292,6 @@ CREATE TABLE trip (
   passenger_division TEXT NOT NULL CHECK (passenger_division <> ''),
   created_at TEXT NOT NULL
 )''',
-  // Hasil simulasi per nomor trip (jadwal mock maupun Tipe A).
   '''
 CREATE TABLE trip_state (
   trip_number TEXT PRIMARY KEY,
@@ -299,8 +314,7 @@ const _addPoints = [
   'ALTER TABLE trip ADD COLUMN destination_lng REAL',
 ];
 
-/// Migrasi v3: daftar tujuan (S09) semua trip. seq 0 = tujuan awal, seq > 0
-/// = ditambah saat trip berjalan; arrived_at null = belum tiba.
+/// Migrasi v3: tujuan S09; seq 0 = tujuan awal, arrived_at null = belum.
 const _addStops = '''
 CREATE TABLE trip_stop (
   trip_number TEXT NOT NULL,
@@ -312,16 +326,33 @@ CREATE TABLE trip_stop (
   PRIMARY KEY (trip_number, seq)
 )''';
 
-/// Migrasi v4: alamat lengkap manual (opsional) tujuan trip Tipe A dan
-/// tiap tujuan S09.
+/// Migrasi v4: alamat manual opsional (Tipe A dan tujuan S09).
 const _addAddress = [
   'ALTER TABLE trip ADD COLUMN destination_address TEXT',
   'ALTER TABLE trip_stop ADD COLUMN address TEXT',
 ];
 
-/// Juga mendaftarkan titik peta ke [tripPoints].
+/// Migrasi v5: laporan kendala trip berjalan ke admin (2026-11-24).
+/// Status tindak lanjut admin: Belum ditentukan (butuh server).
+const _addReports = '''
+CREATE TABLE trip_report (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  trip_number TEXT NOT NULL,
+  category TEXT NOT NULL CHECK (category <> ''),
+  note TEXT NOT NULL CHECK (length(trim(note)) > 0),
+  reassign INTEGER NOT NULL CHECK (reassign IN (0, 1)),
+  reported_at TEXT NOT NULL
+)''';
+
+/// Juga mengisi [tripPoints] dan [tripPassengers].
 Trip _tripFromRow(Map<String, Object?> r) {
   final trip = _tripOf(r);
+  tripPassengers[trip.number] = [
+    (
+      name: r['passenger_name']! as String,
+      division: r['passenger_division']! as String,
+    ),
+  ];
   if (r case {
     'origin_lat': final num oLat,
     'origin_lng': final num oLng,

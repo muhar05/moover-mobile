@@ -6,21 +6,16 @@ import 'package:flutter/services.dart';
 import '../core/themes/theme.dart';
 import '../login/login_screen.dart';
 
-/// S01 Landing (DESIGN.md §6.3, Usulan aktif; KAK §5.1.1). Register tidak
-/// ditampilkan: registrasi melalui admin (KAK §5.1.1).
-///A
-/// Keputusan pemilik project 2026-10-10 (belum di DESIGN.md planning):
-/// mengikuti halaman Welcome V2.1, tanpa Skip dan "Create an account",
-/// ilustrasi Lottie diganti carousel foto autoplay, copy Bahasa Indonesia.
+/// S01 Landing (DESIGN.md §6.3, Usulan aktif). Tanpa Register (KAK §5.1.1)
+/// dan Skip; carousel Welcome V2.1 (pemilik project 2026-10-10).
 class LandingScreen extends StatefulWidget {
   const LandingScreen({super.key});
 
   /// Jeda autoplay V2.1.
   static const interval = Duration(milliseconds: 4500);
 
-  /// (foto, judul, isi). ponytail: foto placeholder Unsplash (lihat
-  /// pubspec.yaml); ganti file di assets/images/welcome/ dengan foto milik
-  /// perusahaan tanpa mengubah kode selain path ini.
+  /// (foto, judul, isi). ponytail: foto placeholder Unsplash (pubspec.yaml);
+  /// ganti file di assets/images/welcome/ dengan foto perusahaan.
   static const slides = [
     (
       'assets/images/welcome/welcome_1_placeholder_unsplash_vFs-xMp6G7w.jpg',
@@ -48,7 +43,6 @@ class LandingScreen extends StatefulWidget {
 class _LandingScreenState extends State<LandingScreen> {
   int _index = 0;
   Timer? _timer;
-  // Pengguna menyentuh titik atau menggeser slide: autoplay berhenti.
   bool _stopped = false;
 
   @override
@@ -63,9 +57,7 @@ class _LandingScreenState extends State<LandingScreen> {
     super.dispose();
   }
 
-  // Autoplay hanya bila tidak ada reduced motion, tidak ada pembaca layar
-  // (slide berganti sendiri mengganggu TalkBack), dan layar sedang tampil
-  // (TickerMode mati saat tertutup route Login).
+  // Autoplay hanya tanpa reduced motion/pembaca layar dan saat tampil.
   void _syncTimer() {
     final auto =
         !_stopped &&
@@ -98,7 +90,6 @@ class _LandingScreenState extends State<LandingScreen> {
         ? Duration.zero
         : const Duration(milliseconds: 600);
     final (image, title, body) = LandingScreen.slides[_index];
-    // V2.1: bingkai foto min 240, maks 420; sisanya untuk teks dan tombol.
     final photoHeight = (MediaQuery.sizeOf(context).height * 0.45).clamp(
       240.0,
       420.0,
@@ -130,8 +121,7 @@ class _LandingScreenState extends State<LandingScreen> {
                     ),
                   ),
                 ),
-                // Geser kiri/kanan untuk berpindah slide; titik di bawah adalah
-                // alternatif yang bisa diakses pembaca layar.
+                // Geser ganti slide; titik = alternatif pembaca layar.
                 GestureDetector(
                   // Aksi scroll tidak diekspos: titik sudah menjadi kontrolnya.
                   excludeFromSemantics: true,
@@ -287,8 +277,7 @@ class _LandingScreenState extends State<LandingScreen> {
   }
 }
 
-/// Indikator slide. V2.1: aktif 22×6 cyan, nonaktif 6×6. Penyimpangan:
-/// nonaktif #3D6CB8 (2,78:1 di navy) diganti sky (9,54:1) agar ≥3:1, dan
+/// Indikator slide V2.1. Nonaktif #3D6CB8 (2,78:1) diganti sky (9,54:1),
 /// area sentuh 32 → 48 (D9).
 class _Dot extends StatelessWidget {
   const _Dot({

@@ -3,13 +3,9 @@ import 'package:flutter/material.dart';
 import '../core/themes/theme.dart';
 import '../core/widgets/widgets.dart';
 
-/// S18 Informasi profil, hanya baca (KAK §5.1.11; keputusan pemilik project
-/// 2026-11-02: edit profil dan ubah kata sandi menyusul). Dibuka dari kartu
-/// profil dan menu Akun (S17). Gaya baris sama dengan S19.
-/// ponytail: data MOCK/DEMO dari pemanggil; field yang boleh diubah dan
-/// sumber foto Perlu konfirmasi (Q-B8, Q-B6), jadi tanpa tombol edit dan
-/// foto diganti avatar inisial. Ganti dengan data server saat API
-/// Terverifikasi.
+/// S18 Profil, hanya baca (KAK §5.1.11; edit menyusul, 2026-11-02).
+/// ponytail: data MOCK/DEMO; field bisa diubah dan foto Perlu konfirmasi
+/// (Q-B8, Q-B6). Ganti saat API Terverifikasi.
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({
     super.key,
@@ -61,7 +57,6 @@ class ProfileScreen extends StatelessWidget {
                   ('Email', email),
                 ].indexed) ...[
                   if (i > 0) const Divider(height: 1),
-                  // Label + nilai dibaca sebagai satu item.
                   MergeSemantics(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(

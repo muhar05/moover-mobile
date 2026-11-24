@@ -4,8 +4,7 @@ import '../core/themes/theme.dart';
 import '../core/widgets/widgets.dart';
 import '../landing/landing_screen.dart';
 
-/// Gradient khusus Splash: ink → navy → blue500 (palet V2.1, 2026-10-10). Layar
-/// lain memakai permukaan solid.
+/// Gradient Splash: ink → navy → blue500 (V2.1, 2026-10-10).
 const splashGradient = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
@@ -13,9 +12,7 @@ const splashGradient = LinearGradient(
   stops: [0, 0.6, 1],
 );
 
-/// S00 Splash: logo fade + scale 600 ms, total ±1,2 dtk, lalu Landing
-/// menggantikan route ini (Back tidak kembali ke Splash). Reduced motion:
-/// tanpa animasi dan tanpa jeda.
+/// S00 Splash ±1,2 dtk lalu Landing; reduced motion tanpa animasi/jeda.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -25,8 +22,6 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
-  // Satu controller untuk seluruh 1,2 dtk; logo beranimasi di paruh pertama.
-  // Ticker, bukan Timer: berhenti bersama dispose.
   late final _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1200),
@@ -78,10 +73,8 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
-    // ponytail: tinggi 64 dp (lebar ±192 dp, muat di layar 320 dp); ganti
-    // bila DESIGN.md menetapkan ukuran logo Splash.
-    // Logo biru (±#0040A0) di atas gradient hanya 1,1–2,1:1, jadi diberi
-    // bidang putih (9,4:1; bidang vs g500 4,38:1). Radius belum ditentukan di DESIGN.md.
+    // ponytail: tinggi 64 dp; ganti bila DESIGN.md menetapkan. Bidang putih
+    // (9,4:1; vs g500 4,38:1): logo di gradient 1,1–2,1:1.
     Widget logo = const DecoratedBox(
       decoration: BoxDecoration(
         color: MooverColors.surface,

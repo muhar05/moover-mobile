@@ -5,11 +5,8 @@ import '../core/themes/theme.dart';
 import '../core/widgets/widgets.dart';
 import '../main_menu/mock_data.dart';
 
-/// S20 Bantuan & FAQ (KAK §5.1.12): pencarian + daftar accordion
-/// (DESIGN.md S20). Dibuka dari Akun (S17). Pencarian mencocokkan
-/// pertanyaan dan jawaban, tanpa membedakan huruf besar/kecil.
-/// ponytail: [faqs] MOCK/DEMO; konten asli Perlu konfirmasi (Q-B8). Ganti
-/// dengan data server saat API Terverifikasi.
+/// S20 Bantuan & FAQ (KAK §5.1.12), dibuka dari Akun (S17).
+/// ponytail: [faqs] MOCK/DEMO; konten asli Perlu konfirmasi (Q-B8).
 class FaqScreen extends StatefulWidget {
   const FaqScreen({super.key, required this.faqs});
 
@@ -51,7 +48,6 @@ class _FaqScreenState extends State<FaqScreen> {
           MooverSpace.xl + MediaQuery.paddingOf(context).bottom,
         ),
         children: [
-          // Sama dengan pencarian Riwayat trip (S12).
           TextField(
             controller: _query,
             onChanged: (_) => setState(() {}),
@@ -81,8 +77,6 @@ class _FaqScreenState extends State<FaqScreen> {
                 children: [
                   for (final (i, f) in shown.indexed) ...[
                     if (i > 0) const Divider(height: 1),
-                    // ExpansionTile: semantik buka/tutup bawaan. Garis tepi
-                    // bawaan dimatikan; pemisah memakai Divider.
                     ExpansionTile(
                       key: ValueKey(f.question),
                       shape: const Border(),

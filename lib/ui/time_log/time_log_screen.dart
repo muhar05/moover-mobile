@@ -18,7 +18,7 @@ const _shiftMinutes = 9 * 60; // 07.30–16.30
 bool isComplete(TimeLog l) =>
     l.clockOut.at.hour * 60 + l.clockOut.at.minute >= shiftEnd;
 
-/// Label status kehadiran DESIGN.md §4.7 + tone (D7: teks + warna).
+/// Label status kehadiran §4.7 + tone (D7).
 (String, StatusTone) attendanceStatus(TimeLog l) => isComplete(l)
     ? ('Lengkap', StatusTone.ok)
     : ('Tidak Lengkap', StatusTone.warn);
@@ -28,21 +28,16 @@ String formatHm(DateTime t) => formatClock(t).substring(0, 5);
 
 Duration _worked(TimeLog l) => l.clockOut.at.difference(l.clockIn.at);
 
-/// Durasi ringkas "9j 05m". Format durasi Belum ditentukan (D4 tidak
-/// mengatur); ringkas agar tiga kolom muat. Pembaca layar: [_spokenDuration].
+/// Durasi "9j 05m" (format Belum ditentukan). Ucapan: [_spokenDuration].
 String formatDuration(Duration d) =>
     '${d.inHours}j ${(d.inMinutes % 60).toString().padLeft(2, '0')}m';
 
 String _spokenDuration(Duration d) =>
     '${d.inHours} jam ${d.inMinutes % 60} menit';
 
-/// S05 Time Log History (KAK §5.1.3), gaya V2.1 "Time log" (keputusan
-/// pemilik project 2026-10-13, belum di DESIGN.md): ringkasan navy, filter
-/// status, kartu per hari, sheet Bukti kehadiran. Dibuka dari Beranda dan
-/// Akun (DESIGN.md S05). Data MOCK/DEMO: hari ini (simulasi) + riwayat contoh.
-/// ponytail: segmen Trips/Time log V2.1 (tab "Activity") tidak dipakai, app
-/// memakai 4 tab; filter tanggal (S05) belum ada, tambahkan saat data
-/// riwayat datang dari server.
+/// S05 Time Log (KAK §5.1.3), V2.1 (pemilik project 2026-10-13). MOCK/DEMO.
+/// ponytail: tanpa segmen Trips/Time log (app 4 tab) dan filter tanggal
+/// (S05); tambahkan saat riwayat dari server.
 class TimeLogScreen extends StatefulWidget {
   const TimeLogScreen({super.key});
 
@@ -51,7 +46,6 @@ class TimeLogScreen extends StatefulWidget {
 }
 
 class _TimeLogScreenState extends State<TimeLogScreen> {
-  // null = semua; true = Lengkap; false = Tidak Lengkap.
   bool? _complete;
 
   @override
@@ -128,8 +122,7 @@ class _TimeLogScreenState extends State<TimeLogScreen> {
   }
 }
 
-/// Ringkasan navy V2.1: hari tercatat, shift lengkap, total jam. Label sky
-/// di navy 9,54:1, nilai putih 14,9:1.
+/// Ringkasan navy V2.1. Label sky 9,54:1, nilai putih 14,9:1.
 class _Summary extends StatelessWidget {
   const _Summary({
     required this.days,
@@ -229,7 +222,6 @@ class _DayCard extends StatelessWidget {
                   ? MooverColors.text
                   : StatusTone.err.foreground,
             ),
-            // Bar dekoratif: porsi 9 jam operasional. Info dibawa teks.
             ExcludeSemantics(
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(3),
@@ -244,8 +236,7 @@ class _DayCard extends StatelessWidget {
                         1,
                       ),
                       child: ColoredBox(
-                        // ponytail: V2.1 gradient blue700→cyan / amber
-                        // #E39B1B; warna polos token cukup.
+                        // ponytail: gradient/amber V2.1 jadi token polos.
                         color: complete
                             ? MooverColors.primary
                             : StatusTone.warn.foreground,
@@ -284,8 +275,7 @@ class _DayCard extends StatelessWidget {
   }
 }
 
-/// Sheet Bukti kehadiran (V2.1 "Proof of attendance"): foto clock-in /
-/// clock-out, lokasi, jam. Foto null = foto contoh/simulasi.
+/// Sheet Bukti kehadiran (V2.1). Foto null = contoh/simulasi.
 Future<void> showProof(BuildContext context, TimeLog log) =>
     showModalBottomSheet<void>(
       context: context,
@@ -293,7 +283,6 @@ Future<void> showProof(BuildContext context, TimeLog log) =>
       showDragHandle: true,
       backgroundColor: MooverColors.surface,
       shape: const RoundedRectangleBorder(
-        // V2.1: 28, sama dengan sheet Keluar.
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (_) => _ProofSheet(log),
@@ -415,8 +404,7 @@ class _ProofSheetState extends State<_ProofSheet> {
               ),
             ),
           ),
-          // Lokasi MOCK. Radius area kantor Belum ditentukan: tanpa klaim
-          // "di dalam area kantor" (V2.1).
+          // Lokasi MOCK; radius kantor Belum ditentukan, tanpa klaim area.
           Row(
             spacing: 10, // V2.1
             children: [

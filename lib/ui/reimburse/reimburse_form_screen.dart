@@ -12,13 +12,9 @@ import '../main_menu/mock_data.dart' show pastTrips, tripDestination;
 import 'reimburse_detail_screen.dart' show RejectionNote, shortDate;
 import 'reimburse_store.dart';
 
-/// S15 Form Reimburse, baru dan ajukan ulang ([resubmit]) (KAK §5.1.15,
-/// §6.4). Usulan aktif. Disimpan di SQLite perangkat (keputusan pemilik
-/// project 2026-10-14), tanpa server: tidak ada pesan "berhasil" (D10).
-/// Semua field wajib kecuali trip terkait (KAK hanya menandai trip
-/// opsional). Batas nominal dan foto dari galeri: Q-B6 (tidak dipakai).
-/// Form panjang: Kirim di akhir isi yang digulir, bukan bar bawah (S15).
-/// Hasil pop: nomor reimburse (baru) atau '' (ajukan ulang).
+/// S15 Form Reimburse, baru/ajukan ulang (KAK §5.1.15, §6.4). Usulan aktif;
+/// SQLite (pemilik project 2026-10-14), tanpa "berhasil" (D10). Batas
+/// nominal dan galeri: Q-B6. Pop: nomor baru atau '' (ajukan ulang).
 class ReimburseFormScreen extends StatefulWidget {
   const ReimburseFormScreen({super.key, this.resubmit});
 
@@ -160,76 +156,97 @@ class _ReimburseFormScreenState extends State<ReimburseFormScreen> {
               if (note != null) RejectionNote(note),
               const SizedBox(height: MooverSpace.lg),
             ],
-            TextFormField(
-              key: ValueKey(_date),
-              initialValue: shortDate(_date),
-              readOnly: true,
-              onTap: _busy ? null : _pickDate,
-              decoration: const InputDecoration(
-                labelText: 'Tanggal',
-                suffixIcon: Icon(LucideIcons.calendar),
+            MooverField(
+              label: 'Tanggal',
+              child: TextFormField(
+                key: ValueKey(_date),
+                initialValue: shortDate(_date),
+                readOnly: true,
+                onTap: _busy ? null : _pickDate,
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(LucideIcons.calendar),
+                ),
               ),
             ),
             const SizedBox(height: MooverSpace.lg),
-            DropdownButtonFormField<ReimburseCategory>(
-              initialValue: _category,
-              isExpanded: true, // teks 200% di 320dp
-              decoration: const InputDecoration(labelText: 'Kategori'),
-              items: [
-                for (final c in ReimburseCategory.values)
-                  DropdownMenuItem(value: c, child: Text(c.label)),
-              ],
-              onChanged: _busy ? null : (c) => setState(() => _category = c),
-              validator: (c) => c == null ? 'Pilih kategori.' : null,
-            ),
-            const SizedBox(height: MooverSpace.lg),
-            TextFormField(
-              controller: _amount,
-              enabled: !_busy,
-              keyboardType: TextInputType.number,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(10),
-              ],
-              decoration: const InputDecoration(
-                labelText: 'Nominal',
-                prefixText: 'Rp ',
+            MooverField(
+              label: 'Kategori',
+              child: DropdownButtonFormField<ReimburseCategory>(
+                initialValue: _category,
+                isExpanded: true, // teks 200% di 320dp
+                hint: const Text('Pilih kategori'),
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(LucideIcons.tag),
+                ),
+                items: [
+                  for (final c in ReimburseCategory.values)
+                    DropdownMenuItem(value: c, child: Text(c.label)),
+                ],
+                onChanged: _busy ? null : (c) => setState(() => _category = c),
+                validator: (c) => c == null ? 'Pilih kategori.' : null,
               ),
-              validator: (v) => (int.tryParse(v ?? '') ?? 0) <= 0
-                  ? 'Isi nominal lebih dari 0.'
-                  : null,
             ),
             const SizedBox(height: MooverSpace.lg),
-            TextFormField(
-              controller: _description,
-              enabled: !_busy,
-              minLines: 2,
-              maxLines: 4,
-              maxLength: 200, // ponytail: batas panjang Belum ditentukan.
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: 'Keterangan'),
-              validator: (v) =>
-                  (v ?? '').trim().isEmpty ? 'Isi keterangan.' : null,
+            MooverField(
+              label: 'Nominal',
+              child: TextFormField(
+                controller: _amount,
+                enabled: !_busy,
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(10),
+                ],
+                decoration: const InputDecoration(
+                  hintText: '0',
+                  prefixIcon: Icon(LucideIcons.banknote),
+                  prefixText: 'Rp ',
+                ),
+                validator: (v) => (int.tryParse(v ?? '') ?? 0) <= 0
+                    ? 'Isi nominal lebih dari 0.'
+                    : null,
+              ),
+            ),
+            const SizedBox(height: MooverSpace.lg),
+            MooverField(
+              label: 'Keterangan',
+              child: TextFormField(
+                controller: _description,
+                enabled: !_busy,
+                minLines: 2,
+                maxLines: 4,
+                maxLength: 200, // ponytail: batas panjang Belum ditentukan.
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  hintText: 'Untuk apa biaya ini',
+                  prefixIcon: Icon(LucideIcons.fileText),
+                ),
+                validator: (v) =>
+                    (v ?? '').trim().isEmpty ? 'Isi keterangan.' : null,
+              ),
             ),
             const SizedBox(height: MooverSpace.sm),
-            DropdownButtonFormField<String?>(
-              initialValue: _trip,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'Trip terkait (opsional)',
-              ),
-              items: [
-                const DropdownMenuItem(child: Text('Tanpa trip')),
-                for (final t in pastTrips())
-                  DropdownMenuItem(
-                    value: t.number,
-                    child: Text(
-                      '${t.date} · ${tripDestination(t)}',
-                      overflow: TextOverflow.ellipsis,
+            MooverField(
+              label: 'Trip terkait (opsional)',
+              child: DropdownButtonFormField<String?>(
+                initialValue: _trip,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(LucideIcons.car),
+                ),
+                items: [
+                  const DropdownMenuItem(child: Text('Tanpa trip')),
+                  for (final t in pastTrips())
+                    DropdownMenuItem(
+                      value: t.number,
+                      child: Text(
+                        '${t.date} · ${tripDestination(t)}',
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-              ],
-              onChanged: _busy ? null : (t) => setState(() => _trip = t),
+                ],
+                onChanged: _busy ? null : (t) => setState(() => _trip = t),
+              ),
             ),
             const SizedBox(height: MooverSpace.xl),
             Semantics(
@@ -290,7 +307,6 @@ class _ReimburseFormScreenState extends State<ReimburseFormScreen> {
   }
 }
 
-/// Foto nota; [path] null = foto contoh/simulasi.
 class ReceiptPhoto extends StatelessWidget {
   const ReceiptPhoto(this.path, {super.key});
 

@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../themes/theme.dart';
 
-/// Judul bagian: teks tebal, [trailing] opsional (mis. jumlah item) muted.
-/// V2.1 (2026-10-10): judul 18/w800, trailing 13/w600.
+/// Judul bagian + [trailing] muted opsional (V2.1, 2026-10-10).
 class MooverSectionHeader extends StatelessWidget {
   const MooverSectionHeader(this.title, {super.key, this.trailing});
 

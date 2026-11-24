@@ -48,6 +48,7 @@ Daftar hari ini (S06) dan riwayat (S12) cukup memuat `id, number, scheduled_at, 
 | Tambah tujuan (U13) | `name, address?, coords` | `stops` |
 | Tiba di tujuan (U14) | `seq` (atau `stop_id`) | `stops` |
 | End Trip (U15) | — | `status, ended_at`, data QR (U16) |
+| Lapor kendala (usulan, 2026-11-24; tidak ada di KAK) | `category, note, reassign_requested, reported_at`. Demo: tabel `trip_report` (v5). `reassign_requested` hanya **permintaan**; KAK §5.4.4 mengatur reassign oleh GA dan sebelum trip dimulai (konflik, Perlu konfirmasi) | `id, status` tindak lanjut admin (Belum ditentukan) |
 | Hari ini / Detail (U10) | — | §2 |
 | Riwayat (U18) | query `q?, status?, from?, to?` | §2 ringkas; detail + `feedback` |
 

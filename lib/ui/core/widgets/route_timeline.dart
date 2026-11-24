@@ -2,15 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../themes/theme.dart';
 
-/// Rute asal–tujuan: titik isi (asal) dan cincin (tujuan) dihubungkan garis
-/// vertikal; nama lokasi di samping titik, boleh membungkus beberapa baris.
-/// V2.1 Riwayat (2026-10-10): asal teks biasa, tujuan tebal (w800).
-/// Dibaca pembaca layar sebagai satu kalimat "Dari … ke …"; titik dan garis
-/// dekoratif tidak dibaca.
-///
-/// Kontras (hitungan WCAG) di latar halaman / kartu putih: teks ≥16:1,
-/// titik primary ≥7:1, garis blue500 ≥3,65:1. [onDark] (navy, blue700, kartu
-/// Agenda): teks putih ≥7,59:1, titik dan garis sky ≥5,01:1.
+/// Rute asal → tujuan (V2.1, 2026-10-10), dibaca "Dari … ke …". Terang:
+/// teks ≥16:1, titik ≥7:1, garis ≥3,65:1. [onDark]: teks ≥7,59:1, sky ≥5,01:1.
 class MooverRouteTimeline extends StatelessWidget {
   const MooverRouteTimeline({
     super.key,
@@ -24,8 +17,7 @@ class MooverRouteTimeline extends StatelessWidget {
   final String destination;
   final bool onDark;
 
-  /// Gaya nama lokasi; bawaan bodyMedium (V2.1: 14). Warna ditentukan
-  /// [onDark]; asal w400, tujuan w800.
+  /// Gaya nama lokasi (bawaan bodyMedium); warna dari [onDark].
   final TextStyle? style;
 
   static const _dot = 10.0, _rail = 16.0, _gap = MooverSpace.md;

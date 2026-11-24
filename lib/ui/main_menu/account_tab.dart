@@ -1,7 +1,6 @@
 part of 'main_menu_screen.dart';
 
-// ponytail: versi disalin manual dari pubspec.yaml (version 0.1.0+1), tanpa
-// package_info_plus (dependency baru). Ganti bila versi perlu otomatis.
+// ponytail: versi hardcode dari pubspec; otomatis butuh package_info_plus.
 const appVersion = '0.1.0';
 
 typedef _Menu = (IconData icon, String title, String subtitle);
@@ -16,10 +15,8 @@ void _openProfile(BuildContext context) => Navigator.of(context).push(
   ),
 );
 
-/// S17 Akun. Gabungan menu DESIGN.md S17 dan V2.1 Settings (keputusan
-/// pemilik project 2026-10-10, belum di DESIGN.md): grup Akun dan Bantuan,
-/// judul tetap "Akun", email fiktif, versi hardcode. Penempatan Kendaraan dan
-/// Time Log di grup Akun: Usulan aktif.
+/// S17 Akun: menu S17 + V2.1 Settings (pemilik project 2026-10-10).
+/// Kendaraan dan Time Log di grup Akun: Usulan aktif.
 class _AccountTab extends StatelessWidget {
   const _AccountTab();
 
@@ -36,7 +33,6 @@ class _AccountTab extends StatelessWidget {
 
   Future<void> _logout(BuildContext context) async {
     final textTheme = Theme.of(context).textTheme;
-    // V2.1: sheet bawah, bukan dialog. Tombol tinggi 54, radius 16.
     final buttonShape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(MooverRadius.md),
     );
@@ -136,8 +132,6 @@ class _AccountTab extends StatelessWidget {
       ),
     );
     if (ok != true || !context.mounted) return;
-    // DESIGN.md S02: Login dimasuki dari Landing atau logout. Tidak ada sesi
-    // tersimpan yang perlu dihapus.
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
       (_) => false,
@@ -149,12 +143,9 @@ class _AccountTab extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final radius = BorderRadius.circular(MooverRadius.lg);
     return _TabPage(
-      // V2.1 Settings: judul putih di navy, kartu profil menumpang 52dp di
-      // tepi bawah header.
       header: _NavyHeader(
         markTop: 20,
         overlap: Card(
-          // Bayangan V2.1 (dekoratif): kartu berada di atas dua latar.
           elevation: 8,
           shadowColor: MooverColors.navy.withValues(alpha: 0.3),
           clipBehavior: Clip.antiAlias,
@@ -263,8 +254,7 @@ class _AccountTab extends StatelessWidget {
           children: [
             const _MenuGroup('Akun', StatusTone.info, _account),
             const _MenuGroup('Bantuan', StatusTone.live, _support),
-            // V2.1 "Log out": tint err + label err (5,86:1), tinggi 52. Varian
-            // destructive umum tetap Belum ditentukan; gaya ini khusus logout.
+            // Khusus logout (err 5,86:1); destructive Belum ditentukan.
             FilledButton.icon(
               onPressed: () => _logout(context),
               style: FilledButton.styleFrom(
@@ -302,9 +292,7 @@ class _AccountTab extends StatelessWidget {
   }
 }
 
-/// Grup menu V2.1 Settings: judul kapital kecil, kotak putih bertepi
-/// hairline, baris ikon + judul + keterangan + chevron. Tiap baris satu
-/// tombol bagi pembaca layar.
+/// Grup menu V2.1 Settings; tiap baris satu tombol bagi pembaca layar.
 class _MenuGroup extends StatelessWidget {
   const _MenuGroup(this.title, this.tone, this.items);
 
@@ -347,8 +335,7 @@ class _MenuGroup extends StatelessWidget {
                   child: Semantics(
                     button: true,
                     child: InkWell(
-                      // S05, S18 (hanya baca), S19, S20, S21 sudah ada;
-                      // Ubah kata sandi belum.
+                      // Ubah kata sandi belum ada.
                       onTap: switch (label) {
                         'Informasi profil' => () => _openProfile(context),
                         'Time Log' => () => _openTimeLog(context),

@@ -5,12 +5,9 @@ import '../core/themes/theme.dart';
 import '../core/widgets/widgets.dart';
 import '../main_menu/mock_data.dart';
 
-/// S19 Informasi Kendaraan (KAK §5.1.10): model, nomor polisi, kapasitas.
-/// Dibuka dari Akun (S17). [vehicle] null = "Belum ada kendaraan"
-/// (DESIGN.md S19). Foto PLACEHOLDER, dekoratif (model ditulis).
-/// ponytail: data MOCK/DEMO [vehicle]; sumber data (default driver atau
-/// kendaraan trip aktif) Perlu konfirmasi (Q-B8). Ganti dengan data server
-/// saat API Terverifikasi.
+/// S19 Informasi Kendaraan (KAK §5.1.10), dibuka dari Akun (S17). [vehicle]
+/// null = "Belum ada kendaraan". Foto PLACEHOLDER dekoratif.
+/// ponytail: data MOCK/DEMO; sumber data Perlu konfirmasi (Q-B8).
 class VehicleScreen extends StatelessWidget {
   const VehicleScreen({super.key, required this.vehicle});
 
@@ -63,7 +60,6 @@ class VehicleScreen extends StatelessWidget {
                     ('Kapasitas', v.capacity),
                   ].indexed) ...[
                     if (i > 0) const Divider(height: 1),
-                    // Label + nilai dibaca sebagai satu item.
                     MergeSemantics(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(

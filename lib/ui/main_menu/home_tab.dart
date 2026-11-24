@@ -14,9 +14,9 @@ class _HomeTabState extends State<_HomeTab> {
   @override
   void initState() {
     super.initState();
-    // V2.1: jam berjalan diperbarui tiap detik (setInterval 1000).
+    // Diperbarui tiap menit (jam per detik dihapus 2026-11-24).
     _timer = Timer.periodic(
-      const Duration(seconds: 1),
+      const Duration(minutes: 1),
       (_) => setState(() => _now = DateTime.now()),
     );
   }
@@ -65,7 +65,6 @@ class _HomeTabState extends State<_HomeTab> {
                   ),
                 ),
               ),
-              // V2.1: avatar 48, ring 2, tepi navy 2.
               const MooverAvatar(
                 name: demoDriverName,
                 size: 48,
@@ -78,7 +77,6 @@ class _HomeTabState extends State<_HomeTab> {
             listenable: Listenable.merge([clockIn, clockOut, extraTrips]),
             builder: (context, _) {
               final inAt = clockIn.value?.at;
-              // V2.1: setelah clock-out, kartu agenda diganti ringkasan.
               if ((inAt, clockOut.value?.at) case (final i?, final o?)) {
                 return _ClockedOutCard((
                   clockIn: clockIn.value!,
@@ -87,8 +85,6 @@ class _HomeTabState extends State<_HomeTab> {
               }
               return MooverAgendaCard(
                 date: formatDate(_now),
-                // Tanpa detik (keputusan pemilik project 2026-11-23).
-                clock: formatHm(_now),
                 tripCount: todayTrips().length,
                 clockInStatus: inAt == null
                     ? 'Belum clock-in hari ini.'
@@ -141,8 +137,7 @@ class _HomeTabState extends State<_HomeTab> {
   }
 }
 
-/// Buka S04 (clock-in atau [out] clock-out); simpan hasilnya. Simulasi
-/// tanpa server (D10): pesan menyebut belum terkirim, bukan "berhasil".
+/// Buka S04 (clock-in/[out]); tanpa server, bukan "berhasil" (D10).
 Future<void> _punch(BuildContext context, {required bool out}) async {
   final messenger = ScaffoldMessenger.of(context);
   final punch = await Navigator.of(context).push<Punch>(
@@ -162,9 +157,7 @@ Future<void> _punch(BuildContext context, {required bool out}) async {
     );
 }
 
-/// Kartu putih V2.1 "You're clocked out": Masuk / Keluar / Total, status
-/// kehadiran (§4.7, V2.1 tidak menampilkannya; ditambah agar Tidak Lengkap
-/// terlihat), tautan ke Time Log. Radius V2.1 24 = lg.
+/// Ringkasan setelah clock-out (V2.1) + status kehadiran (§4.7).
 class _ClockedOutCard extends StatelessWidget {
   const _ClockedOutCard(this.log, {super.key});
 
@@ -239,7 +232,6 @@ class _ClockedOutCard extends StatelessWidget {
             ),
             OutlinedButton(
               onPressed: () => _openTimeLog(context),
-              // V2.1: tinggi 48, radius 14, tepi biru muda.
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size.fromHeight(48),
                 foregroundColor: MooverColors.primary,

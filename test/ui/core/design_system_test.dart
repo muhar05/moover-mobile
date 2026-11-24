@@ -5,8 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:moover/ui/core/themes/theme.dart';
 import 'package:moover/ui/core/widgets/widgets.dart';
 
-// Uji ini hanya mencakup pasangan warna dan komponen yang didefinisikan di
-// sini. Ini bukan uji aksesibilitas layar atau uji di perangkat.
+// Hanya pasangan warna/komponen di sini; bukan uji layar/perangkat.
 
 double contrast(Color a, Color b) {
   final la = a.computeLuminance(), lb = b.computeLuminance();
@@ -76,13 +75,13 @@ void main() {
       ),
       'error/latar': (s.error, bg),
       'error/surface': (s.error, s.surface),
-      // NavigationBar: label & ikon tak terpilih di atas surfaceContainer.
+      // NavigationBar: tak terpilih di atas surfaceContainer.
       'textMuted/surfaceContainer (nav bar)': (
         s.onSurfaceVariant,
         s.surfaceContainer,
       ),
       'onSurface/surfaceContainer (nav bar)': (s.onSurface, s.surfaceContainer),
-      // Dialog: judul dan tombol di atas surfaceContainerHigh.
+      // Dialog: di atas surfaceContainerHigh.
       'onSurface/surfaceContainerHigh (dialog)': (
         s.onSurface,
         s.surfaceContainerHigh,
@@ -91,7 +90,7 @@ void main() {
         s.primary,
         s.surfaceContainerHigh,
       ),
-      // Kartu agenda Beranda: teks di atas ujung terang gradient (blue700).
+      // Kartu agenda: di ujung terang gradient (blue700).
       'surface/blue700 (kartu agenda)': (
         MooverColors.surface,
         MooverColors.blue700,
@@ -100,18 +99,17 @@ void main() {
         MooverColors.sky,
         MooverColors.blue700,
       ),
-      // V2.1 header navy: teks utama, sekunder, dan tombol aksen cyan.
+      // V2.1 header navy: teks utama, sekunder, tombol cyan.
       'surface/navy': (MooverColors.surface, MooverColors.navy),
       'sky/navy': (MooverColors.sky, MooverColors.navy),
-      // Pill garis amber "belum clock-in" di kedua ujung gradient Agenda.
+      // Pill amber "belum clock-in" di kedua ujung gradient.
       'amber/navy (pill clock-in)': (MooverColors.amber, MooverColors.navy),
       'amber/blue700 (pill clock-in)': (
         MooverColors.amber,
         MooverColors.blue700,
       ),
       'navy/cyan (tombol aksen)': (MooverColors.navy, MooverColors.cyan),
-      // Bottom navigation: label tak terpilih di atas putih; terpilih di
-      // atas pill blueTint (ikon).
+      // Bottom nav: tak terpilih di putih; terpilih di pill blueTint.
       'textMuted/surface (nav tak terpilih)': (
         MooverColors.textMuted,
         MooverColors.surface,
@@ -129,7 +127,6 @@ void main() {
         MooverColors.textMuted,
         MooverColors.hairline,
       ),
-      // Segmen Trip terpilih.
       'surface/primary (segmen terpilih)': (MooverColors.surface, s.primary),
       // Splash: logo (±#0040A0) di atas bidang putih.
       'logo/surface': (const Color(0xFF0040A0), MooverColors.surface),
@@ -175,8 +172,7 @@ void main() {
   });
 
   test('pasangan palet yang tidak boleh dipakai untuk teks (<4,5:1)', () {
-    // Dokumentasi: alasan blue500/cyan tidak dipakai sebagai warna teks di
-    // permukaan terang, dan alasan tepi kontrol V2.1 diganti outline.
+    // Alasan blue500/cyan bukan teks, dan tepi kontrol V2.1 diganti.
     const white = MooverColors.surface;
     expect(contrast(MooverColors.blue500, white), lessThan(4.5));
     expect(contrast(MooverColors.cyan, white), lessThan(3));
@@ -270,7 +266,6 @@ void main() {
     ]) {
       expect(s!.fontWeight, FontWeight.w700, reason: name);
     }
-    // Peran lain tetap bawaan M3 (tidak ikut tebal).
     expect(t.bodyMedium!.fontWeight, isNot(FontWeight.w700));
     expect(t.labelMedium!.fontWeight, isNot(FontWeight.w700));
     for (final s in [
@@ -281,7 +276,6 @@ void main() {
     ]) {
       expect(s!.fontFamily, mooverFontFamily);
     }
-    // Label tombol tema juga Plus Jakarta Sans (bukan Roboto).
     final theme = mooverTheme();
     for (final style in [
       theme.filledButtonTheme.style,
@@ -349,7 +343,6 @@ void main() {
         tone == StatusTone.live ? findsOneWidget : findsNothing,
         reason: tone.name,
       );
-      // Titik tidak dibaca; label tetap satu-satunya makna.
       expect(find.bySemanticsLabel('Sedang trip'), findsOneWidget);
     }
     await tester.pumpWidget(
@@ -408,7 +401,6 @@ void main() {
     expect(label('Kirim').color, MooverColors.text);
     expect(contrast(label('Kirim').color!, fill()), greaterThanOrEqualTo(4.5));
     expect(label('Kirim').fontWeight, FontWeight.w800);
-    // Pembaca layar: status memproses + label, tombol nonaktif.
     expect(
       tester.getSemantics(find.byType(FilledButton)),
       isSemantics(
@@ -420,19 +412,18 @@ void main() {
       ),
     );
 
-    // Nonaktif karena alasan lain: tampilan disabled V2.1, bukan blueTint.
+    // Nonaktif lain: tampilan disabled V2.1, bukan blueTint.
     await tester.pumpWidget(
       harness(
         const Center(child: PrimaryButton(label: 'Kirim', onPressed: null)),
       ),
     );
-    // Elemen tombol dipakai ulang: warna dianimasikan, tunggu selesai.
+    // Warna dianimasikan: tunggu selesai.
     await tester.pumpAndSettle();
     expect(fill(), MooverColors.hairline);
     expect(label('Kirim').color, isNot(MooverColors.text));
 
-    // V2.1 (keputusan 2026-10-10): tinggi 56, radius 16, label 16/w800;
-    // tinggi tidak berubah saat busy.
+    // V2.1 (2026-10-10): 56 tinggi, radius 16, 16/w800; tetap saat busy.
     await tester.pumpWidget(
       harness(
         Center(
@@ -484,13 +475,66 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('MooverField: label Login V2.1 di atas kotak, dibaca bersama '
+      'isian; kotak + galat dari tema', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      harness(
+        const Padding(
+          padding: EdgeInsets.all(16),
+          child: MooverField(
+            label: 'Label Q',
+            child: TextField(
+              decoration: InputDecoration(
+                hintText: 'Petunjuk Q',
+                prefixIcon: Icon(Icons.abc),
+                errorText: 'Galat Q',
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final label = tester.widget<Text>(find.text('Label Q')).style!;
+    expect(
+      (label.fontSize, label.fontWeight, label.color),
+      (13, FontWeight.w700, MooverColors.text),
+    );
+    final box = find.byType(TextField);
+    expect(
+      tester.getTopLeft(box).dy - tester.getBottomLeft(find.text('Label Q')).dy,
+      6,
+    );
+    // TalkBack: label satu kali, menempel pada isian.
+    expect(find.bySemanticsLabel(RegExp('Label Q')), findsOneWidget);
+    final node = tester.getSemantics(box).getSemanticsData();
+    expect(
+      (node.label, node.flagsCollection.isTextField),
+      ('Label Q\nPetunjuk Q', true),
+    );
+    final theme = mooverTheme().inputDecorationTheme;
+    final error = tester.widget<Text>(find.text('Galat Q')).style!;
+    expect(
+      (error.fontSize, error.fontWeight, error.color),
+      (12, FontWeight.w600, StatusTone.err.foreground),
+    );
+    expect(
+      (theme.filled, theme.fillColor, theme.enabledBorder?.borderSide.color),
+      (true, MooverColors.surface, MooverColors.textMuted),
+    );
+    expect(
+      contrast(StatusTone.err.foreground, MooverColors.surface),
+      greaterThanOrEqualTo(4.5),
+    );
+    handle.dispose();
+  });
+
   group('komponen berparameter', () {
-    // Data non-mock: memastikan nilai datang dari parameter, bukan konstanta.
+    // Data non-mock: nilai dari parameter.
     Widget agenda({double progress = 0.5}) => MooverAgendaCard(
       date: 'Tanggal Q',
       shiftProgress: progress,
       tripCount: 7,
-      clock: '11.15.42',
       clockInStatus: 'Status X',
       operatingHours: 'Jam Y',
     );
@@ -519,7 +563,6 @@ void main() {
       for (final t in [
         'Tanggal Q',
         '7 trip',
-        '11.15.42',
         'Status X',
         'Jam Y',
         'Kategori Z',
@@ -529,12 +572,15 @@ void main() {
       ]) {
         expect(find.text(t), findsOneWidget, reason: t);
       }
-      // V2.1 (keputusan 2026-10-10): agenda tanpa rute.
+      // V2.1 (2026-10-10): agenda tanpa rute.
       expect(find.byType(MooverRouteTimeline), findsNothing);
-      // Jam: tabular (D2), tanpa liveRegion (tidak diumumkan tiap detik).
+      // Tanpa jam besar (2026-11-24).
       expect(
-        tester.widget<Text>(find.text('11.15.42')).style!.fontFeatures,
-        tabularFigures,
+        find.descendant(
+          of: find.byType(MooverAgendaCard),
+          matching: find.textContaining(RegExp(r'^\d\d\.\d\d')),
+        ),
+        findsNothing,
       );
       expect(
         tester.widget<StatusBadge>(find.byType(StatusBadge)).tone,
@@ -552,7 +598,6 @@ void main() {
         await tester.pumpWidget(harness(agenda(progress: p)));
         expect(fill(), want, reason: '$p');
       }
-      // Tanpa [action]: tidak ada tombol/aksi clock-in.
       expect(
         find.descendant(
           of: find.byType(MooverAgendaCard),
@@ -575,7 +620,6 @@ void main() {
             date: 'Tanggal Q',
             shiftProgress: 0.5,
             tripCount: 7,
-            clock: '11.15.42',
             clockInStatus: 'Status X',
             operatingHours: 'Jam Y',
             clockedIn: true,
@@ -586,7 +630,6 @@ void main() {
       expect(pill(), MooverColors.cyan);
       final cardBg = Color.alphaBlend(MooverAgendaCard.fill, MooverColors.navy);
       expect(contrast(pill(), cardBg), greaterThanOrEqualTo(4.5));
-      // Aksi di bawah baris jam operasional.
       expect(
         tester.getTopLeft(find.text('Aksi Z')).dy,
         greaterThan(tester.getTopLeft(find.text('Jam Y')).dy),
@@ -609,7 +652,6 @@ void main() {
         ('Berikutnya', StatusTone.info),
         ('Status V', StatusTone.live),
       ]);
-      // Kolom waktu di kiri rute.
       expect(
         tester.getRect(find.text('06.45 WIB')).right,
         lessThan(tester.getRect(find.byType(MooverRouteTimeline)).left),
@@ -652,7 +694,6 @@ void main() {
         contrast(addr.style!.color!, MooverColors.surface),
         greaterThanOrEqualTo(4.5),
       );
-      // Tujuan di atas alamat.
       expect(
         tester.getRect(find.text('Alamat S')).top,
         greaterThanOrEqualTo(tester.getRect(find.text('Tujuan R')).bottom),
@@ -699,7 +740,6 @@ void main() {
       expect(contrast(fg, bg), greaterThanOrEqualTo(4.5));
       expect(tester.getSize(button).height, greaterThanOrEqualTo(52));
       expect(find.text('Clock-in untuk menambah trip'), findsNothing);
-      // Ilustrasi dekoratif: tidak ada node semantik di luar teks + tombol.
       expect(find.bySemanticsLabel(RegExp('.')), findsNWidgets(3));
 
       await tester.pumpWidget(harness(card(false)));
@@ -824,7 +864,7 @@ void main() {
         ),
       );
       expect(tester.takeException(), isNull);
-      for (final t in ['Rp 1.234.567', '11.15.42', '06.45 WIB', 'Status V']) {
+      for (final t in ['Rp 1.234.567', '06.45 WIB', 'Status V']) {
         expect(
           tester.getRect(find.text(t)).right,
           lessThanOrEqualTo(320),
@@ -864,7 +904,6 @@ void main() {
       final inset = tester.view.padding.bottom / tester.view.devicePixelRatio;
       expect(rect.left, MooverSpace.lg);
       expect(rect.right, screen.width - MooverSpace.lg);
-      // Di atas gesture bar, bukan menempel di bawah.
       expect(rect.bottom, screen.height - inset - MooverSpace.md);
       final m = tester.widget<Material>(material);
       expect(m.color, MooverColors.surface);
@@ -993,7 +1032,7 @@ void main() {
         expect(tester.takeException(), isNull);
         final o = tester.getRect(find.text(longOrigin));
         final d = tester.getRect(find.text(longDest));
-        // Membungkus beberapa baris, tidak terpotong; tujuan di bawah asal.
+        // Membungkus, tidak terpotong; tujuan di bawah asal.
         expect(o.height, greaterThan(60));
         expect(d.top, greaterThanOrEqualTo(o.bottom));
         expect(o.right, lessThanOrEqualTo(320));

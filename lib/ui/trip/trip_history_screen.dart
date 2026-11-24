@@ -3,13 +3,11 @@ part of 'trip_detail_screen.dart';
 /// Status trip yang sudah lewat (§4.7), urutan chip filter S12.
 const pastStatuses = ['Selesai', 'Menunggu Feedback', 'Dibatalkan'];
 
-/// Hari trip. ponytail: diambil dari nomor TRP-YYYYMMDD-NNNN (format mock
-/// web, belum Terverifikasi) karena tanggal mock berupa teks; ganti dengan
-/// tanggal dari server saat API trip Terverifikasi.
+/// Hari trip dari nomor TRP-YYYYMMDD-NNNN (belum Terverifikasi).
+/// ponytail: ganti dengan tanggal server saat API trip Terverifikasi.
 DateTime tripDay(Trip t) => DateTime.parse(t.number.substring(4, 12));
 
-/// Filter S12 (KAK §5.1.8): [query] di asal, tujuan, dan nomor trip;
-/// [status] null = semua; [range] inklusif per hari.
+/// Filter S12: [query] asal/tujuan/nomor; [range] inklusif per hari.
 List<Trip> filterTrips(
   List<Trip> trips, {
   String query = '',
@@ -30,12 +28,9 @@ List<Trip> filterTrips(
 
 String _shortDate(DateTime d) => formatDate(d).split(', ').last;
 
-/// S12 Trip History (KAK §5.1.8), gaya V2.1 "Trip history": pencarian, chip
-/// status dengan jumlah, filter rentang tanggal, kartu per tanggal. Usulan
-/// aktif. Dibuka dari bagian Riwayat tab Trip.
-/// ponytail: nama bulan di kalender rentang tanggal masih bahasa Inggris
-/// (tanpa flutter_localizations; menambahkannya mengubah pubspec, butuh
-/// persetujuan).
+/// S12 Trip History (KAK §5.1.8), V2.1. Usulan aktif.
+/// ponytail: bulan kalender bahasa Inggris (flutter_localizations butuh
+/// persetujuan pubspec).
 class TripHistoryScreen extends StatefulWidget {
   const TripHistoryScreen({super.key});
 
@@ -95,8 +90,7 @@ class _TripHistoryScreenState extends State<TripHistoryScreen> {
         status: status,
         range: _range,
       ).length;
-      // Sama dengan chip Time Log: terpilih navy + putih 14,5:1; tidak: tepi
-      // muted 5,76:1 (D9).
+      // Seperti chip Time Log: 14,5:1 / tepi muted 5,76:1 (D9).
       return ChoiceChip(
         label: Text('$label $count'),
         selected: selected,
@@ -213,12 +207,9 @@ class _TripHistoryScreenState extends State<TripHistoryScreen> {
   }
 }
 
-/// S13 Detail Trip & Feedback (KAK §5.1.8), gaya V2.1 "Trip history
-/// detail": status + nomor, feedback penumpang (navy) atau catatan status,
-/// waktu, rute. Usulan aktif. Data hasil dari [tripResults] (contoh/simulasi).
-/// ponytail: "Tampilkan QR" untuk Menunggu Feedback belum ada (Q-B5);
-/// nama/foto penumpang, durasi, peta rute, dan kendaraan (Q-B8) V2.1 belum
-/// ada di data mock.
+/// S13 Detail Trip & Feedback (KAK §5.1.8), V2.1. Usulan aktif.
+/// ponytail: QR Menunggu Feedback (Q-B5), penumpang, durasi, peta, dan
+/// kendaraan (Q-B8) belum ada.
 class TripSummaryScreen extends StatelessWidget {
   const TripSummaryScreen({super.key, required this.trip});
 
@@ -309,14 +300,13 @@ class TripSummaryScreen extends StatelessWidget {
               ),
             ),
           ),
-          // Tujuan tambahan saat trip berjalan (S09) + jam tiba.
           if (stopsOf(trip) case final stops when stops.length > 1) ...[
             const SizedBox(height: MooverSpace.md),
             _Stops(stops),
           ],
-          if (trip.passengers case final passengers?) ...[
+          if (_Passengers.has(trip)) ...[
             const SizedBox(height: MooverSpace.md),
-            _Passengers(passengers),
+            _Passengers(trip),
           ],
         ],
       ),
@@ -324,9 +314,8 @@ class TripSummaryScreen extends StatelessWidget {
   }
 }
 
-/// Feedback penumpang (V2.1: kartu navy). Sky di navy 9,54:1, putih
-/// 14,5:1, bintang amber 10,2:1 (kosong blue500 3,65:1). Bintang dekoratif:
-/// nilai dibaca dari teks "N dari 5".
+/// Feedback penumpang (V2.1). Sky 9,54:1, putih 14,5:1, bintang amber
+/// 10,2:1 (kosong 3,65:1); nilai dibaca dari teks "N dari 5".
 class _Feedback extends StatelessWidget {
   const _Feedback({required this.rating, this.comment});
 

@@ -3,6 +3,7 @@ export 'agenda_card.dart';
 export 'avatar.dart';
 export 'bottom_navigation.dart';
 export 'extra_trip_card.dart';
+export 'field.dart';
 export 'logo.dart';
 export 'primary_button.dart';
 export 'reimburse_item.dart';

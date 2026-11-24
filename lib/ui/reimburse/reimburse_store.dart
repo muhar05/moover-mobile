@@ -6,12 +6,10 @@ import 'package:sqflite/sqflite.dart';
 
 import '../core/themes/theme.dart';
 
-/// Tipe dan penyimpanan reimburse (KAK §5.1.15–16, §6.4, §6.7). Keputusan
-/// pemilik project 2026-10-14 (belum di DESIGN.md): data disimpan di SQLite
-/// perangkat untuk demo; tipe di sini jadi usulan data ke backend
-/// (docs/REIMBURSE_DATA.md). API U20–U24 masih Usulan (API_CONTRACT.md).
-/// ponytail: tanpa server, tanpa sinkronisasi; ganti [ReimburseStore] dengan
-/// klien API saat U20–U24 Terverifikasi (offline/antrean: Q-T5).
+/// Tipe + SQLite reimburse (KAK §5.1.15–16, §6.4, §6.7; pemilik project
+/// 2026-10-14). Usulan data backend: docs/REIMBURSE_DATA.md.
+/// ponytail: tanpa sinkronisasi; ganti [ReimburseStore] dengan klien API
+/// saat U20–U24 Terverifikasi (offline: Q-T5).
 
 /// Kategori KAK §5.1.15. Nilai DB = [name].
 enum ReimburseCategory {
@@ -26,8 +24,7 @@ enum ReimburseCategory {
   final IconData icon;
 }
 
-/// Status KAK §6.7 (Submitted/Approved/Rejected/Paid); label DESIGN.md §4.7,
-/// tone Lampiran A.2. Nilai DB = [name].
+/// Status KAK §6.7; label DESIGN.md §4.7, tone Lampiran A.2. DB = [name].
 enum ReimburseStatus {
   submitted('Diajukan', StatusTone.neutral),
   approved('Disetujui', StatusTone.info),
@@ -39,8 +36,7 @@ enum ReimburseStatus {
   final StatusTone tone;
 }
 
-/// Satu tahap timeline (KAK §6.4 langkah 5: waktu, pelaku, catatan).
-/// Riwayat penolakan tetap ada (§6.4 langkah 3).
+/// Tahap timeline (KAK §6.4 l.5); riwayat penolakan tetap (§6.4 l.3).
 typedef TimelineEntry = ({
   ReimburseStatus status,
   DateTime at,
@@ -48,11 +44,9 @@ typedef TimelineEntry = ({
   String? note,
 });
 
-/// Bukti transfer Finance saat Dibayar (KAK §5.6.2). [proof] = path file
-/// lokal; null = bukti contoh.
+/// Bukti transfer saat Dibayar (KAK §5.6.2); [proof] null = contoh.
 typedef Transfer = ({DateTime date, int amount, String? proof});
 
-/// Isian form S15 (baru dan ajukan ulang).
 typedef ReimburseDraft = ({
   DateTime date,
   ReimburseCategory category,
@@ -64,8 +58,7 @@ typedef ReimburseDraft = ({
 
 typedef Reimbursement = ({
   int id,
-  // Format RMB-YYYYMM-NNNN dari mock web (belum Terverifikasi). Di server
-  // nomor diterbitkan sistem (KAK §5.1.15); di demo dibuat di perangkat.
+  // Format mock web (Belum terverifikasi); server yang menerbitkan.
   String number,
   ReimburseDraft draft,
   ReimburseStatus status,
@@ -73,7 +66,6 @@ typedef Reimbursement = ({
   Transfer? transfer,
 });
 
-/// Catatan penolakan terakhir (ditampilkan di S15 ajukan ulang dan S16).
 String? rejectionNote(Reimbursement r) => r.timeline.reversed
     .where((e) => e.status == ReimburseStatus.rejected)
     .firstOrNull
@@ -165,8 +157,7 @@ class ReimburseStore extends ChangeNotifier {
     return number;
   }
 
-  /// Ajukan ulang yang Ditolak (KAK §6.4): isian diganti, status kembali
-  /// Diajukan, timeline penolakan tetap.
+  /// Ajukan ulang yang Ditolak (KAK §6.4); timeline penolakan tetap.
   Future<void> resubmit(int id, ReimburseDraft d) async {
     final db = await _open();
     await db.transaction((tx) async {
@@ -198,9 +189,8 @@ class ReimburseStore extends ChangeNotifier {
 
 final reimburseStore = ReimburseStore();
 
-/// Folder file foto nota (folder DB aplikasi, tetap ada saat cache dibersihkan).
-/// ponytail: tanpa path_provider (bukan dependency langsung); file tidak
-/// dihapus saat pengajuan diganti. Upload ke server: Q-T1.
+/// Folder foto nota (folder DB, tetap ada saat cache dibersihkan).
+/// ponytail: tanpa path_provider; file lama tidak dihapus. Upload: Q-T1.
 Future<String> keepReceiptPhoto(String tempPath) async {
   final dir = await getDatabasesPath();
   final file = await File(tempPath)
@@ -288,8 +278,7 @@ Reimbursement _fromRow(Map<String, Object?> r, List<TimelineEntry> timeline) {
   );
 }
 
-/// MOCK/DEMO: contoh awal saat DB dibuat, satu per status (dari data mock
-/// tab Reimburse sebelumnya). Pelaku fiktif berdasarkan peran KAK.
+/// MOCK/DEMO: contoh awal satu per status; pelaku fiktif (peran KAK).
 Future<void> _seed(Database db) async {
   const approver = 'Group Head HC (contoh)';
   const finance = 'Finance (contoh)';

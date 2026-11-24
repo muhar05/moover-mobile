@@ -1,11 +1,7 @@
 part of 'main_menu_screen.dart';
 
-/// Tab Trip mengikuti V2.1 "Trip tab" (keputusan pemilik project
-/// 2026-10-10, belum di DESIGN.md): status Available, kartu trip tambahan,
-/// jenis trip tambahan, kendaraan, tips, lalu Riwayat (S12). Segmen "Hari
-/// ini" dihapus: jadwal hari ini sudah di Beranda. V2.1 memakai toggle
-/// Available manual; di sini Available = clock-in, belum clock-out (keputusan
-/// 2026-10-10), jadwal hanya ditampilkan.
+/// Tab Trip V2.1 (pemilik project 2026-10-10). Available = clock-in,
+/// belum clock-out (2026-10-10), bukan toggle manual.
 class _TripTab extends StatelessWidget {
   const _TripTab();
 
@@ -42,8 +38,7 @@ class _TripTab extends StatelessWidget {
                   header: true,
                   child: Text('Trip', style: _titleStyle(context)),
                 ),
-                // D7: teks + warna. Bukan toggle (Available mengikuti
-                // clock-in).
+                // D7: teks + warna; Available mengikuti clock-in.
                 clockedIn
                     ? const StatusBadge(label: 'Available', tone: StatusTone.ok)
                     : const StatusBadge(
@@ -73,8 +68,7 @@ class _TripTab extends StatelessWidget {
           spacing: MooverSpace.md,
           children: [
             const MooverSectionHeader('Trip tambahan untuk'),
-            // V2.1: tiga tile tautan ke Add Trip. Di sini informasi saja
-            // (tanpa aksi): satu jalur ke form, lewat tombol di kartu.
+            // V2.1: tile informasi saja; form lewat tombol kartu.
             LayoutBuilder(
               builder: (context, constraints) {
                 const tiles = [
@@ -94,10 +88,8 @@ class _TripTab extends StatelessWidget {
                     StatusTone.info,
                   ),
                 ];
-                // Tiga kolom memotong kata ("jempu/t") bila lebar per skala
-                // teks sempit (320 dp, teks 200%): tumpuk ke bawah.
-                // ponytail: ambang 340 dp empiris untuk label di atas; ukur
-                // kata terpanjang bila label berubah.
+                // Tumpuk bila sempit (320 dp, teks 200%).
+                // ponytail: ambang 340 dp empiris; ukur bila label berubah.
                 final scale = MediaQuery.textScalerOf(context).scale(1);
                 if (constraints.maxWidth / scale < 340) {
                   return const Column(
@@ -126,9 +118,7 @@ class _TripTab extends StatelessWidget {
           ],
         ),
         const _TipsCard(),
-        // Riwayat dikelompokkan per tanggal (urutan data), termasuk trip
-        // hari ini yang diakhiri/dibatalkan di simulasi. Cari & filter di
-        // S12; item membuka S13 (2026-10-13).
+        // Riwayat per tanggal; cari/filter di S12, item → S13 (2026-10-13).
         ListenableBuilder(
           listenable: Listenable.merge([tripStatus, extraTrips]),
           builder: (context, _) {
@@ -180,9 +170,7 @@ class _TripTab extends StatelessWidget {
   }
 }
 
-/// Buka S11; setelah tersimpan beri tahu tanpa klaim "berhasil" (D10).
-/// Trip baru tampil di Jadwal hari ini (Beranda); tindakan setelah simpan
-/// Perlu konfirmasi (Q-B1), demo memberi pintasan ke S07.
+/// Buka S11 tanpa "berhasil" (D10); aksi lanjut Perlu konfirmasi (Q-B1).
 Future<void> _addTrip(BuildContext context) async {
   final messenger = ScaffoldMessenger.of(context);
   final trip = await Navigator.of(context)
@@ -204,8 +192,7 @@ Future<void> _addTrip(BuildContext context) async {
     );
 }
 
-/// Tile jenis trip tambahan (V2.1): ikon di tile berwarna tone + label.
-/// Ikon dekoratif; ikon tone di background tone ≥4,5:1 (D6).
+/// Tile jenis trip tambahan (V2.1). Ikon dekoratif, tone ≥4,5:1 (D6).
 class _ReasonTile extends StatelessWidget {
   const _ReasonTile(this.icon, this.label, this.tone);
 
@@ -252,8 +239,7 @@ class _ReasonTile extends StatelessWidget {
   );
 }
 
-/// Kartu kendaraan (V2.1 "Your vehicle", KAK §5.1.10). Foto PLACEHOLDER
-/// (dekoratif; model ditulis). Dibaca TalkBack sebagai satu item.
+/// Kartu kendaraan (V2.1, KAK §5.1.10). Foto PLACEHOLDER dekoratif.
 class _VehicleCard extends StatelessWidget {
   const _VehicleCard(this.vehicle);
 
@@ -311,7 +297,6 @@ class _VehicleCard extends StatelessWidget {
                             fontWeight: FontWeight.w800,
                           ),
                         ),
-                        // Pelat nomor (V2.1): tepi Ink 1,5, radius 6.
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: MooverSpace.sm,
@@ -351,8 +336,6 @@ class _VehicleCard extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     spacing: MooverSpace.sm,
                     children: [
-                      // V2.1: foto driver; di sini avatar inisial (tanpa
-                      // foto asli).
                       const MooverAvatar(
                         name: demoDriverName,
                         size: 30,
@@ -372,8 +355,7 @@ class _VehicleCard extends StatelessWidget {
   }
 }
 
-/// Tips berkendara (V2.1): bidang tone ok. Teks ok.foreground di
-/// ok.background ≥4,5:1 (D6). Ikon dan tanda ✓ dekoratif.
+/// Tips berkendara (V2.1), teks tone ok ≥4,5:1 (D6). Ikon dekoratif.
 class _TipsCard extends StatelessWidget {
   const _TipsCard();
 

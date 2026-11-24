@@ -115,6 +115,7 @@ Lihat [`TRIP_DATA.md`](TRIP_DATA.md) untuk field lengkap. Yang **dikirim** dari 
 | Tiba di tujuan | `seq` + waktu tiba | ya (`trip_stop.arrived_at`) |
 | End Trip | waktu selesai | ya |
 | Cancel Trip | `reason` | ya (`trip_state.cancel_reason`) |
+| Lapor kendala saat trip berjalan (usulan) | `category`, `note` (maks. 500, usulan), `reassign_requested` (minta driver pengganti), `reported_at` | ya (`trip_report`) |
 
 ### 4.1 QR feedback (S10, U16)
 

@@ -9,16 +9,9 @@ import 'trip_detail_screen.dart'
     show LocationPickerScreen, PickedLocation, RouteMap;
 import 'trip_store.dart';
 
-/// S11 Add New Trip, Tipe A (KAK §5.1.6, §6.2). Usulan aktif. Disimpan di
-/// SQLite perangkat (keputusan pemilik project 2026-10-14), tanpa server:
-/// tidak ada pesan "berhasil" (D10). Trip baru Terjadwal, jemput sekarang
-/// (seperti mock web), lalu dijalankan lewat Start/End Trip biasa.
-/// Siapa yang boleh membuat: Perlu konfirmasi (Q-B1); demo mengikuti tombol
-/// di tab Trip (hanya saat Available = sudah clock-in, keputusan 2026-10-10).
-/// Lokasi: dipilih di peta, nama terisi otomatis dari titik dan tidak bisa
-/// diketik (keputusan + koreksi pemilik project 2026-10-14: nama ketikan
-/// bisa berbeda dengan titik). Titik dipakai peta rute S07/S08.
-/// Hasil pop: [Trip] yang disimpan.
+/// S11 Add New Trip Tipe A (KAK §5.1.6), Usulan aktif, SQLite (2026-10-14).
+/// Pembuat Perlu konfirmasi (Q-B1). Nama lokasi otomatis dari titik peta.
+/// Pop: [Trip] yang disimpan.
 class NewTripScreen extends StatefulWidget {
   const NewTripScreen({super.key});
 
@@ -76,16 +69,29 @@ class _NewTripScreenState extends State<NewTripScreen> {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final muted = textTheme.bodySmall?.copyWith(color: MooverColors.textMuted);
-    Widget field(TextEditingController c, String label, String error) =>
-        TextFormField(
-          controller: c,
-          enabled: !_busy,
-          maxLength: 100, // ponytail: batas panjang Belum ditentukan.
-          textCapitalization: TextCapitalization.words,
-          textInputAction: TextInputAction.next,
-          decoration: InputDecoration(labelText: label, counterText: ''),
-          validator: (v) => (v ?? '').trim().isEmpty ? error : null,
-        );
+    // Gaya isian Login (MooverField, 2026-11-24): label di atas, ikon kiri.
+    Widget field(
+      TextEditingController c,
+      String label,
+      String hint,
+      IconData icon,
+      String error,
+    ) => MooverField(
+      label: label,
+      child: TextFormField(
+        controller: c,
+        enabled: !_busy,
+        maxLength: 100, // ponytail: batas panjang Belum ditentukan.
+        textCapitalization: TextCapitalization.words,
+        textInputAction: TextInputAction.next,
+        decoration: InputDecoration(
+          hintText: hint,
+          prefixIcon: Icon(icon),
+          counterText: '',
+        ),
+        validator: (v) => (v ?? '').trim().isEmpty ? error : null,
+      ),
+    );
     // Read-only: diisi dari pemilih lokasi, nama + titik selalu sepasang.
     Widget location(TextEditingController c, String label, String title) {
       Future<void> pick() async {
@@ -100,21 +106,23 @@ class _NewTripScreenState extends State<NewTripScreen> {
         c.text = picked.name;
       }
 
-      return TextFormField(
-        controller: c,
-        enabled: !_busy,
-        readOnly: true,
-        onTap: pick,
-        maxLines: null,
-        decoration: InputDecoration(
-          labelText: label,
-          hintText: 'Pilih di peta',
-          suffixIcon: const Icon(LucideIcons.mapPin),
+      return MooverField(
+        label: label,
+        child: TextFormField(
+          controller: c,
+          enabled: !_busy,
+          readOnly: true,
+          onTap: pick,
+          maxLines: null,
+          decoration: const InputDecoration(
+            hintText: 'Pilih di peta',
+            prefixIcon: Icon(LucideIcons.mapPin),
+          ),
+          validator: (v) => (v ?? '').isEmpty || _points[c] == null
+              ? '$title di peta.'
+              : null,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
         ),
-        validator: (v) =>
-            (v ?? '').isEmpty || _points[c] == null ? '$title di peta.' : null,
-        // Galat lama hilang setelah lokasi dipilih.
-        autovalidateMode: AutovalidateMode.onUserInteraction,
       );
     }
 
@@ -142,13 +150,24 @@ class _NewTripScreenState extends State<NewTripScreen> {
               style: muted,
             ),
             const SizedBox(height: MooverSpace.xl),
-            // Format input penumpang (teks bebas atau pilih karyawan) Perlu
-            // konfirmasi (K5); demo teks bebas, satu penumpang.
+            // Format penumpang Perlu konfirmasi (K5); demo teks bebas.
             header('Penumpang'),
             const SizedBox(height: MooverSpace.md),
-            field(_name, 'Nama penumpang', 'Isi nama penumpang.'),
+            field(
+              _name,
+              'Nama penumpang',
+              'Nama lengkap penumpang',
+              LucideIcons.user,
+              'Isi nama penumpang.',
+            ),
             const SizedBox(height: MooverSpace.lg),
-            field(_division, 'Divisi', 'Isi divisi penumpang.'),
+            field(
+              _division,
+              'Divisi',
+              'Divisi penumpang',
+              LucideIcons.building2,
+              'Isi divisi penumpang.',
+            ),
             const SizedBox(height: MooverSpace.xl),
             header('Rute'),
             const SizedBox(height: MooverSpace.md),
@@ -156,23 +175,24 @@ class _NewTripScreenState extends State<NewTripScreen> {
             const SizedBox(height: MooverSpace.lg),
             location(_destination, 'Tujuan', 'Pilih tujuan'),
             const SizedBox(height: MooverSpace.lg),
-            // Alamat lengkap diketik manual, opsional (permintaan pemilik
-            // project 2026-10-14): nama dari peta sering kurang rinci.
-            TextFormField(
-              controller: _address,
-              enabled: !_busy,
-              maxLength:
-                  200, // disetujui pemilik project 2026-10-14 (sementara).
-              maxLines: null,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Alamat lengkap tujuan (opsional)',
-                hintText: 'Nama jalan, nomor, gedung',
-                counterText: '',
+            // Alamat manual opsional (pemilik project 2026-10-14).
+            MooverField(
+              label: 'Alamat lengkap tujuan (opsional)',
+              child: TextFormField(
+                controller: _address,
+                enabled: !_busy,
+                maxLength:
+                    200, // disetujui pemilik project 2026-10-14 (sementara).
+                maxLines: null,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  hintText: 'Nama jalan, nomor, gedung',
+                  prefixIcon: Icon(LucideIcons.house),
+                  counterText: '',
+                ),
               ),
             ),
-            // Preview rute setelah kedua titik dipilih (permintaan pemilik
-            // project 2026-10-14); dibuat ulang bila titik diubah.
+            // Preview rute (pemilik project 2026-10-14).
             if ((_points[_origin], _points[_destination]) case (
               final origin?,
               final destination?,

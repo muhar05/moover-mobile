@@ -42,7 +42,6 @@ void main() {
     final logo = tester.getRect(find.byType(MooverLogo));
     expect(logo.center.dx, closeTo(screen.width / 2, 1));
     expect(logo.center.dy, closeTo(screen.height / 2, 1));
-    // Bidang putih langsung di belakang logo, bukan gradient gelap.
     final plate = tester.widget<DecoratedBox>(
       find
           .ancestor(
@@ -74,7 +73,6 @@ void main() {
       contrast(const Color(0xFF0040A0), MooverColors.surface),
       greaterThanOrEqualTo(4.5),
     );
-    // Bidang putih tetap menonjol dari warna gradient paling terang.
     expect(
       contrast(MooverColors.surface, splashGradient.colors.last),
       greaterThanOrEqualTo(3),
@@ -105,7 +103,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(SplashScreen), findsNothing);
 
-      // Kembali dari background tidak memutar ulang Splash.
       tester.binding
         ..handleAppLifecycleStateChanged(AppLifecycleState.paused)
         ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -120,8 +117,7 @@ void main() {
   ) async {
     final nav = NavCount();
     await tester.pumpWidget(app(nav, reduceMotion: true));
-    // Hanya pembungkus logo di dalam Splash; transisi route dan FAB Scaffold
-    // bukan animasi logo.
+    // Hanya logo; transisi route dan FAB bukan animasi logo.
     Finder logoWrap(Type t) => find.descendant(
       of: find.byType(SplashScreen),
       matching: find.ancestor(

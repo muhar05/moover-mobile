@@ -4,9 +4,8 @@ part of 'trip_detail_screen.dart';
 typedef PickedLocation = ({LatLng point, String name});
 
 /// Nama tempat dari titik peta; null = tidak ditemukan. Tes menggantinya.
-/// ponytail: Nominatim publik (OSM) hanya untuk demo: kebijakannya maks.
-/// 1 permintaan/detik, wajib User-Agent, tanpa autocomplete, tidak untuk
-/// produksi. Ganti dengan geocoding lewat backend (docs/TRIP_DATA.md §4).
+/// ponytail: Nominatim publik hanya demo (1 req/detik, tanpa autocomplete);
+/// ganti geocoding lewat backend (docs/TRIP_DATA.md §4).
 @visibleForTesting
 Future<String?> Function(LatLng) reverseGeocode = _nominatim;
 
@@ -60,18 +59,9 @@ Future<String?> _nominatim(LatLng p) async {
   };
 }
 
-/// Pilih lokasi untuk S11 (Leaflet/OSM, KAK §9.2): cari nama tempat di
-/// search bar lalu pilih hasilnya, atau geser peta (pin tetap di tengah);
-/// "Pilih titik ini" mengembalikan titik + nama tempat (permintaan pemilik
-/// project 2026-10-14: nama terisi otomatis, tidak diketik, agar tidak
-/// berbeda dengan titik; search bar ditambahkan di hari yang sama). Hasil
-/// pencarian memberi jalur tanpa menggeser peta, termasuk bagi pembaca
-/// layar. Nama tidak ditemukan atau offline: koordinat dipakai sebagai nama.
-/// Mulai dari [initial], atau Kantor Pusat (contoh) bila kosong; posisi HP
-/// butuh GPS (Q-T4, Belum ditentukan).
-/// ponytail: cari saat tombol Cari di keyboard ditekan, bukan tiap ketikan
-/// (kebijakan Nominatim melarang autocomplete); tambahkan saran saat ketik
-/// bila geocoding lewat backend.
+/// Pilih lokasi S11 (KAK §9.2); nama otomatis dari titik (pemilik project
+/// 2026-10-14), offline = koordinat. GPS: Q-T4, Belum ditentukan.
+/// ponytail: cari saat tombol Cari (aturan Nominatim); saran ketik via backend.
 class LocationPickerScreen extends StatefulWidget {
   const LocationPickerScreen({super.key, required this.title, this.initial});
 
@@ -281,9 +271,8 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
           ),
           // Keyboard terbuka: sembunyikan agar peta/hasil tetap muat.
           if (MediaQuery.viewInsetsOf(context).bottom == 0 && results == null)
-            // Teks besar di layar pendek: panel digulir, peta tetap dapat
-            // ruang. ponytail: batas 40% tinggi layar empiris (320dp, teks
-            // 200%).
+            // Teks besar: panel digulir. ponytail: batas 40% empiris
+            // (320dp, teks 200%).
             ConstrainedBox(
               constraints: BoxConstraints(
                 maxHeight: MediaQuery.sizeOf(context).height * 0.4,

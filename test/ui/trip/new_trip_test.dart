@@ -13,14 +13,12 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'trip_flow_test.dart' show app, tap;
 
-/// Nomor trip pertama yang dibuat hari ini.
 String firstNumberToday() {
   final n = DateTime.now();
   String two(int v) => v.toString().padLeft(2, '0');
   return 'TRP-${n.year}${two(n.month)}${two(n.day)}-0001';
 }
 
-/// Beranda (sudah clock-in) → tab Trip → Tambah trip baru → S11.
 Future<void> openForm(WidgetTester tester, {double textScale = 1}) async {
   await tester.pumpWidget(app(textScale: textScale));
   await tester.pumpAndSettle();
@@ -38,7 +36,6 @@ Finder formScroll() => find
     )
     .first;
 
-/// Gulir form sampai [f] terlihat (ListView lazy), ke atas atau ke bawah.
 Future<void> reveal(WidgetTester tester, Finder f) async {
   for (final delta in [-200.0, 200.0]) {
     if (f.evaluate().isNotEmpty) break;
@@ -55,24 +52,27 @@ Future<void> reveal(WidgetTester tester, Finder f) async {
   }
 }
 
+/// Isian di bawah [label] (MooverField).
+Finder labeled(String label) => find.descendant(
+  of: find.widgetWithText(MooverField, label),
+  matching: find.byType(TextFormField),
+);
+
 Future<void> fill(WidgetTester tester, Map<String, String> values) async {
   for (final MapEntry(:key, :value) in values.entries) {
-    final field = find.widgetWithText(TextFormField, key);
+    final field = labeled(key);
     await reveal(tester, field);
     await tester.enterText(field, value);
   }
 }
 
-/// Gulir form S11 sampai [text] terlihat, lalu ketuk.
 Future<void> tapInForm(WidgetTester tester, String text) async {
   await reveal(tester, find.text(text));
   await tap(tester, find.text(text));
 }
 
-/// Field lokasi S11 (read-only) berlabel [label].
-Finder locationField(String label) => find.widgetWithText(TextFormField, label);
+Finder locationField(String label) => labeled(label);
 
-/// Ketuk field lokasi [label], geser peta [by], pilih.
 Future<void> pickPoint(WidgetTester tester, String label, Offset by) async {
   await reveal(tester, locationField(label));
   await tap(tester, locationField(label));
@@ -86,8 +86,7 @@ Future<void> pickPoint(WidgetTester tester, String label, Offset by) async {
 
 const sample = {'Nama penumpang': 'Penumpang Uji', 'Divisi': 'Divisi Uji'};
 
-/// Geocoding palsu (tanpa jaringan): Kantor Pusat → 'Gedung A', titik lain
-/// → 'Gedung → B'; [geocoded] mencatat titik yang ditanyakan.
+/// Geocoding palsu: Kantor Pusat → 'Gedung A', lain → 'Gedung → B'.
 final geocoded = <LatLng>[];
 Future<String?> fakeGeocode(LatLng p) async {
   geocoded.add(p);
@@ -117,23 +116,24 @@ void main() {
       'Pilih lokasi jemput di peta.',
       'Pilih tujuan di peta.',
     ]) {
+      await reveal(tester, find.text(e));
       expect(find.text(e), findsOneWidget, reason: e);
     }
     expect(find.byType(NewTripScreen), findsOneWidget);
 
-    // Spasi saja tetap kosong.
     await fill(tester, {...sample, 'Divisi': '   '});
     await tapInForm(tester, 'Simpan trip');
+    await reveal(tester, find.text('Isi divisi penumpang.'));
     expect(find.text('Isi divisi penumpang.'), findsOneWidget);
     expect(find.text('Isi nama penumpang.'), findsNothing);
 
-    // Penumpang lengkap tanpa lokasi: tetap ditolak.
     await fill(tester, sample);
     await tapInForm(tester, 'Simpan trip');
+    await reveal(tester, find.text('Pilih lokasi jemput di peta.'));
     expect(find.text('Pilih lokasi jemput di peta.'), findsOneWidget);
     expect(find.byType(NewTripScreen), findsOneWidget);
 
-    // Nama lokasi tidak bisa diketik: hanya dari peta (koreksi 2026-10-14).
+    // Nama lokasi hanya dari peta (koreksi 2026-10-14).
     for (final label in ['Lokasi jemput', 'Tujuan']) {
       await reveal(tester, locationField(label));
       final f = tester.widget<TextField>(
@@ -146,19 +146,17 @@ void main() {
     }
 
     await pickPoint(tester, 'Lokasi jemput', Offset.zero);
-    // Nama terisi otomatis dari titik; galat lokasi jemput hilang.
     expect(find.text('Gedung A'), findsOneWidget);
     expect(find.text('Pilih lokasi jemput di peta.'), findsNothing);
     expect(find.text('Pilih tujuan di peta.'), findsOneWidget);
-    // Tujuan: peta digeser ke kiri-atas → titik ke timur-selatan.
-    // Rute jalan palsu: lewat satu belokan.
+    // Peta ke kiri-atas → titik ke timur-selatan; rute palsu 1 belokan.
     const bend = LatLng(-6.19, 106.84);
-    fetchRoute = (p) async => [p.first, bend, p.last];
+    fetchRoute = (p) async =>
+        (line: [p.first, bend, p.last], meters: 1000, seconds: 60);
     expect(find.byType(PolylineLayer), findsNothing); // baru satu titik
     await pickPoint(tester, 'Tujuan', const Offset(-150, -150));
     expect(find.text('Gedung → B'), findsOneWidget);
     expect(find.text('Pilih tujuan di peta.'), findsNothing);
-    // Kedua titik dipilih: preview rute mengikuti jalan, bukan garis lurus.
     await reveal(tester, find.byType(PolylineLayer));
     final preview = tester
         .widget<PolylineLayer>(find.byType(PolylineLayer))
@@ -167,7 +165,7 @@ void main() {
         .points;
     expect(preview, hasLength(3));
     expect(preview[1], bend);
-    // Alamat lengkap diketik manual, opsional (2026-10-14).
+    // Alamat manual opsional (2026-10-14).
     await fill(tester, {
       'Alamat lengkap tujuan (opsional)': '  Jl. Uji No. 7, Lt. 3  ',
     });
@@ -181,15 +179,12 @@ void main() {
     );
     expect(find.textContaining('berhasil'), findsNothing);
     expect(extraTrips.value.single.number, number);
-    // Pemilih mulai di Kantor Pusat (contoh); titik tujuan ikut geseran.
     final (origin, destination) = tripPoints[number]!;
     expect(origin, kantorPusat);
-    // Nama yang disimpan berasal dari titik yang sama.
     expect(geocoded, [origin, destination]);
     expect(destination.longitude, greaterThan(kantorPusat.longitude));
     expect(destination.latitude, lessThan(kantorPusat.latitude));
 
-    // Beranda: jadwal hari ini 3 trip, trip baru terakhir, Terjadwal.
     await tester.tap(find.text('Beranda').last);
     await tester.pumpAndSettle();
     expect(find.text('3 trip'), findsWidgets); // agenda + judul bagian
@@ -203,7 +198,6 @@ void main() {
       ('Gedung - B', 'Terjadwal', 'Penumpang Uji (Divisi Uji)'),
     );
 
-    // S07 → Start → S08: alur trip biasa, dengan peta rute jalan.
     await tap(tester, find.byType(MooverTripItem).last);
     expect(find.byType(TripDetailScreen), findsOneWidget);
     expect(
@@ -216,13 +210,14 @@ void main() {
     );
     expect(find.text(number), findsOneWidget);
     expect(find.text('Gedung A'), findsOneWidget);
-    expect(find.text('Penumpang Uji (Divisi Uji)'), findsOneWidget);
+    for (final t in ['1 penumpang', 'Penumpang Uji', 'Divisi Uji']) {
+      expect(find.text(t), findsOneWidget, reason: t);
+    }
     expect(find.text('Jl. Uji No. 7, Lt. 3'), findsOneWidget);
     await tap(tester, find.text('Mulai trip'));
     await tap(tester, find.widgetWithText(FilledButton, 'Mulai'));
     expect(find.byType(ActiveTripScreen), findsOneWidget);
     expect(activeTrip.value?.trip.number, number);
-    // Riwayat hanya berisi trip yang sudah diakhiri/dibatalkan.
     expect(pastTrips().map((t) => t.number), isNot(contains(number)));
     setTripStatus(extraTrips.value.single, waitingFeedback);
     expect(pastTrips().first.number, number);
@@ -255,20 +250,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(queries.last, 'plaza');
     await tap(tester, find.widgetWithText(ListTile, plaza.name));
-    // Hasil dipilih: daftar tertutup, nama tampil, peta pindah ke titiknya.
     expect(find.byType(ListTile), findsNothing);
     expect(find.text(plaza.name), findsOneWidget);
-    // Peta pindah ke titik hasil (pin di tengah).
     expect(
       MapCamera.of(tester.element(find.text('© OpenStreetMap'))).center,
       plaza.point,
     );
     await tap(tester, find.text('Pilih titik ini'));
-    // Nama hasil pencarian dipakai apa adanya, tanpa geocoding ulang.
+    // Nama hasil dipakai apa adanya, tanpa geocoding ulang.
     expect(geocoded, isEmpty);
     expect(find.text(plaza.name), findsOneWidget);
 
-    // Pilih lagi, lalu geser peta: titik baru → nama dari peta.
     await tap(tester, locationField('Lokasi jemput'));
     await tester.enterText(search, 'plaza');
     await tester.testTextInput.receiveAction(TextInputAction.search);
@@ -393,26 +385,69 @@ void main() {
     expect(find.text('Pilih tujuan di peta.'), findsNothing);
   });
 
-  test('respons OSRM: geometri [lng, lat] → titik; galat → null', () {
-    expect(
-      routeFromOsrm({
-        'code': 'Ok',
-        'routes': [
-          {
-            'geometry': {
-              'coordinates': [
-                [106.8, -6.2],
-                [106.9, -6.3],
-              ],
-            },
-          },
-          {'geometry': <String, Object?>{}},
-        ],
-      }),
-      [const LatLng(-6.2, 106.8), const LatLng(-6.3, 106.9)],
+  testWidgets('S11 gaya isian = Login: label di atas (MooverField), ikon '
+      'kiri, tanpa label mengambang (2026-11-24)', (tester) async {
+    await openForm(tester);
+    final fields = tester.widgetList<TextField>(
+      find.descendant(
+        of: find.byType(NewTripScreen),
+        matching: find.byType(TextField),
+        skipOffstage: false,
+      ),
     );
+    expect(fields, hasLength(5));
+    for (final f in fields) {
+      expect(f.decoration!.labelText, isNull);
+      expect(f.decoration!.prefixIcon, isNotNull);
+    }
+    expect(
+      find.descendant(
+        of: find.byType(NewTripScreen),
+        matching: find.byType(MooverField),
+        skipOffstage: false,
+      ),
+      findsNWidgets(5),
+    );
+  });
+
+  test('respons OSRM: geometri [lng, lat] + jarak + durasi; galat → null', () {
+    final route = routeFromOsrm({
+      'code': 'Ok',
+      'routes': [
+        {
+          'geometry': {
+            'coordinates': [
+              [106.8, -6.2],
+              [106.9, -6.3],
+            ],
+          },
+          'distance': 12437.5,
+          'duration': 1490.2,
+        },
+        {'geometry': <String, Object?>{}},
+      ],
+    })!;
+    expect(route.line, [const LatLng(-6.2, 106.8), const LatLng(-6.3, 106.9)]);
+    expect((route.meters, route.seconds), (12437.5, 1490.2));
     expect(routeFromOsrm({'code': 'NoRoute', 'routes': <Object?>[]}), isNull);
     expect(routeFromOsrm(null), isNull);
+  });
+
+  test('ringkasan estimasi D4: menit dibulatkan ke atas, km koma', () {
+    String s(num meters, num seconds) {
+      final (time, distance) = routeSummary((
+        line: const [],
+        meters: meters,
+        seconds: seconds,
+      ));
+      return '$time · $distance';
+    }
+
+    expect(s(12437.5, 1490.2), '25 mnt · 12,4 km');
+    expect(s(850, 20), '1 mnt · 850 m');
+    expect(s(0, 0), '1 mnt · 0 m');
+    expect(s(60000, 3600), '1 j · 60,0 km');
+    expect(s(60000, 3901), '1 j 6 mnt · 60,0 km');
   });
 
   test('skema SQLite menolak isian kosong', () async {
@@ -501,7 +536,6 @@ void main() {
       tester.getSemantics(find.text('Penumpang')),
       isSemantics(label: 'Penumpang', isHeader: true),
     );
-    // Pemilih lokasi di 320dp, teks 200%.
     await reveal(tester, locationField('Tujuan'));
     await tap(tester, locationField('Tujuan'));
     expect(find.byType(LocationPickerScreen), findsOneWidget);

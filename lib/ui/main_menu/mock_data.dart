@@ -5,8 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../core/themes/theme.dart';
 import '../trip/trip_store.dart';
 
-// MOCK/DEMO: data contoh untuk kerangka UI, bukan data server. Label status
-// dari DESIGN.md §4.7, tone dari Lampiran A.2. Format D4.
+// MOCK/DEMO, bukan data server. Label §4.7, tone Lampiran A.2, format D4.
 typedef Trip = ({
   // Format nomor TRP-YYYYMMDD-NNNN dari mock web (belum Terverifikasi).
   String number,
@@ -82,12 +81,8 @@ const tripHistory = <Trip>[
   ),
 ];
 
-// Simulasi Start/Cancel/End Trip (keputusan pemilik project 2026-10-13,
-// belum di DESIGN.md): status trip hari ini disimpan per nomor trip dan
-// menimpa status mock. Label §4.7; tone: On Trip = indigo, sama dengan web
-// (A.2), bukan live V2.1 (keputusan pemilik project 2026-10-13). Indigo di
-// latarnya ≥4,5:1 (diuji di design_system_test).
-// Disimpan juga di SQLite perangkat ([tripStore], 2026-10-14).
+// Status simulasi per nomor trip, menimpa mock (pemilik project 2026-10-13).
+// On Trip = indigo seperti web (A.2), bukan live V2.1.
 // ponytail: ganti dengan data server saat API trip Terverifikasi.
 typedef TripStatus = (String, StatusTone);
 const onTrip = ('Dalam Perjalanan', StatusTone.indigo);
@@ -96,15 +91,13 @@ const canceled = ('Dibatalkan', StatusTone.err);
 
 final tripStatus = ValueNotifier<Map<String, TripStatus>>({});
 
-/// Trip yang sedang berjalan + waktu Start; null = tidak ada. Satu trip
-/// berjalan dalam satu waktu: Usulan, Perlu konfirmasi (Q-B2).
+/// Trip berjalan + waktu Start; satu sekaligus: Perlu konfirmasi (Q-B2).
 typedef ActiveTrip = ({Trip trip, DateTime startedAt});
 final activeTrip = ValueNotifier<ActiveTrip?>(null);
 
 TripStatus statusOf(Trip t) => tripStatus.value[t.number] ?? (t.status, t.tone);
 
-/// [result] dicatat lebih dulu agar pendengar [tripStatus] membacanya.
-/// Start Trip: set [activeTrip] dulu agar waktu Start ikut disimpan.
+/// Isi [result] dan [activeTrip] dulu: pendengar dan DB membacanya.
 void setTripStatus(Trip t, TripStatus status, [TripResult? result]) {
   if (result != null) tripResults[t.number] = result;
   tripStatus.value = {...tripStatus.value, t.number: status};
@@ -117,15 +110,8 @@ void setTripStatus(Trip t, TripStatus status, [TripResult? result]) {
   );
 }
 
-/// Satu tujuan trip; [arrivedAt] null = belum tiba. Driver bisa menambah
-/// tujuan saat trip berjalan (S09, KAK §5.1.5) dan menyelesaikan tiap tujuan
-/// berurutan (KAK §6.1 langkah 4), seperti "add stops" Google Maps
-/// (keputusan pemilik project 2026-10-14, Q-B4). Tujuan terakhir tiba saat
-/// End Trip. Driver tidak menghapus/mengubah tujuan: keputusan pemesan dan
-/// alur approval-nya Belum ditentukan (keputusan pemilik project
-/// 2026-10-14, jangan diimplementasikan dulu). [address]: alamat lengkap diisi
-/// driver manual, opsional (permintaan 2026-10-14). Bentuk mengikuti
-/// `TripDestination` web (`arrivedAt`).
+/// Tujuan trip; [arrivedAt] null = belum tiba. Ditambah saat trip berjalan
+/// (S09, pemilik project 2026-10-14, Q-B4); hapus/ubah: Belum ditentukan.
 typedef TripStop = ({
   String name,
   String? address,
@@ -133,8 +119,7 @@ typedef TripStop = ({
   DateTime? arrivedAt,
 });
 
-/// Daftar tujuan per nomor trip yang tujuannya pernah diubah; urutan 0 =
-/// tujuan awal. Disimpan juga di SQLite ([tripStore]).
+/// Tujuan per nomor trip yang pernah diubah; 0 = tujuan awal.
 final tripStops = ValueNotifier<Map<String, List<TripStop>>>({});
 
 /// Tujuan berurutan; belum diubah = tujuan awal saja.
@@ -166,8 +151,37 @@ void arriveAt(Trip t, int i) {
   setTripStops(t, stops);
 }
 
-/// Hasil trip untuk S13: jam Start/End Trip ("HH.MM WIB"), rating 1–5 +
-/// komentar penumpang (KAK §5.2.1), alasan batal. null = tidak ada/belum.
+/// Laporan kendala ke admin (pemilik project 2026-11-24; bukan KAK).
+/// [reassign] minta pengganti; konflik KAK §5.4.4: Perlu konfirmasi.
+typedef TripReport = ({
+  String category,
+  String note,
+  bool reassign,
+  DateTime at,
+});
+
+/// Kategori laporan kendala (usulan, Perlu konfirmasi).
+const reportCategories = [
+  'Kendaraan bermasalah',
+  'Kecelakaan',
+  'Kondisi jalan / lalu lintas',
+  'Masalah dengan penumpang',
+  'Kesehatan driver',
+  'Lainnya',
+];
+
+/// Laporan per nomor trip, terbaru di akhir. Disimpan juga di SQLite.
+final tripReports = ValueNotifier<Map<String, List<TripReport>>>({});
+
+void addTripReport(Trip t, TripReport r) {
+  tripReports.value = {
+    ...tripReports.value,
+    t.number: [...?tripReports.value[t.number], r],
+  };
+  tripStore.saveReport(t.number, r);
+}
+
+/// Hasil trip S13 (rating KAK §5.2.1); null = tidak ada/belum.
 typedef TripResult = ({
   String? start,
   String? arrival,
@@ -176,10 +190,7 @@ typedef TripResult = ({
   String? reason,
 });
 
-// Riwayat contoh (fiktif) + hasil simulasi End/Cancel per nomor trip.
-// Hasil simulasi juga disimpan di SQLite ([tripStore]).
-// ponytail: ganti dengan data server saat API trip dan feedback
-// Terverifikasi.
+// ponytail: fiktif; ganti data server saat API trip/feedback Terverifikasi.
 final tripResults = <String, TripResult>{
   'TRP-20261008-0003': (
     start: '14.05 WIB',
@@ -204,8 +215,7 @@ final tripResults = <String, TripResult>{
   ),
 };
 
-/// Trip yang sudah lewat, terbaru dulu: trip hari ini yang diakhiri atau
-/// dibatalkan di simulasi, lalu [tripHistory].
+/// Trip lewat, terbaru dulu: hasil simulasi hari ini, lalu [tripHistory].
 List<Trip> pastTrips() => [
   for (final t in todayTrips().reversed)
     if (!{'Terjadwal', onTrip.$1}.contains(statusOf(t).$1)) t,
@@ -218,12 +228,8 @@ typedef Punch = ({DateTime at, String? photo});
 /// Satu hari di Time Log (S05).
 typedef TimeLog = ({Punch clockIn, Punch clockOut});
 
-// Absensi hari ini; null = belum. Available = sudah clock-in dan belum
-// clock-out (keputusan pemilik project 2026-10-10; Q-B1/K2 belum di
-// DESIGN.md; mock web juga begitu). Diisi simulasi S04 (keputusan
-// 2026-10-11; clock-out 2026-10-13).
-// ponytail: hanya di memori, hilang saat app ditutup dan tidak reset per
-// hari; ganti dengan data server saat API absensi (U5) Terverifikasi.
+// Available = clock-in, belum clock-out (2026-10-10, Q-B1/K2).
+// ponytail: memori saja; ganti data server saat API absensi U5 Terverifikasi.
 final clockIn = ValueNotifier<Punch?>(null);
 final clockOut = ValueNotifier<Punch?>(null);
 
@@ -252,8 +258,7 @@ List<TimeLog> timeLogs() => [
 
 typedef Vehicle = ({String model, String plate, String capacity, String image});
 
-// Sumber data kendaraan (default driver atau kendaraan trip aktif): Perlu
-// konfirmasi (Q-B8). Pelat fiktif.
+// Sumber kendaraan Perlu konfirmasi (Q-B8). Pelat fiktif.
 const vehicle = (
   model: 'BYD Sealion 7',
   plate: 'B 1234 XYZ',
@@ -263,8 +268,7 @@ const vehicle = (
 
 typedef Faq = ({String question, String answer});
 
-// MOCK/DEMO: FAQ contoh untuk S20, mengikuti alur demo. Konten asli Perlu
-// konfirmasi (Q-B8).
+// MOCK/DEMO: FAQ S20. Konten asli Perlu konfirmasi (Q-B8).
 const faqs = <Faq>[
   (
     question: 'Bagaimana cara clock-in?',
@@ -300,8 +304,7 @@ const faqs = <Faq>[
 
 typedef SupportContact = ({IconData icon, String label, String value, Uri uri});
 
-// MOCK/DEMO: kontak support S21, fiktif (domain .example RFC 2606, nomor
-// berisi nol). Kontak asli Perlu konfirmasi (Q-B8).
+// MOCK/DEMO: kontak S21 fiktif (.example RFC 2606). Perlu konfirmasi (Q-B8).
 final supportContacts = <SupportContact>[
   (
     icon: LucideIcons.messageCircle,
@@ -323,13 +326,10 @@ final supportContacts = <SupportContact>[
   ),
 ];
 
-// Email driver di kartu profil Akun. Fiktif (keputusan pemilik project
-// 2026-10-10); domain .example dicadangkan RFC 2606, tidak milik siapa pun.
+// Email fiktif (pemilik project 2026-10-10), domain .example RFC 2606.
 const demoDriverEmail = 'driver.demo@moover.example';
 
-// ponytail: data mock menyimpan rute sebagai "Asal → Tujuan"; dipecah di
-// sini tanpa mengubah datanya. Hapus saat data trip punya asal/tujuan
-// terpisah (kontrak API trip).
+// ponytail: rute mock dipecah di sini; hapus saat asal/tujuan terpisah.
 List<String> _routeParts(Trip t) {
   final parts = t.route.split(' → ');
   assert(parts.length == 2, 'rute mock harus "Asal → Tujuan": ${t.route}');
@@ -339,12 +339,28 @@ List<String> _routeParts(Trip t) {
 String tripOrigin(Trip t) => _routeParts(t).first;
 String tripDestination(Trip t) => _routeParts(t).last;
 
-// Titik asal → tujuan trip hari ini untuk peta S07/S08 (Leaflet/OSM, KAK
-// §9.2; paket flutter_map disetujui pemilik project 2026-10-13). Koordinat
-// fiktif di Jakarta Pusat/Selatan, sesuai alamat contoh.
-// ponytail: dipisah per nomor trip agar tipe [Trip] tidak berubah; pindah ke
-// data trip saat kontrak API trip Terverifikasi. Trip Tipe A (S11) ditambah
-// [tripStore].
+// Titik peta S07/S08 (KAK §9.2), fiktif. ponytail: pindah ke data trip
+// saat API Terverifikasi.
+/// Penumpang: nama + divisi (KAK §5.1.4–5.1.6, §5.2.2).
+typedef Passenger = ({String name, String division});
+
+// Penumpang per trip (pemilik project 2026-11-24), fiktif; jumlah diuji.
+// ponytail: seperti [tripPoints]. Kontak penumpang: tidak ada di KAK.
+final tripPassengers = <String, List<Passenger>>{
+  'TRP-20261009-0001': [
+    (name: 'Rina Contoh', division: 'IT Development & Operation'),
+    (name: 'Dimas Contoh', division: 'Data Operation'),
+  ],
+  'TRP-20261009-0002': [(name: 'Sari Contoh', division: 'Legal & Governance')],
+  'TRP-20261008-0003': [
+    (name: 'Andi Contoh', division: 'Business Corporate Marketing'),
+  ],
+  'TRP-20261008-0001': [
+    (name: 'Maya Contoh', division: 'IT Strategy & Business'),
+  ],
+  'TRP-20261007-0002': [(name: 'Yoga Contoh', division: 'General Affair')],
+};
+
 const kantorPusat = LatLng(-6.1865, 106.8340);
 const kantorCabang = LatLng(-6.2607, 106.8105);
 final tripPoints = <String, (LatLng, LatLng)>{

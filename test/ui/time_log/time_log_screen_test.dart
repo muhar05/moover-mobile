@@ -68,7 +68,7 @@ void main() {
       find.descendant(of: cards(), matching: find.text('6j 35m')),
       findsOneWidget,
     );
-    // Total tidak lengkap merah (V2.1), status tetap dibawa badge teks.
+    // Total kurang merah (V2.1); status tetap di badge teks.
     expect(
       tester.widget<Text>(find.text('6j 35m')).style!.color,
       StatusTone.err.foreground,
@@ -139,7 +139,6 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(app(textScale: 2));
     expect(tester.takeException(), isNull);
-    // Gulir sampai akhir daftar (kartu bawah dibangun malas).
     await tester.drag(find.byType(ListView), const Offset(0, -5000));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);

@@ -55,7 +55,6 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(app(sample));
-    // Cocok di jawaban, tanpa membedakan huruf besar/kecil.
     await tester.enterText(find.byType(TextField), 'gamma');
     await tester.pump();
     expect(find.text('Pertanyaan Beta?'), findsOneWidget);

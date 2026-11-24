@@ -105,7 +105,6 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(app());
-    // V2.1: label di atas isian, di kartu putih.
     const bg = MooverColors.surface;
     Future<void> check(String state) async {
       await tester.pumpAndSettle();
@@ -163,7 +162,6 @@ void main() {
       (w) => w is ColoredBox && w.color == MooverColors.navy,
     );
     expect(header, findsOneWidget);
-    // Watermark 14% di dalam header, terpotong di tepinya.
     final mark = tester.widget<MooverMark>(find.byType(MooverMark));
     expect(mark.opacity, 0.14);
     expect(
@@ -178,7 +176,6 @@ void main() {
       tester.getSemantics(find.text('Selamat datang kembali')),
       isSemantics(label: 'Selamat datang kembali', isHeader: true),
     );
-    // Kartu form menumpang 36dp ke header.
     final card = find
         .ancestor(of: find.byType(Form), matching: find.byType(Container))
         .first;
@@ -186,7 +183,7 @@ void main() {
       tester.getRect(card).top,
       moreOrLessEquals(tester.getRect(header).bottom - 36),
     );
-    // Tombol Login di footer tetap (tidak ikut digulir), di tepi bawah.
+    // Login di footer tetap (tidak digulir), di tepi bawah.
     expect(
       find.descendant(
         of: find.byType(SingleChildScrollView),
@@ -195,7 +192,6 @@ void main() {
       findsNothing,
     );
     expect(tester.getRect(find.byType(PrimaryButton)).bottom, 600 - 20);
-    // Tanpa riwayat: tidak ada tombol Kembali.
     expect(find.byTooltip('Kembali'), findsNothing);
     handle.dispose();
   });

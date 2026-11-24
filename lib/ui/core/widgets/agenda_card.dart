@@ -3,21 +3,14 @@ import 'package:flutter/material.dart';
 import '../themes/theme.dart';
 import 'spread.dart';
 
-/// Kartu Agenda Hari Ini, diletakkan di header navy Beranda (V2.1,
-/// 2026-10-10; menggantikan kartu gradient). Isi: tanggal + pill status
-/// clock-in (garis amber), jam berjalan [clock] besar, bar progres jam
-/// operasional. Rute tidak ditampilkan (V2.1 Home; keputusan pemilik project
-/// 2026-10-10): trip berikutnya ditandai di daftar jadwal. Bidang [fill]
-/// putih 8% di atas navy (#1A3869): putih 11,6:1, sky 7,6:1, amber 8,1:1,
-/// isi bar cyan 6,9:1 (nonteks). Hanya untuk latar navy.
-/// [action] opsional di bawah kartu: tombol "Clock-in" V2.1 (simulasi,
-/// keputusan pemilik project 2026-10-11). [clockedIn]: pill status cyan
-/// (8,63:1 di navy, 6,9:1 di bidang kartu), bukan amber.
+/// Kartu Agenda di header navy Beranda (V2.1). Tanpa jam besar (pemilik
+/// project 2026-11-24) dan rute (2026-10-10). Di [fill]: putih 11,6:1, sky
+/// 7,6:1, amber 8,1:1, bar 6,9:1. [action]: Clock-in simulasi (2026-10-11).
+/// [clockedIn]: pill cyan (8,63:1 di navy, 6,9:1 di kartu).
 class MooverAgendaCard extends StatelessWidget {
   const MooverAgendaCard({
     super.key,
     required this.date,
-    required this.clock,
     required this.tripCount,
     required this.clockInStatus,
     required this.operatingHours,
@@ -27,21 +20,15 @@ class MooverAgendaCard extends StatelessWidget {
   });
 
   final String date;
-
-  /// Jam sekarang, sudah diformat (mis. "09.30.15"). Pemanggil yang
-  /// memperbaruinya tiap detik.
-  final String clock;
   final int tripCount;
   final String clockInStatus;
   final String operatingHours;
 
-  /// 0–1: posisi waktu sekarang di jam operasional. Dekoratif (teks
-  /// [operatingHours] membawa informasinya).
+  /// 0–1: posisi waktu di jam operasional. Dekoratif.
   final double shiftProgress;
   final bool clockedIn;
   final Widget? action;
 
-  /// V2.1: putih 8%, tepi putih 12% (dekoratif).
   static const fill = Color(0x14FFFFFF);
 
   @override
@@ -56,7 +43,6 @@ class MooverAgendaCard extends StatelessWidget {
         border: Border.all(color: const Color(0x1FFFFFFF)),
         borderRadius: BorderRadius.circular(MooverRadius.card),
       ),
-      // 18: padding kartu dalam header V2.1.
       child: Padding(
         padding: const EdgeInsets.all(18),
         child: Column(
@@ -96,27 +82,7 @@ class MooverAgendaCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 14), // V2.1: gap 14
-            // V2.1: 46/w600, tracking −0,02em, tabular (D2). Diperkecil
-            // (scaleDown) bila tidak muat: 320dp pada teks 200%. Tanpa
-            // liveRegion: tidak diumumkan tiap detik (aria-live off V2.1).
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                clock,
-                style: textTheme.displayMedium?.copyWith(
-                  fontSize: 46,
-                  height: 1,
-                  letterSpacing: -0.92,
-                  color: onCard,
-                  fontWeight: FontWeight.w600,
-                  fontFeatures: tabularFigures,
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            // Bar progres: track putih 14%, isi cyan. ponytail: V2.1 memakai
-            // gradient blue500 → cyan; cyan polos cukup sebagai indikator.
+            // ponytail: V2.1 gradient blue500 → cyan; cyan polos cukup.
             ExcludeSemantics(
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(3),

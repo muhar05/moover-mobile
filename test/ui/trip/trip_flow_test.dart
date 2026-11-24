@@ -10,6 +10,7 @@ import 'package:moover/ui/core/widgets/widgets.dart';
 import 'package:moover/ui/main_menu/main_menu_screen.dart';
 import 'package:moover/ui/main_menu/mock_data.dart';
 import 'package:moover/ui/trip/trip_detail_screen.dart';
+import 'package:moover/ui/time_log/time_log_screen.dart' show formatHm;
 import 'package:moover/ui/trip/trip_store.dart';
 
 import '../core/design_system_test.dart' show contrast;
@@ -36,18 +37,44 @@ Future<void> tap(WidgetTester tester, Finder f) async {
   await tester.pumpAndSettle();
 }
 
-/// Beranda → kartu jadwal pertama → S07.
 Future<void> openFirst(WidgetTester tester) async {
   await tester.pumpWidget(app());
   await tap(tester, find.byType(MooverTripItem).first);
 }
 
-/// S07 → Mulai trip → dialog Mulai → S08.
 Future<void> start(WidgetTester tester) async {
   await tap(tester, find.text('Mulai trip'));
   expect(find.text('Mulai trip?'), findsOneWidget); // D8
   await tap(tester, find.widgetWithText(FilledButton, 'Mulai'));
 }
+
+Future<void> openDetail(WidgetTester tester) async {
+  await tap(tester, find.text('Lihat detail'));
+  expect(find.text('Detail perjalanan'), findsOneWidget);
+}
+
+/// Tujuan / Akhiri trip hanya di detail (2026-11-24).
+Future<void> tapAction(WidgetTester tester, String label) async {
+  if (find.byKey(const ValueKey('detail')).evaluate().isEmpty) {
+    await openDetail(tester);
+  }
+  await tap(tester, find.text(label));
+}
+
+Finder detailScroll() => find
+    .descendant(
+      of: find.byKey(const ValueKey('detail')),
+      matching: find.byType(Scrollable),
+    )
+    .first;
+
+/// Panel S08 (latar + tombol): DecoratedBox terdekat di atas Akhiri trip.
+Finder s08Panel() => find
+    .descendant(
+      of: find.byKey(const ValueKey('detail')),
+      matching: find.byType(DecoratedBox),
+    )
+    .first;
 
 String statusOnHome(WidgetTester tester) =>
     tester.widget<MooverTripItem>(find.byType(MooverTripItem).first).status;
@@ -66,14 +93,14 @@ void main() {
     expect(find.text(first.number), findsOneWidget);
     expect(find.text('Terjadwal'), findsOneWidget);
 
-    // Dialog D8 bisa dibatalkan tanpa mengubah status.
+    // D8: batal tanpa mengubah status.
     await tap(tester, find.text('Mulai trip'));
     await tap(tester, find.text('Batal'));
     expect(activeTrip.value, isNull);
 
     await start(tester);
     expect(find.byType(ActiveTripScreen), findsOneWidget);
-    // Tone On Trip = indigo seperti web (keputusan 2026-10-13).
+    // On Trip = indigo seperti web (2026-10-13).
     expect(
       tester.widget<StatusBadge>(find.byType(StatusBadge)).tone,
       StatusTone.indigo,
@@ -81,13 +108,12 @@ void main() {
     expect(find.text('Dalam Perjalanan'), findsOneWidget);
     expect(activeTrip.value?.trip.number, first.number);
 
-    // UD1: Back ke Beranda (bukan S07), trip tetap berjalan, banner tampil.
+    // UD1: Back ke Beranda, trip tetap berjalan, banner tampil.
     await tap(tester, find.byTooltip('Kembali ke Beranda'));
     expect(find.byType(MainMenuScreen), findsOneWidget);
     expect(find.byType(TripDetailScreen), findsNothing);
     expect(statusOnHome(tester), 'Dalam Perjalanan');
     expect(find.text('Trip berjalan · Lanjutkan'), findsOneWidget);
-    // Banner tampil di semua tab.
     await tester.tap(find.text('Akun'));
     await tester.pumpAndSettle();
     expect(find.text('Trip berjalan · Lanjutkan'), findsOneWidget);
@@ -95,15 +121,14 @@ void main() {
     await tap(tester, find.text('Trip berjalan · Lanjutkan'));
     expect(find.byType(ActiveTripScreen), findsOneWidget);
 
-    // Sheet End: "Akhiri" nonaktif sampai dicentang; "Belum" kembali.
-    await tap(tester, find.text('Akhiri trip'));
+    await tapAction(tester, 'Akhiri trip');
     expect(find.text('Akhiri trip ini?'), findsOneWidget);
     final end = find.widgetWithText(FilledButton, 'Akhiri');
     expect(tester.widget<FilledButton>(end).onPressed, isNull);
     await tap(tester, find.text('Belum'));
     expect(activeTrip.value, isNotNull);
 
-    await tap(tester, find.text('Akhiri trip'));
+    await tapAction(tester, 'Akhiri trip');
     await tap(tester, find.byType(CheckboxListTile));
     await tap(tester, end);
     expect(find.byType(QrFeedbackScreen), findsOneWidget);
@@ -122,7 +147,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(statusOnHome(tester), 'Menunggu Feedback');
 
-    // Trip yang sudah diakhiri tidak bisa dimulai lagi.
     await tap(tester, find.byType(MooverTripItem).first);
     expect(find.text('Mulai trip'), findsNothing);
     expect(find.text('Batalkan'), findsNothing);
@@ -145,7 +169,6 @@ void main() {
       findsOneWidget,
     );
 
-    // Trip yang berjalan langsung membuka S08.
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tap(tester, find.byType(MooverTripItem).first);
@@ -187,11 +210,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: '${screen.runtimeType}');
     }
-    // Sheet End juga muat.
     await tester.pumpWidget(
       app(home: ActiveTripScreen(active: active), textScale: 2),
     );
-    await tap(tester, find.text('Akhiri trip'));
+    await tapAction(tester, 'Akhiri trip');
     expect(tester.takeException(), isNull);
   });
 
@@ -203,7 +225,6 @@ void main() {
       find.bySemanticsLabel('QR feedback trip ${first.number}'),
       findsOneWidget,
     );
-    // Isi QR: gambar painter layar == gambar QR acuan dari nomor trip.
     final painter =
         tester
                 .widget<CustomPaint>(
@@ -254,7 +275,10 @@ void main() {
     );
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    await openDetail(tester);
     expect(find.text('Mulai 09.05 WIB'), findsOneWidget);
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
 
     await tester.pumpWidget(app());
     expect(
@@ -269,8 +293,7 @@ void main() {
     tester,
   ) async {
     final handle = tester.ensureSemantics();
-    // Tile yang tertunda dari tes lain (zona waktu palsu) jangan dipakai
-    // ulang: harus dimuat, dan gagal, lagi.
+    // Tile tertunda dari tes lain (waktu palsu) jangan dipakai ulang.
     imageCache.clear();
     await tester.pumpWidget(app(home: TripDetailScreen(trip: first)));
     await tester.pumpAndSettle();
@@ -290,12 +313,12 @@ void main() {
       contains('tile.openstreetmap.org'),
     );
     expect(find.text('© OpenStreetMap'), findsOneWidget);
-    // Isi peta tidak dibaca TalkBack (rute sudah ada sebagai teks).
+    // Peta tanpa semantik (rute sudah ada sebagai teks).
     expect(
       find.ancestor(of: map, matching: find.byType(ExcludeSemantics)),
       findsWidgets,
     );
-    // Tile tidak bisa diambil di tes (HTTP 400): catatan tampil, detail tetap.
+    // Tile gagal di tes (HTTP 400): catatan tampil.
     for (var i = 0; i < 10; i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 100)),
@@ -319,12 +342,398 @@ void main() {
     expect(find.byType(FlutterMap), findsOneWidget);
     expect(find.text('Peta rute belum tersedia.'), findsNothing);
 
-    // Trip tanpa titik peta: tanpa peta.
     final noPoints = tripHistory.first;
     expect(tripPoints[noPoints.number], isNull);
     await tester.pumpWidget(app(home: TripDetailScreen(trip: noPoints)));
     expect(find.byType(FlutterMap), findsNothing);
     handle.dispose();
+  });
+
+  test('data penumpang mock: jumlah = teks "N penumpang", fiktif', () {
+    for (final t in [...tripsToday, ...tripHistory]) {
+      final list = tripPassengers[t.number];
+      expect(list, isNotEmpty, reason: t.number);
+      if (t.passengers case final text?) {
+        expect(text, '${list!.length} penumpang', reason: t.number);
+      }
+      for (final p in list!) {
+        expect(p.name, endsWith('Contoh'), reason: '${t.number} fiktif');
+        expect(p.division, isNotEmpty);
+      }
+    }
+  });
+
+  testWidgets('detail penumpang S07, S08, S13: nama + divisi, semantik, '
+      '320dp teks 200%', (tester) async {
+    final handle = tester.ensureSemantics();
+    tester.view
+      ..physicalSize = const Size(960, 1704)
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final list = tripPassengers[first.number]!;
+    final done = tripHistory.first;
+    for (final (screen, trip) in <(Widget, Trip)>[
+      (TripDetailScreen(trip: first), first),
+      (
+        ActiveTripScreen(active: (trip: first, startedAt: DateTime(2030))),
+        first,
+      ),
+      (TripSummaryScreen(trip: done), done),
+    ]) {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(app(home: screen, textScale: 2));
+      await tester.pumpAndSettle();
+      if (screen is ActiveTripScreen) await openDetail(tester);
+      final people = tripPassengers[trip.number]!;
+      final firstPerson = find.text(people.first.name);
+      await tester.scrollUntilVisible(
+        firstPerson,
+        200,
+        scrollable: screen is ActiveTripScreen
+            ? detailScroll()
+            : find.byType(Scrollable).first,
+      );
+      expect(tester.takeException(), isNull, reason: '${screen.runtimeType}');
+      expect(find.text('${people.length} penumpang'), findsOneWidget);
+      for (final p in people) {
+        expect(find.text(p.name), findsOneWidget, reason: p.name);
+        expect(find.text(p.division), findsOneWidget, reason: p.division);
+      }
+      expect(
+        tester.getSemantics(firstPerson),
+        isSemantics(label: '${people.first.name}\n${people.first.division}'),
+      );
+    }
+    expect(list, hasLength(2));
+    handle.dispose();
+  });
+
+  testWidgets('S08 peta penuh, panel tetap (2026-11-24): ringkas → detail '
+      '≈90% + tombol aksi, tanpa geser, estimasi total rute', (tester) async {
+    final handle = tester.ensureSemantics();
+    fetchRoute = (p) async =>
+        (line: p, meters: 12437.5, seconds: 1490.2); // 25 mnt · 12,4 km
+    activeTrip.value = (trip: first, startedAt: DateTime(2030, 1, 1, 9, 5));
+    setTripStatus(first, onTrip);
+    await tester.pumpWidget(
+      app(home: ActiveTripScreen(active: activeTrip.value!)),
+    );
+    await tester.pumpAndSettle();
+    // Peta penuh; Tujuan/Akhiri trip hanya di detail (2026-11-24).
+    final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+    final mapRect = tester.getRect(find.byType(FlutterMap));
+    expect(mapRect, Offset.zero & screen);
+    expect(find.text('Akhiri trip'), findsNothing);
+    expect(find.text('Tujuan'), findsNothing);
+    final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+    expect(
+      map.options.interactionOptions.flags & InteractiveFlag.drag,
+      InteractiveFlag.drag,
+    );
+    // Tanpa panel geser (2026-11-24).
+    expect(find.byType(DraggableScrollableSheet), findsNothing);
+
+    expect(find.text('± 25 mnt'), findsOneWidget);
+    expect(find.text('Total rute ± 25 mnt · 12,4 km'), findsOneWidget);
+    expect(find.text('Tujuan saat ini'), findsOneWidget);
+    expect(find.text('Info perjalanan'), findsNothing);
+    double panelTop() => tester.getTopLeft(find.text('Tujuan saat ini')).dy;
+    final compactTop = panelTop();
+    await tester.drag(find.text('Tujuan saat ini'), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(panelTop(), compactTop);
+
+    // Detail: ≈90%, di bawah tombol atas dengan jarak; Tujuan + Akhiri trip
+    // di isi detail, tepat di bawah tujuan saat ini (2026-11-24).
+    await openDetail(tester);
+    final panel = s08Panel();
+    expect(tester.getBottomLeft(panel).dy, screen.height);
+    final topButtons = tester
+        .getBottomLeft(find.byTooltip('Fokus ke rute saat ini'))
+        .dy;
+    expect(
+      tester.getTopLeft(panel).dy - topButtons,
+      greaterThanOrEqualTo(MooverSpace.md),
+    );
+    expect(tester.getSize(panel).height, greaterThan(screen.height * 0.85));
+    final scroll = find.byKey(const ValueKey('detail'));
+    for (final label in ['Tujuan', 'Akhiri trip']) {
+      expect(
+        find.descendant(
+          of: find.descendant(of: scroll, matching: find.byType(ListView)),
+          matching: find.text(label),
+        ),
+        findsOneWidget,
+        reason: 'detail: $label',
+      );
+    }
+    expect(
+      tester.getTopLeft(find.text('Akhiri trip')).dy,
+      greaterThan(tester.getTopLeft(find.text('Tujuan saat ini')).dy),
+    );
+    expect(find.byType(Divider), findsNothing);
+    expect(
+      tester.getSemantics(find.text('Total rute')),
+      isSemantics(label: 'Total rute\n± 25 mnt · 12,4 km'),
+    );
+    expect(
+      tester.getSemantics(find.text('Detail perjalanan')),
+      isSemantics(label: 'Detail perjalanan', isHeader: true),
+    );
+    expect(find.text('Akhiri trip'), findsOneWidget);
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+
+    // Rute gagal (offline): tanpa estimasi palsu.
+    fetchRoute = (_) async => null;
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      app(home: ActiveTripScreen(active: activeTrip.value!)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining(' mnt'), findsNothing);
+    await openDetail(tester);
+    expect(find.text('Belum tersedia'), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('S08 detail naik/turun dari bawah seperti sheet, tanpa '
+      'pudar (2026-11-24); langsung saat reduced motion', (tester) async {
+    activeTrip.value = (trip: first, startedAt: DateTime(2030, 1, 1, 9, 5));
+    setTripStatus(first, onTrip);
+    // Animasi aktif (app() mematikannya).
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: mooverTheme(),
+        home: ActiveTripScreen(active: activeTrip.value!),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+    Finder detail() => find.byKey(const ValueKey('detail'));
+    double top() => tester.getTopLeft(detail()).dy;
+
+    await tester.tap(find.text('Lihat detail'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    final early = top();
+    await tester.pump(const Duration(milliseconds: 90));
+    final later = top();
+    await tester.pumpAndSettle();
+    final rest = top();
+    // Naik dari dasar layar, posisi terus naik; ukuran tetap.
+    expect(early, greaterThan(later));
+    expect(later, greaterThan(rest));
+    expect(early, lessThan(screen.height));
+    expect(
+      find.byType(FadeTransition).evaluate().where((e) {
+        final f = e.widget as FadeTransition;
+        return f.opacity.value < 1 &&
+            find
+                .descendant(of: find.byWidget(f), matching: detail())
+                .evaluate()
+                .isNotEmpty;
+      }),
+      isEmpty,
+      reason: 'tanpa pudar',
+    );
+
+    await tester.tap(find.byTooltip('Tutup detail').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    // Turun (kebalikan), masih terlihat di tengah jalan.
+    expect(top(), inExclusiveRange(rest, screen.height));
+    await tester.pumpAndSettle();
+    expect(detail(), findsNothing);
+
+    // Reduced motion: langsung penuh.
+    await tester.pumpWidget(
+      app(home: ActiveTripScreen(active: activeTrip.value!)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lihat detail'));
+    await tester.pump();
+    expect(top(), rest);
+  });
+
+  testWidgets('S08 tutup detail (2026-11-24): tombol tutup, Back, ketuk '
+      'peta, tombol fokus; Back kedua ke Beranda', (tester) async {
+    // Dua tujuan: segmen saat ini = jemput → tujuan 1.
+    final (origin, destination) = tripPoints[first.number]!;
+    const far = LatLng(-6.6, 107.2);
+    setTripStops(first, [
+      ...stopsOf(first),
+      (name: 'Jauh', address: null, point: far, arrivedAt: null),
+    ]);
+    // Lewat Beranda agar Back kedua bisa kembali.
+    await openFirst(tester);
+    await start(tester);
+    expect(find.byType(ActiveTripScreen), findsOneWidget);
+    MapCamera camera() =>
+        MapCamera.of(tester.element(find.text('© OpenStreetMap')));
+    bool visible(LatLng p) => camera().visibleBounds.contains(p);
+    bool detailOpen() => find.text('Detail perjalanan').evaluate().isNotEmpty;
+    expect([origin, destination, far].every(visible), isTrue);
+    expect(detailOpen(), isFalse);
+    expect(find.text('Tiba di tujuan ini'), findsOneWidget);
+
+    await openDetail(tester);
+    await tap(tester, find.byTooltip('Tutup detail').last);
+    expect(detailOpen(), isFalse);
+
+    await openDetail(tester);
+    expect(find.byTooltip('Tutup detail'), findsNWidgets(2)); // Kembali + ⌄
+    await tester.binding.handlePopRoute(); // Back sistem Android
+    await tester.pumpAndSettle();
+    expect(detailOpen(), isFalse);
+    expect(find.byType(ActiveTripScreen), findsOneWidget);
+
+    // Ketuk peta: tutup + fokus rute saat ini.
+    await openDetail(tester);
+    final zoom = camera().zoom;
+    await tester.tapAt(
+      Offset(400, tester.getTopLeft(find.text('Detail perjalanan')).dy - 60),
+    );
+    // flutter_map menunggu jeda double-tap sebelum onTap.
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(detailOpen(), isFalse);
+    expect(camera().zoom, greaterThan(zoom));
+    expect([origin, destination].every(visible), isTrue);
+    expect(visible(far), isFalse);
+
+    // Peta tetap bisa digeser (area di atas panel ringkas).
+    final center = camera().center;
+    final from = Offset(
+      400,
+      tester.getTopLeft(find.text('Tujuan saat ini · 1 dari 2')).dy - 100,
+    );
+    await tester.dragFrom(from, const Offset(-120, 0));
+    await tester.pumpAndSettle();
+    expect(camera().center, isNot(center));
+
+    await openDetail(tester);
+    await tap(tester, find.byTooltip('Fokus ke rute saat ini'));
+    expect(detailOpen(), isFalse);
+
+    // Back saat ringkas: ke Beranda, trip tetap berjalan.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ActiveTripScreen), findsNothing);
+    expect(activeTrip.value, isNotNull);
+  });
+
+  testWidgets('S08 info perjalanan + lapor kendala (2026-11-24): wajib '
+      'kategori + keluhan, minta pengganti, tersimpan', (tester) async {
+    final handle = tester.ensureSemantics();
+    tester.view
+      ..physicalSize = const Size(960, 1704)
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final started = DateTime.now().subtract(const Duration(minutes: 75));
+    activeTrip.value = (trip: first, startedAt: started);
+    setTripStatus(first, onTrip);
+    await tester.pumpWidget(
+      app(home: ActiveTripScreen(active: activeTrip.value!), textScale: 2),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'ringkas 200%');
+    await openDetail(tester);
+    Future<void> reveal(Finder f) async {
+      await tester.scrollUntilVisible(f, 200, scrollable: detailScroll());
+      await tester.pumpAndSettle();
+    }
+
+    await reveal(find.text('Kendaraan'));
+    expect(tester.takeException(), isNull);
+    for (final t in [
+      first.number,
+      '1j 15m',
+      '${vehicle.model} · ${vehicle.plate}',
+    ]) {
+      expect(find.text(t), findsOneWidget, reason: t);
+    }
+    expect(find.text('Mulai ${formatHm(started)} WIB'), findsOneWidget);
+
+    await reveal(find.text('Lapor kendala ke admin'));
+    await tap(tester, find.text('Lapor kendala ke admin'));
+    expect(tester.takeException(), isNull, reason: 'sheet 200%');
+    final send = find.widgetWithText(FilledButton, 'Kirim laporan');
+    bool enabled() => tester.widget<FilledButton>(send).onPressed != null;
+    expect(enabled(), isFalse);
+    await tap(tester, find.text('Kendaraan bermasalah'));
+    expect(enabled(), isFalse);
+    await tester.enterText(find.byType(TextField), '   ');
+    await tester.pump();
+    expect(enabled(), isFalse); // spasi saja = kosong
+    await tester.enterText(find.byType(TextField), '  Ban bocor di tol  ');
+    await tester.pump();
+    expect(enabled(), isTrue);
+    await tap(tester, find.text('Urgent: minta driver pengganti'));
+    await tester.ensureVisible(send);
+    await tester.pumpAndSettle();
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+
+    final report = tripReports.value[first.number]!.single;
+    expect(
+      (report.category, report.note, report.reassign),
+      ('Kendaraan bermasalah', 'Ban bocor di tol', true),
+    );
+    // D10: tanpa klaim terkirim; trip berjalan sampai admin memutuskan.
+    expect(find.textContaining('belum dikirim ke server'), findsWidgets);
+    expect(
+      find.textContaining(RegExp('berhasil|terkirim', caseSensitive: false)),
+      findsNothing,
+    );
+    expect(activeTrip.value, isNotNull);
+    await reveal(find.text('Minta driver pengganti'));
+    expect(find.text('Ban bocor di tol'), findsOneWidget);
+
+    ScaffoldMessenger.of(tester.element(find.byType(ActiveTripScreen)))
+        .removeCurrentSnackBar();
+    await tester.pumpAndSettle();
+    await reveal(find.text('Lapor kendala ke admin'));
+    await tap(tester, find.text('Lapor kendala ke admin'));
+    await tap(tester, find.text('Lainnya'));
+    await tester.enterText(find.byType(TextField), 'Macet total');
+    await tester.pump();
+    await tester.ensureVisible(send);
+    await tester.pumpAndSettle();
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(tripReports.value[first.number]!.last.reassign, isFalse);
+    expect(
+      find.text('Laporan tercatat di simulasi (belum dikirim ke server).'),
+      findsOneWidget,
+    );
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    handle.dispose();
+  });
+
+  test('laporan kendala tersimpan di SQLite dan pulih', () async {
+    final dir = Directory.systemTemp.createTempSync('moover_report');
+    final path = tripDbPath;
+    tripDbPath = '${dir.path}/trip.db';
+    addTearDown(() async {
+      await tripStore.reset();
+      tripDbPath = path;
+      dir.deleteSync(recursive: true);
+    });
+    final r = (
+      category: 'Kecelakaan',
+      note: 'Senggolan ringan',
+      reassign: true,
+      at: DateTime(2030, 1, 1, 10, 15),
+    );
+    addTripReport(first, r);
+    await tripStore.saveReport(first.number, r); // tunggu tulis selesai
+    await tripStore.reset();
+    expect(tripReports.value, isEmpty);
+    await tripStore.load();
+    // Ditulis dua kali (addTripReport + saveReport): dua baris.
+    expect(tripReports.value[first.number], [r, r]);
   });
 
   testWidgets('S09 tambah tujuan: tiba berurutan, peta lewat semua titik, '
@@ -337,7 +746,7 @@ void main() {
     reverseGeocode = (_) async => 'Halte Uji';
     addTearDown(() => reverseGeocode = geocode);
     final (origin, destination) = tripPoints[first.number]!;
-    // Langsung di S08 (alur Start diuji di atas), teks 200% di 320dp.
+    // Langsung di S08 (Start diuji di atas).
     activeTrip.value = (trip: first, startedAt: DateTime(2030, 1, 1, 9, 5));
     setTripStatus(first, onTrip);
     await tester.pumpWidget(
@@ -347,8 +756,7 @@ void main() {
     expect(find.text('Daftar tujuan'), findsNothing); // satu tujuan
     expect(find.text('Tiba di tujuan ini'), findsNothing);
 
-    // Mulai dari tujuan terakhir; geser → titik baru, nama dari peta.
-    await tap(tester, find.text('Tujuan'));
+    await tapAction(tester, 'Tujuan');
     expect(find.text('Tambah tujuan'), findsOneWidget);
     expect(
       MapCamera.of(tester.element(find.text('© OpenStreetMap'))).center,
@@ -357,7 +765,7 @@ void main() {
     await tester.drag(find.byType(FlutterMap), const Offset(-100, 0));
     await tester.pumpAndSettle();
     await tap(tester, find.text('Pilih titik ini'));
-    // Alamat lengkap manual, opsional (2026-10-14).
+    // Alamat manual opsional (2026-10-14).
     expect(tester.takeException(), isNull, reason: 'dialog alamat');
     await tester.enterText(find.byType(TextField), ' Jl. Halte No. 2 ');
     await tap(tester, find.text('Tambahkan'));
@@ -369,9 +777,9 @@ void main() {
       tripDestination(first),
       'Halte Uji',
     ]);
-    // Teks 200% di 320dp: kartu tujuan muat.
     expect(tester.takeException(), isNull);
-    // S08 berupa ListView lazy: gulir ke kartu tujuan.
+    // Detail tetap terbuka; ringkas tanpa daftar tujuan (2026-11-24).
+    await tap(tester, find.byTooltip('Tutup detail').last);
     await tester.scrollUntilVisible(
       find.text('Tiba di tujuan ini'),
       200,
@@ -379,7 +787,15 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     expect(find.text('Tujuan saat ini · 1 dari 2'), findsOneWidget);
-    expect(find.text('Daftar tujuan'), findsOneWidget);
+    expect(find.text('Daftar tujuan'), findsNothing);
+    await openDetail(tester);
+    await tester.scrollUntilVisible(
+      find.text('Daftar tujuan'),
+      200,
+      scrollable: detailScroll(),
+    );
+    expect(tester.takeException(), isNull, reason: 'detail 200%');
+    await tap(tester, find.byTooltip('Tutup detail').last);
     expect(
       tester
           .widget<PolylineLayer>(find.byType(PolylineLayer))
@@ -388,8 +804,7 @@ void main() {
           .points,
       [origin, destination, added],
     );
-    // Tambah lagi: peta mulai dari tujuan terakhir yang baru; Back = batal.
-    await tap(tester, find.text('Tujuan'));
+    await tapAction(tester, 'Tujuan');
     expect(
       MapCamera.of(tester.element(find.text('© OpenStreetMap'))).center,
       added,
@@ -397,6 +812,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(stopsOf(first), hasLength(2));
+    await tap(tester, find.byTooltip('Tutup detail').last); // ke ringkas
     await tester.scrollUntilVisible(
       find.text('Tiba di tujuan ini'),
       200,
@@ -406,7 +822,13 @@ void main() {
     await tap(tester, find.text('Tiba di tujuan ini'));
     expect(find.text('Tujuan saat ini · 2 dari 2'), findsOneWidget);
     expect(find.text('Halte Uji'), findsWidgets);
-    // Alamat manual tujuan saat ini: di kartu + daftar.
+    expect(find.text('Jl. Halte No. 2'), findsOneWidget);
+    await openDetail(tester);
+    await tester.scrollUntilVisible(
+      find.textContaining(RegExp(r'^Tiba \d\d\.\d\d$')),
+      200,
+      scrollable: detailScroll(),
+    );
     expect(find.text('Jl. Halte No. 2'), findsNWidgets(2));
     expect(find.text('Tiba di tujuan ini'), findsNothing); // terakhir: End
     expect(stopsOf(first).first.arrivedAt, isNotNull);
@@ -414,12 +836,11 @@ void main() {
     final arrived = find.textContaining(RegExp(r'^Tiba \d\d\.\d\d$'));
     expect(arrived, findsOneWidget);
 
-    await tap(tester, find.text('Akhiri trip'));
+    await tapAction(tester, 'Akhiri trip');
     await tap(tester, find.byType(CheckboxListTile));
     await tap(tester, find.widgetWithText(FilledButton, 'Akhiri'));
     expect(stopsOf(first).every((s) => s.arrivedAt != null), isTrue);
 
-    // S13 ikut menampilkan daftar tujuan (Navigator baru, tanpa S10).
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(app(home: TripSummaryScreen(trip: first)));
     await tester.pumpAndSettle();
@@ -439,7 +860,7 @@ void main() {
     expect(find.text('Jl. Halte No. 2'), findsOneWidget);
   });
 
-  testWidgets('S08: ilustrasi 2D; driver tidak bisa menghapus tujuan', (
+  testWidgets('S08: tanpa ilustrasi 2D; driver tidak bisa menghapus tujuan', (
     tester,
   ) async {
     final handle = tester.ensureSemantics();
@@ -452,15 +873,14 @@ void main() {
       app(home: ActiveTripScreen(active: activeTrip.value!)),
     );
     await tester.pumpAndSettle();
-    // Ilustrasi dekoratif, diam saat reduced motion (pumpAndSettle selesai).
-    expect(find.byType(MooverRoadIllustration), findsOneWidget);
+    // Ilustrasi 2D dihapus (2026-11-24).
+    expect(find.byType(MooverRoadIllustration), findsNothing);
 
-    // Tambah tanpa alamat; Batal di dialog alamat = tidak ditambahkan.
-    await tap(tester, find.text('Tujuan'));
+    await tapAction(tester, 'Tujuan');
     await tap(tester, find.text('Pilih titik ini'));
     await tap(tester, find.text('Batal'));
     expect(stopsOf(first), hasLength(1));
-    await tap(tester, find.text('Tujuan'));
+    await tapAction(tester, 'Tujuan');
     await tap(tester, find.text('Pilih titik ini'));
     await tap(tester, find.text('Tambahkan'));
     expect(stopsOf(first).map((s) => (s.name, s.address)), [
@@ -469,11 +889,24 @@ void main() {
     ]);
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-    // Hapus/ubah tujuan = keputusan pemesan + approval (keputusan pemilik
-    // project 2026-10-14): tanpa tombol hapus.
+    // Hapus/ubah tujuan = pemesan + approval (2026-10-14): tanpa hapus.
+    await tester.scrollUntilVisible(
+      find.text('Daftar tujuan'),
+      200,
+      scrollable: detailScroll(),
+    );
     expect(find.text('Daftar tujuan'), findsOneWidget);
     expect(find.byTooltip(RegExp('^Hapus tujuan')), findsNothing);
-    expect(find.byType(IconButton), findsOneWidget); // Kembali saja
+    // Tombol: Kembali, Fokus, Tutup detail (2026-11-24).
+    expect(
+      [
+        for (final b in tester.widgetList<IconButton>(
+          find.byType(IconButton, skipOffstage: false),
+        ))
+          b.tooltip,
+      ],
+      ['Tutup detail', 'Fokus ke rute saat ini', 'Tutup detail'],
+    );
     handle.dispose();
   });
 
@@ -501,7 +934,7 @@ void main() {
       ),
     ];
     await tripStore.saveStops(first.number, stops);
-    // "Tutup app": memori kosong, lalu muat ulang dari file.
+    // "Tutup app": memori kosong, muat ulang dari file.
     await tripStore.reset();
     expect(stopsOf(first), hasLength(1));
     await tripStore.load();

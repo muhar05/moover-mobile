@@ -5,9 +5,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/themes/theme.dart';
 import '../main_menu/mock_data.dart';
 
-/// Buka [Uri] di aplikasi bawaan (WhatsApp, email, telepon); false = gagal.
-/// Tes menggantinya. Paket url_launcher disetujui pemilik project
-/// 2026-10-20.
+/// Buka [Uri] di app bawaan; false = gagal. Diganti di tes.
+/// url_launcher disetujui pemilik project 2026-10-20.
 @visibleForTesting
 Future<bool> Function(Uri) openExternal = (uri) async {
   try {
@@ -17,11 +16,9 @@ Future<bool> Function(Uri) openExternal = (uri) async {
   }
 };
 
-/// S21 Hubungi Support (KAK §5.1.13): WhatsApp, email, telepon membuka
-/// aplikasi bawaan (DESIGN.md S21). Dibuka dari Akun (S17). Gaya baris
-/// mengikuti grup menu Akun.
-/// ponytail: [contacts] MOCK/DEMO fiktif; kontak asli Perlu konfirmasi
-/// (Q-B8). Jam layanan support Belum ditentukan, tidak ditampilkan.
+/// S21 Hubungi Support (KAK §5.1.13), dibuka dari Akun (S17).
+/// ponytail: [contacts] MOCK/DEMO; kontak asli Perlu konfirmasi (Q-B8).
+/// Jam layanan Belum ditentukan.
 class SupportScreen extends StatelessWidget {
   const SupportScreen({super.key, required this.contacts});
 
@@ -67,7 +64,6 @@ class SupportScreen extends StatelessWidget {
               children: [
                 for (final (i, c) in contacts.indexed) ...[
                   if (i > 0) const Divider(height: 1),
-                  // Satu tombol bagi pembaca layar: "WhatsApp, +62 ...".
                   MergeSemantics(
                     child: Semantics(
                       button: true,

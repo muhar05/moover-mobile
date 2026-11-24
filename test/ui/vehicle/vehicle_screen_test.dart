@@ -43,7 +43,6 @@ void main() {
         reason: label,
       );
     }
-    // Foto dekoratif: tidak dibaca.
     expect(
       tester.widget<Image>(find.byType(Image)).excludeFromSemantics,
       isTrue,

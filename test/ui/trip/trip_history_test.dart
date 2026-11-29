@@ -230,10 +230,7 @@ void main() {
       final first = tester.widget<MooverTripItem>(
         find.byType(MooverTripItem).first,
       );
-      expect(
-        (first.origin, first.address, first.status),
-        ('Kantor Cabang', null, 'Dibatalkan'),
-      );
+      expect((first.origin, first.status), ('Kantor Cabang', 'Dibatalkan'));
 
       await tap(tester, find.byType(MooverTripItem).first);
       expect(find.text('Kendaraan bermasalah'), findsOneWidget);

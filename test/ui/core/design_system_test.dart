@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:moover/ui/core/themes/theme.dart';
 import 'package:moover/ui/core/widgets/widgets.dart';
 
@@ -109,18 +110,15 @@ void main() {
         MooverColors.blue700,
       ),
       'navy/cyan (tombol aksen)': (MooverColors.navy, MooverColors.cyan),
-      // Bottom nav: tak terpilih di putih; terpilih di pill blueTint.
+      // Bottom nav: tak terpilih di putih; terpilih putih di sel primary
+      // (2026-11-29).
       'textMuted/surface (nav tak terpilih)': (
         MooverColors.textMuted,
         MooverColors.surface,
       ),
-      'primary/blueTint (ikon nav terpilih)': (
-        MooverColors.primary,
-        MooverColors.blueTint,
-      ),
-      'primary/surface (label nav terpilih)': (
-        MooverColors.primary,
+      'surface/primary (ikon + label nav terpilih)': (
         MooverColors.surface,
+        MooverColors.primary,
       ),
       // V2.1 tombol nonaktif (tema FilledButton).
       'textMuted/hairline (tombol nonaktif)': (
@@ -533,8 +531,8 @@ void main() {
     // Data non-mock: nilai dari parameter.
     Widget agenda({double progress = 0.5}) => MooverAgendaCard(
       date: 'Tanggal Q',
-      shiftProgress: progress,
-      tripCount: 7,
+      progress: progress,
+      progressLabel: 'Progres P',
       clockInStatus: 'Status X',
       operatingHours: 'Jam Y',
     );
@@ -562,9 +560,9 @@ void main() {
       );
       for (final t in [
         'Tanggal Q',
-        '7 trip',
         'Status X',
         'Jam Y',
+        'Progres P',
         'Kategori Z',
         'Rp 1.234.567',
         '2 Jan 2027',
@@ -588,9 +586,7 @@ void main() {
       );
     });
 
-    testWidgets('Agenda: bar progres mengikuti shiftProgress (0–1)', (
-      tester,
-    ) async {
+    testWidgets('Agenda: bar progres mengikuti progress (0–1)', (tester) async {
       double fill() => tester
           .widget<FractionallySizedBox>(find.byType(FractionallySizedBox))
           .widthFactor!;
@@ -609,31 +605,26 @@ void main() {
       );
     });
 
-    testWidgets('Agenda: pill amber/cyan sesuai clockedIn, action dari '
-        'parameter', (tester) async {
+    testWidgets('Agenda: pill amber/cyan sesuai clockedIn; tanpa aksi '
+        '(Clock-in pindah ke navigasi, 2026-11-29)', (tester) async {
       Color pill() => tester.widget<Text>(find.text('Status X')).style!.color!;
       await tester.pumpWidget(harness(agenda()));
       expect(pill(), MooverColors.amber);
       await tester.pumpWidget(
         harness(
-          MooverAgendaCard(
+          const MooverAgendaCard(
             date: 'Tanggal Q',
-            shiftProgress: 0.5,
-            tripCount: 7,
+            progress: 0.5,
+            progressLabel: 'Progres P',
             clockInStatus: 'Status X',
             operatingHours: 'Jam Y',
             clockedIn: true,
-            action: const Text('Aksi Z'),
           ),
         ),
       );
       expect(pill(), MooverColors.cyan);
       final cardBg = Color.alphaBlend(MooverAgendaCard.fill, MooverColors.navy);
       expect(contrast(pill(), cardBg), greaterThanOrEqualTo(4.5));
-      expect(
-        tester.getTopLeft(find.text('Aksi Z')).dy,
-        greaterThan(tester.getTopLeft(find.text('Jam Y')).dy),
-      );
     });
 
     testWidgets('kartu trip: kartu, data, badge Berikutnya, semantik', (
@@ -660,8 +651,8 @@ void main() {
         tester.getSemantics(find.byType(MooverTripItem)),
         isSemantics(
           label:
-              '06.45 WIB\nBerikutnya\nStatus V\n'
-              'Dari Asal P ke Tujuan R\n9 orang',
+              '06.45 WIB\nDari Asal P ke Tujuan R\n'
+              'Berikutnya\nStatus V\n9 orang',
         ),
       );
       await tester.pumpWidget(harness(trip()));
@@ -669,42 +660,82 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('kartu trip tanpa asal: tujuan tebal + alamat muted', (
-      tester,
-    ) async {
+    testWidgets('kartu trip ringkas (2026-11-29): tujuan 1 baris, status + '
+        'penumpang sebaris, panah bila bisa diketuk, ≤110dp', (tester) async {
       final handle = tester.ensureSemantics();
-      await tester.pumpWidget(
-        harness(
-          const MooverTripItem(
-            time: '06.45 WIB',
-            destination: 'Tujuan R',
-            address: 'Alamat S',
-            status: 'Status V',
-            tone: StatusTone.ok,
-            passengers: '9 orang',
-          ),
-        ),
+      const long =
+          'Tujuan R yang sangat panjang sekali sampai tidak muat satu baris';
+      Widget item({VoidCallback? onTap, bool next = false}) => MooverTripItem(
+        time: '06.45 WIB',
+        destination: long,
+        status: 'Status V',
+        tone: StatusTone.ok,
+        passengers: '9 orang',
+        next: next,
+        onTap: onTap,
       );
+      await tester.pumpWidget(harness(item(onTap: () {})));
       expect(find.byType(MooverRouteTimeline), findsNothing);
-      final dest = tester.widget<Text>(find.text('Tujuan R'));
-      final addr = tester.widget<Text>(find.text('Alamat S'));
+      final dest = tester.widget<Text>(find.text(long));
       expect(dest.style!.fontWeight, FontWeight.w800);
-      expect(addr.maxLines, 2);
+      expect((dest.maxLines, dest.overflow), (1, TextOverflow.ellipsis));
+      // Status dan penumpang sebaris di bawah tujuan.
+      final badgeY = tester.getCenter(find.byType(StatusBadge)).dy;
+      expect(tester.getCenter(find.text('9 orang')).dy, closeTo(badgeY, 2));
       expect(
-        contrast(addr.style!.color!, MooverColors.surface),
+        tester.getRect(find.byType(StatusBadge)).top,
+        greaterThanOrEqualTo(tester.getRect(find.text(long)).bottom),
+      );
+      expect(
+        contrast(
+          tester.widget<Text>(find.text('9 orang')).style!.color!,
+          MooverColors.surface,
+        ),
         greaterThanOrEqualTo(4.5),
       );
-      expect(
-        tester.getRect(find.text('Alamat S')).top,
-        greaterThanOrEqualTo(tester.getRect(find.text('Tujuan R')).bottom),
-      );
+      expect(tester.getSize(find.byType(Card)).height, lessThanOrEqualTo(110));
+      // Panah dekoratif, hanya bila bisa diketuk.
+      expect(find.byIcon(LucideIcons.chevronRight), findsOneWidget);
       expect(
         tester.getSemantics(find.byType(MooverTripItem)),
         isSemantics(
-          label: '06.45 WIB\nStatus V\nKe Tujuan R\nAlamat S\n9 orang',
+          label: '06.45 WIB\nKe $long\nStatus V\n9 orang',
+          hasTapAction: true,
         ),
       );
+      await tester.pumpWidget(harness(item()));
+      expect(find.byIcon(LucideIcons.chevronRight), findsNothing);
+      // Berikutnya: jam primary w800 + badge.
+      await tester.pumpWidget(harness(item(next: true)));
+      final time = tester.widget<Text>(find.text('06.45 WIB')).style!;
+      expect(
+        (time.color, time.fontWeight),
+        (MooverColors.primary, FontWeight.w800),
+      );
+      expect(find.text('Berikutnya'), findsOneWidget);
+      expect(
+        contrast(MooverColors.primary, MooverColors.surface),
+        greaterThanOrEqualTo(4.5),
+      );
       handle.dispose();
+
+      // 320 dp, teks 200%: jam di atas, tujuan 2 baris, tanpa overflow.
+      tester.view
+        ..physicalSize = const Size(960, 1704)
+        ..devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(harness(item(onTap: () {}), textScale: 2));
+      expect(tester.takeException(), isNull);
+      expect(tester.widget<Text>(find.text(long)).maxLines, 2);
+      expect(
+        tester.getRect(find.text('06.45 WIB')).bottom,
+        lessThanOrEqualTo(tester.getRect(find.text(long)).top),
+      );
+      // Badge tidak terpecah per huruf: satu baris label.
+      expect(
+        tester.getSize(find.text('Status V')).height,
+        lessThan(tester.getSize(find.text('06.45 WIB')).height * 1.5),
+      );
     });
 
     testWidgets('MooverMark: dekoratif, opacity dari parameter', (
@@ -928,29 +959,43 @@ void main() {
       );
     });
 
-    testWidgets('tab aktif: pill blueTint 56×30, primary w800; lain w600', (
-      tester,
-    ) async {
+    testWidgets('tab aktif (2026-11-29): sel biru = area ketuk, ikon + '
+        'label putih w800; lain transparan, muted w600', (tester) async {
       await tester.pumpWidget(nav(selected: 1));
       TextStyle style(String t) => tester.widget<Text>(find.text(t)).style!;
       expect(
         (style('Dua').color, style('Dua').fontWeight),
-        (MooverColors.primary, FontWeight.w800),
+        (MooverColors.surface, FontWeight.w800),
       );
       expect(
         (style('Satu').color, style('Satu').fontWeight),
         (MooverColors.textMuted, FontWeight.w600),
       );
-      final pills = tester
-          .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
-          .toList();
-      expect(pills.map((p) => (p.decoration! as BoxDecoration).color), [
-        MooverColors.blueTint.withValues(alpha: 0),
-        MooverColors.blueTint,
-      ]);
+      Color iconColor(int i) =>
+          tester.widgetList<Icon>(find.byType(Icon)).elementAt(i).color!;
+      expect(iconColor(1), MooverColors.surface);
+      expect(iconColor(0), MooverColors.textMuted);
+      final cells = find.byType(AnimatedContainer);
       expect(
-        tester.getSize(find.byType(AnimatedContainer).last),
-        const Size(56, 30),
+        tester
+            .widgetList<AnimatedContainer>(cells)
+            .map((c) => (c.decoration! as BoxDecoration).color),
+        [MooverColors.primary.withValues(alpha: 0), MooverColors.primary],
+      );
+      // Sel aktif = seluruh area ketuk (sama dengan sorotan InkWell).
+      expect(
+        tester.getRect(cells.last),
+        tester.getRect(find.byType(InkWell).last),
+      );
+      expect(
+        (tester.widget<AnimatedContainer>(cells.last).decoration!
+                as BoxDecoration)
+            .borderRadius,
+        tester.widget<InkWell>(find.byType(InkWell).last).borderRadius,
+      );
+      expect(
+        contrast(MooverColors.surface, MooverColors.primary),
+        greaterThanOrEqualTo(4.5),
       );
       // Tinggi tab ≥56 (V2.1), di atas minimum 48 (D9).
       expect(

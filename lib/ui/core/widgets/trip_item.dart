@@ -1,19 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../themes/theme.dart';
 import 'route_timeline.dart';
 import 'status_badge.dart';
 
-/// Kartu trip V2.1 (pemilik project 2026-10-10); penumpang muted 6,13:1.
-/// Dengan [origin] = [MooverRouteTimeline], tanpa = tempat + [address].
-/// ponytail: pemisah solid (bukan putus-putus V2), "NEXT" jadi badge kanan.
+/// Kartu trip ringkas (pemilik project 2026-11-29, ±180 → ±100 dp): jam |
+/// tujuan satu baris + status + penumpang | panah. Alamat hanya di detail
+/// (S07). [next]: jam primary + badge "Berikutnya". Dengan [origin] =
+/// [MooverRouteTimeline] (Riwayat). Penumpang muted 6,13:1. Sempit (320 dp,
+/// teks 200%): jam di atas, tujuan boleh 2 baris.
 class MooverTripItem extends StatelessWidget {
   const MooverTripItem({
     super.key,
     required this.time,
     this.origin,
     required this.destination,
-    this.address,
     required this.status,
     required this.tone,
     this.passengers,
@@ -24,7 +26,6 @@ class MooverTripItem extends StatelessWidget {
   final String time;
   final String? origin;
   final String destination;
-  final String? address;
   final String status;
   final StatusTone tone;
   final String? passengers;
@@ -40,93 +41,116 @@ class MooverTripItem extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 14,
-                children: [
-                  // 54 + 8 (V2.1), ikut skala teks agar "09.30" tak terpotong.
-                  Container(
-                    width: MediaQuery.textScalerOf(context).scale(62),
-                    padding: const EdgeInsets.only(right: MooverSpace.sm),
-                    decoration: const BoxDecoration(
-                      border: Border(
-                        right: BorderSide(color: MooverColors.hairline),
-                      ),
-                    ),
-                    child: Text(
-                      time,
-                      style: textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        fontFeatures: tabularFigures, // D2
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 10, // komposisi optik badge–rute–penumpang
-                      children: [
-                        Wrap(
-                          spacing: MooverSpace.sm,
-                          runSpacing: 6,
-                          children: [
-                            if (next)
-                              const StatusBadge(
-                                label: 'Berikutnya',
-                                tone: StatusTone.info,
-                              ),
-                            StatusBadge(label: status, tone: tone),
-                          ],
-                        ),
-                        if (origin case final origin?)
-                          MooverRouteTimeline(
-                            origin: origin,
-                            destination: destination,
-                          )
-                        else
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            spacing: MooverSpace.xs,
-                            children: [
-                              Text(
-                                destination,
-                                semanticsLabel: 'Ke $destination',
-                                style: textTheme.titleSmall?.copyWith(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              if (address != null)
-                                Text(
-                                  address!,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: textTheme.bodySmall?.copyWith(
-                                    fontSize: 12.5, // V2.1
-                                    height: 1.45,
-                                    color: MooverColors.textMuted,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        if (passengers != null)
-                          Text(
-                            passengers!,
-                            style: textTheme.bodySmall?.copyWith(
-                              color: MooverColors.textMuted,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+            padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final scale = MediaQuery.textScalerOf(context).scale(1);
+                // ponytail: ambang 260 dp empiris (kolom jam 62 + tujuan).
+                return _layout(
+                  context,
+                  textTheme,
+                  narrow: constraints.maxWidth / scale < 260,
+                );
+              },
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _layout(
+    BuildContext context,
+    TextTheme textTheme, {
+    required bool narrow,
+  }) {
+    final timeText = Text(
+      time,
+      style: textTheme.titleMedium?.copyWith(
+        fontWeight: next ? FontWeight.w800 : FontWeight.w600,
+        color: next ? MooverColors.primary : null,
+        fontFeatures: tabularFigures, // D2
+      ),
+    );
+    final arrow = onTap == null
+        ? null
+        : const ExcludeSemantics(
+            child: Icon(
+              LucideIcons.chevronRight,
+              size: 20,
+              color: MooverColors.textMuted,
+            ),
+          );
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.center,
+      spacing: 6, // komposisi optik tujuan–status
+      children: [
+        if (origin case final origin?)
+          MooverRouteTimeline(origin: origin, destination: destination)
+        else
+          Text(
+            destination,
+            semanticsLabel: 'Ke $destination',
+            maxLines: narrow ? 2 : 1,
+            overflow: TextOverflow.ellipsis,
+            style: textTheme.titleSmall?.copyWith(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        Wrap(
+          spacing: MooverSpace.sm,
+          runSpacing: MooverSpace.xs,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (next)
+              const StatusBadge(label: 'Berikutnya', tone: StatusTone.info),
+            StatusBadge(label: status, tone: tone),
+            if (passengers case final passengers?)
+              Text(
+                passengers,
+                style: textTheme.bodySmall?.copyWith(
+                  color: MooverColors.textMuted,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+    if (narrow) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: MooverSpace.sm,
+        children: [
+          Row(
+            children: [
+              Expanded(child: timeText),
+              ?arrow,
+            ],
+          ),
+          content,
+        ],
+      );
+    }
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: MooverSpace.md,
+        children: [
+          // 54 + 8 (V2.1), ikut skala teks agar "09.30" tak terpotong.
+          Container(
+            width: MediaQuery.textScalerOf(context).scale(62),
+            padding: const EdgeInsets.only(right: MooverSpace.sm),
+            decoration: const BoxDecoration(
+              border: Border(right: BorderSide(color: MooverColors.hairline)),
+            ),
+            child: timeText,
+          ),
+          Expanded(child: content),
+          ?arrow,
+        ],
       ),
     );
   }

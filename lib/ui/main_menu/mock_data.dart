@@ -48,6 +48,11 @@ final extraTrips = ValueNotifier<List<Trip>>(const []);
 /// Jadwal hari ini: jadwal mock lalu trip tambahan (urutan dibuat).
 List<Trip> todayTrips() => [...tripsToday, ...extraTrips.value];
 
+/// MOCK/DEMO: target trip harian di bar Kartu Agenda (pemilik project
+/// 2026-11-29, "minimal 30 trip per hari"). Bukan aturan KAK; target nyata
+/// Belum ditentukan.
+const dailyTripTarget = 30;
+
 const tripHistory = <Trip>[
   (
     number: 'TRP-20261008-0003',

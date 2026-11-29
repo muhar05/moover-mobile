@@ -513,10 +513,32 @@ RoadRoute? routeFromOsrm(Object? json) => switch (json) {
   final time = minutes < 60
       ? '$minutes mnt'
       : '${minutes ~/ 60} j${minutes % 60 == 0 ? '' : ' ${minutes % 60} mnt'}';
-  final distance = r.meters < 1000
-      ? '${r.meters.round()} m'
-      : '${(r.meters / 1000).toStringAsFixed(1).replaceAll('.', ',')} km';
-  return (time, distance);
+  return (time, formatDistance(r.meters));
+}
+
+/// Jarak D4: "850 m", "12,4 km".
+String formatDistance(num meters) => meters < 1000
+    ? '${meters.round()} m'
+    : '${(meters / 1000).toStringAsFixed(1).replaceAll('.', ',')} km';
+
+/// Total rute jalan [trips] (meter), estimasi (pemilik project 2026-11-29);
+/// null = ada rute yang gagal/offline, agar total tidak terlalu kecil.
+/// ponytail: trip tanpa titik peta dilewati; jarak tempuh nyata butuh GPS
+/// (Q-T4/Q-T5) atau backend.
+Future<num?> roadMeters(Iterable<Trip> trips) async {
+  num total = 0;
+  try {
+    for (final t in trips) {
+      final points = routeOf(t);
+      if (points == null || points.length < 2) continue;
+      final road = await fetchRoute(points).timeout(const Duration(seconds: 8));
+      if (road == null) return null;
+      total += road.meters;
+    }
+  } on Object {
+    return null; // offline / timeout
+  }
+  return total;
 }
 
 /// GET JSON (Nominatim, OSRM); bukan 200 → null.

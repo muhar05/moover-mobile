@@ -78,8 +78,9 @@ void main() {
       ))
         w.number,
     ];
+    // Hanya tab Reimburse: "Reimburse terakhir" di Beranda dihapus
+    // (pemilik project 2026-11-29).
     expect(numbers, [
-      'RMB-202610-0004',
       'RMB-202610-0004',
       'RMB-202610-0003',
       'RMB-202610-0002',

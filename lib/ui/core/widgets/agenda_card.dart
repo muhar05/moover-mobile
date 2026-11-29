@@ -5,29 +5,30 @@ import 'spread.dart';
 
 /// Kartu Agenda di header navy Beranda (V2.1). Tanpa jam besar (pemilik
 /// project 2026-11-24) dan rute (2026-10-10). Di [fill]: putih 11,6:1, sky
-/// 7,6:1, amber 8,1:1, bar 6,9:1. [action]: Clock-in simulasi (2026-10-11).
-/// [clockedIn]: pill cyan (8,63:1 di navy, 6,9:1 di kartu).
+/// 7,6:1, amber 8,1:1, bar 6,9:1. Tanpa aksi: Clock-in/out pindah ke tengah
+/// navigasi (pemilik project 2026-11-29).
+/// [clockedIn]: pill cyan (8,63:1 di navy, 6,9:1 di kartu). Bar = [progress]
+/// target trip harian, angkanya di [progressLabel] (pemilik project
+/// 2026-11-29; sebelumnya posisi jam operasional).
 class MooverAgendaCard extends StatelessWidget {
   const MooverAgendaCard({
     super.key,
     required this.date,
-    required this.tripCount,
     required this.clockInStatus,
     required this.operatingHours,
-    required this.shiftProgress,
+    required this.progress,
+    required this.progressLabel,
     this.clockedIn = false,
-    this.action,
   });
 
   final String date;
-  final int tripCount;
   final String clockInStatus;
   final String operatingHours;
 
-  /// 0–1: posisi waktu di jam operasional. Dekoratif.
-  final double shiftProgress;
+  /// 0–1; bar dekoratif, maknanya dibaca dari [progressLabel].
+  final double progress;
+  final String progressLabel;
   final bool clockedIn;
-  final Widget? action;
 
   static const fill = Color(0x14FFFFFF);
 
@@ -92,7 +93,7 @@ class MooverAgendaCard extends StatelessWidget {
                     color: onCard.withValues(alpha: 0.14),
                     child: FractionallySizedBox(
                       alignment: Alignment.centerLeft,
-                      widthFactor: shiftProgress.clamp(0, 1),
+                      widthFactor: progress.clamp(0, 1),
                       child: const ColoredBox(color: MooverColors.cyan),
                     ),
                   ),
@@ -109,14 +110,13 @@ class MooverAgendaCard extends StatelessWidget {
                 ),
               ),
               Text(
-                '$tripCount trip',
-                style: textTheme.titleSmall?.copyWith(color: onCard),
+                progressLabel,
+                style: textTheme.titleSmall?.copyWith(
+                  color: onCard,
+                  fontFeatures: tabularFigures,
+                ),
               ),
             ),
-            if (action case final action?) ...[
-              const SizedBox(height: 14),
-              action,
-            ],
           ],
         ),
       ),

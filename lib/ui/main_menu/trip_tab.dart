@@ -63,52 +63,8 @@ class _TripTab extends StatelessWidget {
           available: clockedIn,
           onAdd: () => _addTrip(context),
         ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: MooverSpace.md,
-          children: [
-            const MooverSectionHeader('Trip tambahan untuk'),
-            // V2.1: tile informasi saja; form lewat tombol kartu.
-            LayoutBuilder(
-              builder: (context, constraints) {
-                const tiles = [
-                  _ReasonTile(
-                    LucideIcons.timer,
-                    'Antar-jemput mendadak',
-                    StatusTone.info,
-                  ),
-                  _ReasonTile(
-                    LucideIcons.mapPinPlus,
-                    'Permintaan trip baru',
-                    StatusTone.live,
-                  ),
-                  _ReasonTile(
-                    LucideIcons.calendarPlus,
-                    'Perubahan jadwal atau shift',
-                    StatusTone.info,
-                  ),
-                ];
-                // Tumpuk bila sempit (320 dp, teks 200%).
-                // ponytail: ambang 340 dp empiris; ukur bila label berubah.
-                final scale = MediaQuery.textScalerOf(context).scale(1);
-                if (constraints.maxWidth / scale < 340) {
-                  return const Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 10,
-                    children: tiles,
-                  );
-                }
-                return IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 10,
-                    children: [for (final t in tiles) Expanded(child: t)],
-                  ),
-                );
-              },
-            ),
-          ],
-        ),
+        // "Trip tambahan untuk" (tile alasan) dihapus (pemilik project
+        // 2026-11-29).
         const Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: MooverSpace.md,
@@ -193,52 +149,6 @@ Future<void> _addTrip(BuildContext context) async {
 }
 
 /// Tile jenis trip tambahan (V2.1). Ikon dekoratif, tone ≥4,5:1 (D6).
-class _ReasonTile extends StatelessWidget {
-  const _ReasonTile(this.icon, this.label, this.tone);
-
-  final IconData icon;
-  final String label;
-  final StatusTone tone;
-
-  @override
-  Widget build(BuildContext context) => Card(
-    shape: const RoundedRectangleBorder(
-      // V2.1: 18, tile kecil di antara md dan kartu.
-      borderRadius: BorderRadius.all(Radius.circular(18)),
-      side: BorderSide(color: MooverColors.hairline),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: MooverSpace.md,
-        vertical: 14,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 10,
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: tone.background,
-              borderRadius: BorderRadius.circular(MooverRadius.sm),
-            ),
-            child: Icon(icon, size: 20, color: tone.foreground),
-          ),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              fontSize: 12.5, // V2.1
-              height: 1.35,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
 /// Kartu kendaraan (V2.1, KAK §5.1.10). Foto PLACEHOLDER dekoratif.
 class _VehicleCard extends StatelessWidget {
   const _VehicleCard(this.vehicle);

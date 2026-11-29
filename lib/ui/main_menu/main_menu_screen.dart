@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show pi;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -35,7 +36,8 @@ class MainMenuScreen extends StatefulWidget {
   State<MainMenuScreen> createState() => _MainMenuScreenState();
 }
 
-class _MainMenuScreenState extends State<MainMenuScreen> {
+class _MainMenuScreenState extends State<MainMenuScreen>
+    with SingleTickerProviderStateMixin {
   // Lucide (2026-10-11) tanpa varian berisi: terpilih = garis tebal + pill.
   static const _tabs = <MooverNavItem>[
     (
@@ -54,6 +56,26 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
 
   int _index = 0;
 
+  // Fade-through pindah tab (pemilik project 2026-11-29, pola Material untuk
+  // navigasi bawah): tab baru muncul pudar + membesar 0,94 → 1. IndexedStack
+  // tetap, jadi posisi gulir tiap tab terjaga. Reduced motion: langsung.
+  late final _fade = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 220),
+    value: 1,
+  );
+  late final _curve = CurvedAnimation(
+    parent: _fade,
+    curve: Curves.easeOutCubic,
+  );
+
+  void _select(int i) {
+    if (i == _index) return;
+    setState(() => _index = i);
+    if (MediaQuery.disableAnimationsOf(context)) return;
+    _fade.forward(from: 0);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -62,17 +84,33 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
   }
 
   @override
+  void dispose() {
+    _curve.dispose();
+    _fade.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // Tanpa SafeArea: header navy sampai status bar.
-      body: IndexedStack(
-        index: _index,
-        children: const [
-          _HomeTab(),
-          _TripTab(),
-          _ReimburseTab(),
-          _AccountTab(),
-        ],
+      // Tanpa SafeArea: header navy sampai status bar. extendBody: isi tab
+      // terlihat di balik navigasi mengambang, bukan latar polos (pemilik
+      // project 2026-11-29); _TabPage menambah jarak bawah setinggi nav.
+      extendBody: true,
+      body: FadeTransition(
+        opacity: _curve,
+        child: ScaleTransition(
+          scale: Tween(begin: 0.94, end: 1.0).animate(_curve),
+          child: IndexedStack(
+            index: _index,
+            children: const [
+              _HomeTab(),
+              _TripTab(),
+              _ReimburseTab(),
+              _AccountTab(),
+            ],
+          ),
+        ),
       ),
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
@@ -85,10 +123,25 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
               null => const SizedBox.shrink(),
             },
           ),
-          MooverBottomNavigation(
-            items: _tabs,
-            selectedIndex: _index,
-            onSelected: (i) => setState(() => _index = i),
+          // Clock-in/out di tengah navigasi (pemilik project 2026-11-29),
+          // alur sama dengan tombol di Kartu Agenda. Nonaktif setelah
+          // clock-out (sekali sehari, mengikuti Beranda).
+          ListenableBuilder(
+            listenable: Listenable.merge([clockIn, clockOut]),
+            builder: (context, _) {
+              final out = clockIn.value != null;
+              final done = clockOut.value != null;
+              return MooverBottomNavigation(
+                items: _tabs,
+                selectedIndex: _index,
+                onSelected: _select,
+                action: (
+                  label: out ? 'Clock-out' : 'Clock-in',
+                  icon: out ? LucideIcons.logOut : LucideIcons.scanFace,
+                  onPressed: done ? null : () => _punch(context, out: out),
+                ),
+              );
+            },
           ),
         ],
       ),
@@ -179,7 +232,11 @@ class _TabPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.only(bottom: MooverSpace.xl),
+    // paddingOf.bottom = tinggi navigasi (extendBody): isi terakhir bisa
+    // digulir ke atas navigasi.
+    padding: EdgeInsets.only(
+      bottom: MooverSpace.xl + MediaQuery.paddingOf(context).bottom,
+    ),
     children: [
       header ??
           Padding(
@@ -321,14 +378,13 @@ class _TripItem extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  // V2.1: hari ini = tujuan + alamat; [history] = rute asal → tujuan.
+  // Hari ini = tujuan saja (alamat di S07, 2026-11-29); [history] = rute.
   Widget build(BuildContext context) {
     final (status, tone) = statusOf(trip);
     return MooverTripItem(
       time: trip.time,
       origin: history ? tripOrigin(trip) : null,
       destination: tripDestination(trip),
-      address: history ? null : trip.address,
       status: status,
       tone: tone,
       passengers: trip.passengers,

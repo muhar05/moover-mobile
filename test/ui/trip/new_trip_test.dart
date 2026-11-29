@@ -198,6 +198,11 @@ void main() {
       ('Gedung - B', 'Terjadwal', 'Penumpang Uji (Divisi Uji)'),
     );
 
+    // Snackbar "disimpan" menutupi kartu terakhir (jadwal di bawah
+    // ringkasan, 2026-11-29): tutup dulu, seperti driver menunggunya hilang.
+    ScaffoldMessenger.of(tester.element(find.byType(MooverTripItem).last))
+        .hideCurrentSnackBar();
+    await tester.pumpAndSettle();
     await tap(tester, find.byType(MooverTripItem).last);
     expect(find.byType(TripDetailScreen), findsOneWidget);
     expect(

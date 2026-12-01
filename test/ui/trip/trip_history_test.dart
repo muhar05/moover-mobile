@@ -151,15 +151,40 @@ void main() {
             '“Perjalanan nyaman dan tepat waktu. (contoh)”',
       ),
     );
-    final stars = tester.widgetList<Icon>(
-      find.descendant(
-        of: find.byType(ExcludeSemantics),
-        matching: find.byType(Icon),
+    // Bintang berisi, bukan garis (2026-12-01): 4 amber + 1 kosong.
+    final feedback = find
+        .ancestor(
+          of: find.text('Feedback penumpang'),
+          matching: find.byType(MergeSemantics),
+        )
+        .first;
+    final stars = find.descendant(
+      of: feedback,
+      matching: find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.painter is StarPainter,
       ),
     );
+    expect(stars, findsNWidgets(5));
     expect(
-      [for (final s in stars) s.color],
-      [...List.filled(4, MooverColors.amber), MooverColors.blue500],
+      find.descendant(of: feedback, matching: find.byType(Icon)),
+      findsNothing,
+    );
+    final want = [...List.filled(4, MooverColors.amber), MooverColors.blue500];
+    for (final (i, color) in want.indexed) {
+      expect(
+        (tester.widget<CustomPaint>(stars.at(i)).painter! as StarPainter).color,
+        color,
+      );
+      expect(
+        tester.renderObject(stars.at(i)),
+        paints..path(color: color, style: PaintingStyle.fill),
+        reason: 'bintang $i berisi',
+      );
+    }
+    expect(tester.getSize(stars.first), const Size.square(20));
+    expect(
+      contrast(MooverColors.amber, MooverColors.navy),
+      greaterThanOrEqualTo(3),
     );
     expect(
       tester.getSemantics(find.text('Tiba')),

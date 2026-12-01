@@ -751,7 +751,8 @@ void main() {
       );
     });
 
-    testWidgets('MooverExtraTripCard: tombol hanya saat available', (
+    testWidgets('MooverExtraTripCard: tombol hanya saat available; belum '
+        'clock-in = petunjuk ringkas tanpa ilustrasi (2026-12-01)', (
       tester,
     ) async {
       final handle = tester.ensureSemantics();
@@ -773,17 +774,6 @@ void main() {
       expect(find.text('Clock-in untuk menambah trip'), findsNothing);
       expect(find.bySemanticsLabel(RegExp('.')), findsNWidgets(3));
 
-      await tester.pumpWidget(harness(card(false)));
-      expect(find.byType(FilledButton), findsNothing);
-      expect(find.byType(InkWell), findsNothing);
-      final hint = tester.widget<Text>(
-        find.text('Clock-in untuk menambah trip'),
-      );
-      final hintBg = Color.alphaBlend(
-        const Color(0x14FFFFFF),
-        MooverColors.navy,
-      );
-      expect(contrast(hint.style!.color!, hintBg), greaterThanOrEqualTo(4.5));
       for (final t in [
         'Butuh trip tambahan?',
         'Buat trip di luar jadwal hari ini.',
@@ -791,6 +781,27 @@ void main() {
         final c = tester.widget<Text>(find.text(t)).style!.color!;
         expect(contrast(c, MooverColors.navy), greaterThanOrEqualTo(4.5));
       }
+
+      await tester.pumpWidget(harness(card(false)));
+      expect(find.byType(FilledButton), findsNothing);
+      expect(find.byType(InkWell), findsNothing);
+      expect(find.byType(MooverRoadIllustration), findsNothing);
+      expect(find.text('Butuh trip tambahan?'), findsNothing);
+      const hintText = 'Clock-in untuk menambah trip di luar jadwal.';
+      final hint = tester.widget<Text>(find.text(hintText));
+      expect(
+        contrast(hint.style!.color!, MooverColors.blueTint),
+        greaterThanOrEqualTo(4.5),
+      );
+      // Ringkas: satu baris petunjuk, jauh di bawah kartu penuh (±280 dp).
+      expect(
+        tester.getSize(find.byType(MooverExtraTripCard)).height,
+        lessThanOrEqualTo(72),
+      );
+      expect(
+        tester.getSemantics(find.text(hintText)),
+        isSemantics(label: hintText),
+      );
       handle.dispose();
     });
 

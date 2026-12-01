@@ -314,7 +314,7 @@ class TripSummaryScreen extends StatelessWidget {
   }
 }
 
-/// Feedback penumpang (V2.1). Sky 9,54:1, putih 14,5:1, bintang amber
+/// Feedback penumpang (V2.1). Sky 9,54:1, putih 14,5:1, bintang berisi amber
 /// 10,2:1 (kosong 3,65:1); nilai dibaca dari teks "N dari 5".
 class _Feedback extends StatelessWidget {
   const _Feedback({required this.rating, this.comment});
@@ -351,12 +351,13 @@ class _Feedback extends StatelessWidget {
                       spacing: 3, // V2.1
                       children: [
                         for (var i = 1; i <= 5; i++)
-                          Icon(
-                            LucideIcons.star,
-                            size: 20,
-                            color: i <= rating
-                                ? MooverColors.amber
-                                : MooverColors.blue500,
+                          CustomPaint(
+                            size: const Size.square(20),
+                            painter: StarPainter(
+                              i <= rating
+                                  ? MooverColors.amber
+                                  : MooverColors.blue500,
+                            ),
                           ),
                       ],
                     ),
@@ -427,4 +428,43 @@ class _Note extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Bintang berisi (pemilik project 2026-12-01). Lucide tidak punya varian
+/// berisi dan Material Icons tidak dipakai, jadi digambar: isi + garis bulat
+/// tipis agar sudutnya selembut ikon Lucide.
+@visibleForTesting
+class StarPainter extends CustomPainter {
+  const StarPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const stroke = 1.5;
+    final c = size.center(Offset.zero);
+    final outer = size.shortestSide / 2 - stroke;
+    final inner = outer * 0.45;
+    final path = Path();
+    for (var i = 0; i < 10; i++) {
+      final r = i.isEven ? outer : inner;
+      final a = -pi / 2 + i * pi / 5;
+      final p = c + Offset(cos(a), sin(a)) * r;
+      i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
+    }
+    path.close();
+    canvas
+      ..drawPath(path, Paint()..color = color)
+      ..drawPath(
+        path,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = stroke
+          ..strokeJoin = StrokeJoin.round,
+      );
+  }
+
+  @override
+  bool shouldRepaint(StarPainter oldDelegate) => oldDelegate.color != color;
 }

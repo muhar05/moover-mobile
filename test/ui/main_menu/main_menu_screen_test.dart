@@ -13,9 +13,12 @@ import 'package:moover/ui/login/login_screen.dart';
 import 'package:moover/ui/main_menu/main_menu_screen.dart';
 import 'package:moover/ui/profile/profile_screen.dart';
 import 'package:moover/ui/reimburse/reimburse_form_screen.dart';
+import 'package:moover/ui/reimburse/reimburse_store.dart';
+import 'package:moover/ui/reimburse/reimburse_detail_screen.dart';
 import 'package:moover/ui/support/support_screen.dart';
 import 'package:moover/ui/time_log/time_log_screen.dart';
-import 'package:moover/ui/trip/trip_detail_screen.dart' show fetchRoute;
+import 'package:moover/ui/trip/trip_detail_screen.dart'
+    show TripHistoryScreen, fetchRoute;
 import 'package:moover/ui/vehicle/vehicle_screen.dart';
 import 'package:moover/ui/main_menu/mock_data.dart'
     show
@@ -24,6 +27,8 @@ import 'package:moover/ui/main_menu/mock_data.dart'
         demoDriverEmail,
         faqs,
         supportContacts,
+        extraTrips,
+        pastTrips,
         tripStatus,
         tripsToday,
         canceled,
@@ -768,14 +773,8 @@ void main() {
     expect(find.byType(BottomSheet), findsNothing);
   });
 
-  testWidgets('tab Trip V2.1: status clock-in, urutan, kendaraan, tips', (
-    tester,
-  ) async {
-    final handle = tester.ensureSemantics();
-    tester.view
-      ..physicalSize = const Size(800, 4000)
-      ..devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+  testWidgets('tab Trip (2026-12-01): status clock-in, petunjuk ringkas, '
+      'Riwayat di layar pertama; tanpa kendaraan dan tips', (tester) async {
     await tester.pumpWidget(app());
     await tester.tap(tab('Trip'));
     await tester.pumpAndSettle();
@@ -795,66 +794,101 @@ void main() {
     );
     expect(card.available, isFalse);
     expect(find.text('Tambah trip baru'), findsNothing);
-    expect(find.text('Clock-in untuk menambah trip'), findsOneWidget);
-    final order = [
-      'Trip',
-      'Butuh trip tambahan?',
-      'Kendaraan Anda',
-      'Tips berkendara',
-      'Riwayat',
-    ];
-    final ys = [
-      for (final t in order)
-        tester
-            .getTopLeft(
-              find.descendant(
-                of: find.byType(IndexedStack),
-                matching: find.text(t),
-              ),
-            )
-            .dy,
-    ];
-    expect(ys, [...ys]..sort());
-
-    final vehicleCard = find.ancestor(
-      of: find.text(vehicle.model),
-      matching: find.byType(MergeSemantics),
-    );
-    final img = tester.widget<Image>(
-      find.descendant(of: vehicleCard, matching: find.byType(Image)),
-    );
-    expect((img.image as AssetImage).assetName, vehicle.image);
-    expect(img.excludeFromSemantics, isTrue);
     expect(
-      tester.getSemantics(find.text(vehicle.model)),
-      isSemantics(
-        label:
-            '${vehicle.model}\nNomor polisi ${vehicle.plate}\n'
-            'Kapasitas\n${vehicle.capacity}\nDriver\n$demoDriverName',
-      ),
+      find.text('Clock-in untuk menambah trip di luar jadwal.'),
+      findsOneWidget,
     );
 
+    // Dihapus (2026-12-01): kendaraan (ada di S19) dan tips statis.
     for (final t in [
+      'Kendaraan Anda',
+      vehicle.model,
       'Tips berkendara',
       'Patuhi rambu lalu lintas.',
-      'Hindari mengemudi agresif.',
-      'Pastikan penumpang sesuai dengan trip.',
     ]) {
-      final c = tester.widget<Text>(find.text(t)).style!.color!;
-      expect(
-        contrast(c, StatusTone.ok.background),
-        greaterThanOrEqualTo(4.5),
-        reason: t,
-      );
+      expect(find.text(t, skipOffstage: false), findsNothing, reason: t);
     }
+
+    // Riwayat + trip pertama terlihat tanpa menggulir (layar 800×600).
+    final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+    final firstTrip = find
+        .descendant(
+          of: find.byType(IndexedStack),
+          matching: find.byType(MooverTripItem),
+        )
+        .first;
     expect(
-      tester.getSemantics(find.text('Tips berkendara')),
-      isSemantics(label: 'Tips berkendara', isHeader: true),
+      tester.getRect(find.text('Riwayat')).bottom,
+      lessThan(screen.height),
     );
-    handle.dispose();
+    expect(tester.getRect(firstTrip).top, lessThan(screen.height));
+    double y(String t) => tester
+        .getTopLeft(
+          find.descendant(
+            of: find.byType(IndexedStack),
+            matching: find.text(t),
+          ),
+        )
+        .dy;
+    expect(y('Trip'), lessThan(y('Riwayat')));
   });
 
-  testWidgets('tab Reimburse: gaya tab Trip, Ajukan, filter status, kartu', (
+  testWidgets('Riwayat tab Trip: maks. 5 trip terbaru + "Lihat semua" ke S12 '
+      '(2026-12-01)', (tester) async {
+    // 3 riwayat mock + 3 trip hari ini yang selesai/dibatalkan = 6.
+    final extra = [
+      for (final (i, t) in tripsToday.indexed)
+        (
+          number: 'TRP-20301231-000${i + 7}',
+          date: t.date,
+          time: t.time,
+          route: t.route,
+          address: t.address,
+          passengers: t.passengers,
+          status: t.status,
+          tone: t.tone,
+        ),
+    ];
+    extraTrips.value = [extra.first];
+    tripStatus.value = {
+      for (final t in [...tripsToday, extra.first]) t.number: waitingFeedback,
+    };
+    addTearDown(() => tripStatus.value = {});
+    await tester.pumpWidget(app());
+    await tester.tap(tab('Trip'));
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.byType(ListView).hitTestable().first,
+      const Offset(0, -3000),
+    );
+    await tester.pumpAndSettle();
+    expect(pastTrips(), hasLength(6));
+    expect(
+      find.descendant(
+        of: find.byType(IndexedStack),
+        matching: find.byType(MooverTripItem, skipOffstage: false),
+      ),
+      findsNWidgets(5),
+    );
+    final more = find.widgetWithText(OutlinedButton, 'Lihat semua riwayat (6)');
+    expect(more, findsOneWidget);
+    expect(tester.getSize(more).height, greaterThanOrEqualTo(48));
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    expect(find.byType(TripHistoryScreen), findsOneWidget);
+  });
+
+  testWidgets('Riwayat tab Trip: ≤5 trip tanpa tombol "Lihat semua"', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app());
+    await tester.tap(tab('Trip'));
+    await tester.pumpAndSettle();
+    expect(pastTrips(), hasLength(3));
+    expect(find.textContaining('Lihat semua riwayat'), findsNothing);
+  });
+
+  testWidgets('tab Reimburse: Ajukan ringkas, filter status, kartu', (
     tester,
   ) async {
     final handle = tester.ensureSemantics();
@@ -883,11 +917,26 @@ void main() {
       greaterThanOrEqualTo(4.5),
     );
 
-    // Ajukan membuka S15 (2026-10-14).
+    // Ajukan membuka S15 (2026-10-14); kartu ringkas satu baris
+    // (2026-12-01): tombol di kanan teks, tinggi ≤100 dp.
     final ajukan = find.text('Ajukan reimburse');
     expect(
       tester.getTopLeft(ajukan).dy,
       lessThan(tester.getTopLeft(find.text('Pengajuan')).dy),
+    );
+    expect(
+      tester.getCenter(ajukan).dx,
+      greaterThan(tester.getCenter(find.text('Ada biaya perjalanan?')).dx),
+    );
+    final submitCard = find
+        .ancestor(of: ajukan, matching: find.byType(DecoratedBox))
+        .last;
+    expect(tester.getSize(submitCard).height, lessThanOrEqualTo(100));
+    expect(
+      tester
+          .getSize(find.widgetWithText(FilledButton, 'Ajukan reimburse'))
+          .height,
+      greaterThanOrEqualTo(48),
     );
     for (final (t, bg) in [
       ('Ada biaya perjalanan?', MooverColors.navy),
@@ -932,22 +981,48 @@ void main() {
       ),
     );
 
+    // Filter satu baris digeser, jumlah per status (2026-12-01).
     final chips = find.byType(ChoiceChip);
     expect(
       [
         for (final c in tester.widgetList<ChoiceChip>(chips))
           (c.label as Text).data,
       ],
-      ['Semua', 'Diajukan', 'Disetujui', 'Ditolak', 'Dibayar'],
+      ['Semua 4', 'Diajukan 1', 'Disetujui 1', 'Ditolak 1', 'Dibayar 1'],
+    );
+    expect(
+      {
+        for (final e in chips.evaluate())
+          tester.getCenter(find.byWidget(e.widget)).dy,
+      },
+      hasLength(1),
+      reason: 'satu baris',
+    );
+    expect(
+      find.ancestor(
+        of: chips.first,
+        matching: find.byWidgetPredicate(
+          (w) =>
+              w is SingleChildScrollView &&
+              w.scrollDirection == Axis.horizontal,
+        ),
+      ),
+      findsOneWidget,
     );
     expect(find.text('4 item'), findsOneWidget);
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Ditolak'));
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Ditolak 1'));
     await tester.pumpAndSettle();
     expect(find.text('1 item'), findsOneWidget);
     expect(find.byType(MooverReimburseItem), findsOneWidget);
-    expect(find.text('Rp 75.000'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(MooverReimburseItem),
+        matching: find.text('Rp 75.000'),
+      ),
+      findsOneWidget,
+    );
     final selected = tester.widget<ChoiceChip>(
-      find.widgetWithText(ChoiceChip, 'Ditolak'),
+      find.widgetWithText(ChoiceChip, 'Ditolak 1'),
     );
     expect(selected.selected, isTrue);
     expect(
@@ -955,14 +1030,85 @@ void main() {
       greaterThanOrEqualTo(4.5),
     );
     expect(
-      tester.getSemantics(find.widgetWithText(ChoiceChip, 'Ditolak')),
-      isSemantics(label: 'Ditolak', isSelected: true, isButton: true),
+      tester.getSemantics(find.widgetWithText(ChoiceChip, 'Ditolak 1')),
+      isSemantics(label: 'Ditolak 1', isSelected: true, isButton: true),
     );
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Semua'));
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Semua 4'));
     await tester.pumpAndSettle();
     expect(find.byType(MooverReimburseItem), findsNWidgets(4));
     handle.dispose();
+  });
+
+  testWidgets('tab Reimburse (2026-12-01): ringkasan nominal, banner '
+      'Ditolak → S16, daftar per bulan dengan total', (tester) async {
+    final handle = tester.ensureSemantics();
+    tester.view
+      ..physicalSize = const Size(800, 4000)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(app());
+    await tester.tap(tab('Reimburse'));
+    await tester.pumpAndSettle();
+
+    // Seed: Diajukan 45.000, Disetujui 300.000, Dibayar 20.000, Ditolak.
+    // Judul petak (judul "Dibayar" juga ada di chip "Dibayar 1").
+    String? read(String title) => tester
+        .getSemantics(
+          find
+              .descendant(
+                of: find.byType(MergeSemantics),
+                matching: find.text(title),
+              )
+              .first,
+        )
+        .label;
+    expect(read('Diproses'), 'Diproses\nRp 345.000\n2 pengajuan menunggu');
+    expect(read('Dibayar'), 'Dibayar\nRp 20.000\n1 pengajuan ditransfer');
+    // Ringkasan di atas filter dan daftar.
+    expect(
+      tester.getTopLeft(find.text('Diproses')).dy,
+      lessThan(tester.getTopLeft(find.text('Pengajuan')).dy),
+    );
+
+    // Banner Ditolak: di atas daftar, kontras, satu item → S16.
+    const banner = '1 pengajuan ditolak, perlu diperbaiki';
+    expect(find.text(banner), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text(banner)).dy,
+      lessThan(tester.getTopLeft(find.text('Pengajuan')).dy),
+    );
+    final c = tester.widget<Text>(find.text(banner)).style!.color!;
+    expect(contrast(c, StatusTone.err.background), greaterThanOrEqualTo(4.5));
+    await tester.tap(find.text(banner));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReimburseDetailScreen), findsOneWidget);
+    expect(find.text('RMB-202610-0001'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // Per bulan: judul "Okt 2026" + total nominal bulan itu.
+    expect(find.text('Okt 2026'), findsOneWidget);
+    expect(find.text('Rp 440.000'), findsOneWidget); // 45+300+20+75 ribu
+    expect(
+      tester.getTopLeft(find.text('Okt 2026')).dy,
+      lessThan(tester.getTopLeft(find.byType(MooverReimburseItem).first).dy),
+    );
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    handle.dispose();
+  });
+
+  testWidgets('tab Reimburse: tanpa Ditolak tidak ada banner', (tester) async {
+    await reimburseStore.load();
+    reimburseStore.items = [
+      for (final r in reimburseStore.items!)
+        if (r.status != ReimburseStatus.rejected) r,
+    ];
+    await tester.pumpWidget(app());
+    await tester.tap(tab('Reimburse'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('ditolak, perlu diperbaiki'), findsNothing);
   });
 
   testWidgets('"Trip tambahan untuk" dihapus dari tab Trip (2026-11-29)', (

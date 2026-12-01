@@ -63,22 +63,21 @@ class _TripTab extends StatelessWidget {
           available: clockedIn,
           onAdd: () => _addTrip(context),
         ),
-        // "Trip tambahan untuk" (tile alasan) dihapus (pemilik project
-        // 2026-11-29).
-        const Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: MooverSpace.md,
-          children: [
-            MooverSectionHeader('Kendaraan Anda'),
-            _VehicleCard(vehicle),
-          ],
-        ),
-        const _TipsCard(),
+        // Dihapus agar Riwayat naik ke layar pertama: "Trip tambahan untuk"
+        // (2026-11-29), "Kendaraan Anda" (ada di Akun → Kendaraan, S19) dan
+        // "Tips berkendara" (teks statis) (pemilik project 2026-12-01).
         // Riwayat per tanggal; cari/filter di S12, item → S13 (2026-10-13).
+        // Hanya [_historyPreview] terbaru; sisanya lewat "Lihat semua" (S12).
         ListenableBuilder(
           listenable: Listenable.merge([tripStatus, extraTrips]),
           builder: (context, _) {
-            final trips = pastTrips();
+            final all = pastTrips();
+            final trips = all.take(_historyPreview).toList();
+            void openHistory() => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const TripHistoryScreen(),
+              ),
+            );
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: MooverSpace.lg,
@@ -94,11 +93,7 @@ class _TripTab extends StatelessWidget {
                     ),
                   ),
                   TextButton.icon(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const TripHistoryScreen(),
-                      ),
-                    ),
+                    onPressed: openHistory,
                     icon: const Icon(LucideIcons.search),
                     label: const Text('Cari & filter'),
                   ),
@@ -117,6 +112,14 @@ class _TripTab extends StatelessWidget {
                         ),
                     ],
                   ),
+                if (all.length > trips.length)
+                  OutlinedButton(
+                    onPressed: openHistory,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                    child: Text('Lihat semua riwayat (${all.length})'),
+                  ),
               ],
             );
           },
@@ -125,6 +128,9 @@ class _TripTab extends StatelessWidget {
     );
   }
 }
+
+/// Jumlah trip di pratinjau Riwayat tab Trip (pemilik project 2026-12-01).
+const _historyPreview = 5;
 
 /// Buka S11 tanpa "berhasil" (D10); aksi lanjut Perlu konfirmasi (Q-B1).
 Future<void> _addTrip(BuildContext context) async {
@@ -146,208 +152,4 @@ Future<void> _addTrip(BuildContext context) async {
         ),
       ),
     );
-}
-
-/// Tile jenis trip tambahan (V2.1). Ikon dekoratif, tone ≥4,5:1 (D6).
-/// Kartu kendaraan (V2.1, KAK §5.1.10). Foto PLACEHOLDER dekoratif.
-class _VehicleCard extends StatelessWidget {
-  const _VehicleCard(this.vehicle);
-
-  final Vehicle vehicle;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    Widget labelled(String label, String value) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 2,
-      children: [
-        Text(
-          label,
-          style: textTheme.bodySmall?.copyWith(color: MooverColors.textMuted),
-        ),
-        Text(
-          value,
-          style: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
-        ),
-      ],
-    );
-    return MergeSemantics(
-      child: Card(
-        shape: const RoundedRectangleBorder(
-          // V2.1: 22, di antara kartu (20) dan lg (24).
-          borderRadius: BorderRadius.all(Radius.circular(22)),
-          side: BorderSide(color: MooverColors.hairline),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: MooverSpace.md,
-            children: [
-              Row(
-                spacing: 14,
-                children: [
-                  Image.asset(
-                    vehicle.image,
-                    width: 128,
-                    height: 86,
-                    fit: BoxFit.contain,
-                    excludeFromSemantics: true,
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 6,
-                      children: [
-                        Text(
-                          vehicle.model,
-                          style: textTheme.titleMedium?.copyWith(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: MooverSpace.sm,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            border: Border.all(
-                              color: MooverColors.text,
-                              width: 1.5,
-                            ),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            vehicle.plate,
-                            semanticsLabel: 'Nomor polisi ${vehicle.plate}',
-                            style: textTheme.bodyMedium?.copyWith(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: 0.8,
-                              fontFeatures: tabularFigures,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const Divider(height: 1),
-              Wrap(
-                spacing: MooverSpace.xl,
-                runSpacing: MooverSpace.md,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  labelled('Kapasitas', vehicle.capacity),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: MooverSpace.sm,
-                    children: [
-                      const MooverAvatar(
-                        name: demoDriverName,
-                        size: 30,
-                        ring: 1.5,
-                        border: MooverColors.surface,
-                      ),
-                      Flexible(child: labelled('Driver', demoDriverName)),
-                    ],
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Tips berkendara (V2.1), teks tone ok ≥4,5:1 (D6). Ikon dekoratif.
-class _TipsCard extends StatelessWidget {
-  const _TipsCard();
-
-  static const tips = [
-    'Patuhi rambu lalu lintas.',
-    'Hindari mengemudi agresif.',
-    'Pastikan penumpang sesuai dengan trip.',
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    const tone = StatusTone.ok;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: tone.background,
-        borderRadius: BorderRadius.circular(22), // sama dengan kartu kendaraan
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(MooverSpace.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: MooverSpace.md,
-          children: [
-            Row(
-              spacing: 10,
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: tone.foreground,
-                    borderRadius: BorderRadius.circular(MooverRadius.sm),
-                  ),
-                  child: const Icon(
-                    LucideIcons.shieldCheck,
-                    size: 20,
-                    color: MooverColors.surface,
-                  ),
-                ),
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      'Tips berkendara',
-                      style: textTheme.titleSmall?.copyWith(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: tone.foreground,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            for (final tip in tips)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: MooverSpace.sm,
-                children: [
-                  ExcludeSemantics(
-                    child: Text(
-                      '✓',
-                      style: textTheme.bodyMedium?.copyWith(
-                        color: tone.foreground,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      tip,
-                      style: textTheme.bodyMedium?.copyWith(
-                        fontSize: 13.5, // V2.1
-                        color: tone.foreground,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-          ],
-        ),
-      ),
-    );
-  }
 }

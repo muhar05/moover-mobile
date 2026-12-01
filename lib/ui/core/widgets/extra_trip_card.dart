@@ -5,7 +5,9 @@ import '../themes/theme.dart';
 import 'road_illustration.dart';
 
 /// Kartu "Butuh trip tambahan?" (V2.1, 2026-10-10). [available] = sudah
-/// clock-in (Q-B1/K2 belum di DESIGN.md), selain itu petunjuk clock-in.
+/// clock-in (Q-B1/K2 belum di DESIGN.md): kartu navy + ilustrasi + tombol.
+/// Belum: satu baris petunjuk ringkas, tanpa ilustrasi (pemilik project
+/// 2026-12-01; kartu penuh dengan tombol nonaktif makan sepertiga layar).
 /// Putih di navy 14,5:1, sky 9,54:1; label navy di cyan 8,63:1.
 class MooverExtraTripCard extends StatelessWidget {
   const MooverExtraTripCard({
@@ -20,6 +22,38 @@ class MooverExtraTripCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    if (!available) {
+      // Bukan tombol: belum Available. Ink di blueTint (≥4,5, diuji).
+      return MergeSemantics(
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: MooverSpace.lg,
+            vertical: MooverSpace.md,
+          ),
+          decoration: BoxDecoration(
+            color: MooverColors.blueTint,
+            borderRadius: BorderRadius.circular(MooverRadius.md),
+          ),
+          child: Row(
+            spacing: MooverSpace.md,
+            children: [
+              const ExcludeSemantics(
+                child: Icon(LucideIcons.carFront, color: MooverColors.primary),
+              ),
+              Expanded(
+                child: Text(
+                  'Clock-in untuk menambah trip di luar jadwal.',
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: MooverColors.text,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return DecoratedBox(
       decoration: BoxDecoration(
         color: MooverColors.navy,
@@ -55,43 +89,20 @@ class MooverExtraTripCard extends StatelessWidget {
                 ),
               ],
             ),
-            if (available)
-              FilledButton.icon(
-                onPressed: onAdd,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52),
-                  backgroundColor: MooverColors.cyan,
-                  foregroundColor: MooverColors.navy,
-                  textStyle: textTheme.titleSmall?.copyWith(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                icon: const Icon(LucideIcons.plus),
-                label: const Text('Tambah trip baru'),
-              )
-            else
-              // Bukan tombol: belum Available. Sky di #1A3869 7,6:1.
-              Container(
-                constraints: const BoxConstraints(minHeight: 52),
-                alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: MooverSpace.md,
-                  vertical: MooverSpace.sm,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0x14FFFFFF),
-                  borderRadius: BorderRadius.circular(MooverRadius.md),
-                ),
-                child: Text(
-                  'Clock-in untuk menambah trip',
-                  textAlign: TextAlign.center,
-                  style: textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: MooverColors.sky,
-                  ),
+            FilledButton.icon(
+              onPressed: onAdd,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(52),
+                backgroundColor: MooverColors.cyan,
+                foregroundColor: MooverColors.navy,
+                textStyle: textTheme.titleSmall?.copyWith(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
+              icon: const Icon(LucideIcons.plus),
+              label: const Text('Tambah trip baru'),
+            ),
           ],
         ),
       ),

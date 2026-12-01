@@ -86,10 +86,15 @@ void main() {
       'RMB-202610-0002',
       'RMB-202610-0001',
     ]);
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Dibayar'));
-    await tester.pumpAndSettle();
+    await tap(tester, find.widgetWithText(ChoiceChip, 'Dibayar 1'));
     expect(find.text('1 item'), findsOneWidget);
-    expect(find.text('Rp 20.000'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(MooverReimburseItem),
+        matching: find.text('Rp 20.000'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('S15: validasi per field, simpan → nomor baru di S14', (

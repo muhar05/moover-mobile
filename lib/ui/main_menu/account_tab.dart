@@ -16,13 +16,12 @@ void _openProfile(BuildContext context) => Navigator.of(context).push(
 );
 
 /// S17 Akun: menu S17 + V2.1 Settings (pemilik project 2026-10-10).
-/// Kendaraan dan Time Log di grup Akun: Usulan aktif.
+/// Pemilik project 2026-12-01: "Informasi profil" (dobel dengan kartu) dan
+/// "Ubah kata sandi" (belum ada, Q-B8) dihapus; grup Akun jadi "Kerja".
 class _AccountTab extends StatelessWidget {
   const _AccountTab();
 
-  static const _account = <_Menu>[
-    (LucideIcons.user, 'Informasi profil', 'Nama, email, dan foto'),
-    (LucideIcons.lock, 'Ubah kata sandi', 'Perbarui kata sandi akun'),
+  static const _work = <_Menu>[
     (LucideIcons.car, 'Kendaraan', 'Model, nomor polisi, kapasitas'),
     (LucideIcons.history, 'Time Log', 'Riwayat clock-in dan clock-out'),
   ];
@@ -178,16 +177,19 @@ class _AccountTab extends StatelessWidget {
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
+                            // Employee ID (login, support) menggantikan
+                            // email; email di S18 (2026-12-01).
                             Text(
-                              demoDriverEmail,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                              'Employee ID $demoEmployeeId',
+                              // Tanpa batas baris: di teks 200% ID tetap
+                              // terbaca utuh (dipakai untuk login/support).
                               style: textTheme.bodyMedium?.copyWith(
                                 fontSize: 13,
                                 color: MooverColors.textMuted,
+                                fontFeatures: tabularFigures,
                               ),
                             ),
-                            // Chip peran + kendaraan, tone live 6,9:1.
+                            // Chip nomor polisi, tone live 6,9:1.
                             Container(
                               margin: const EdgeInsets.only(
                                 top: MooverSpace.xs,
@@ -201,7 +203,8 @@ class _AccountTab extends StatelessWidget {
                                 shape: const StadiumBorder(),
                               ),
                               child: Text(
-                                'Driver · ${vehicle.model}',
+                                vehicle.plate,
+                                semanticsLabel: 'Nomor polisi ${vehicle.plate}',
                                 style: textTheme.labelMedium?.copyWith(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w800,
@@ -252,7 +255,8 @@ class _AccountTab extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 18, // V2.1: jarak antargrup
           children: [
-            const _MenuGroup('Akun', StatusTone.info, _account),
+            const _RatingCard(),
+            const _MenuGroup('Kerja', StatusTone.info, _work),
             const _MenuGroup('Bantuan', StatusTone.live, _support),
             // Khusus logout (err 5,86:1); destructive Belum ditentukan.
             FilledButton.icon(
@@ -335,9 +339,7 @@ class _MenuGroup extends StatelessWidget {
                   child: Semantics(
                     button: true,
                     child: InkWell(
-                      // Ubah kata sandi belum ada.
                       onTap: switch (label) {
-                        'Informasi profil' => () => _openProfile(context),
                         'Time Log' => () => _openTimeLog(context),
                         'Kendaraan' => () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
@@ -420,4 +422,40 @@ class _MenuGroup extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Rating rata-rata dari feedback penumpang (KAK §7.1 "Rating layanan").
+/// Pemilik project 2026-12-01. Dihitung dari trip yang punya rating.
+/// ponytail: dari data demo; ganti nilai server saat API Terverifikasi.
+class _RatingCard extends StatelessWidget {
+  const _RatingCard();
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: tripStatus,
+    builder: (context, _) {
+      final ratings = [for (final r in tripResults.values) ?r.rating];
+      final avg = ratings.isEmpty
+          ? null
+          : ratings.reduce((a, b) => a + b) / ratings.length;
+      return _StatGrid([
+        (
+          icon: LucideIcons.star500,
+          title: 'Rating layanan',
+          value: avg == null
+              ? '–'
+              : avg.toStringAsFixed(1).replaceAll('.', ','),
+          note: ratings.isEmpty
+              ? 'Belum ada feedback'
+              : 'dari ${ratings.length} feedback penumpang',
+        ),
+        (
+          icon: LucideIcons.circleCheck500,
+          title: 'Trip selesai',
+          value: '${pastTrips().where(_finished).length}',
+          note: 'total di riwayat',
+        ),
+      ]);
+    },
+  );
 }

@@ -276,11 +276,12 @@ String formatDate(DateTime t) {
   return '${days[t.weekday - 1]}, ${t.day} ${months[t.month - 1]} ${t.year}';
 }
 
-/// Trip hari ini yang sudah End Trip (Menunggu Feedback / Selesai).
-List<Trip> _doneToday() => [
-  for (final t in todayTrips())
-    if (const {'Selesai', 'Menunggu Feedback'}.contains(statusOf(t).$1)) t,
-];
+/// Sudah End Trip: Menunggu Feedback / Selesai (dibatalkan tidak).
+bool _finished(Trip t) =>
+    const {'Selesai', 'Menunggu Feedback'}.contains(statusOf(t).$1);
+
+/// Trip hari ini yang sudah End Trip.
+List<Trip> _doneToday() => todayTrips().where(_finished).toList();
 
 /// Ringkasan kerja hari ini (pemilik project 2026-11-29): trip selesai,
 /// estimasi km, penumpang, jam kerja. Selesai = End Trip (Menunggu Feedback

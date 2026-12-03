@@ -128,7 +128,7 @@ void main() {
       'Beranda': 'Jadwal hari ini',
       'Trip': 'Riwayat',
       'Reimburse': 'Rp 300.000',
-      'Akun': demoDriverEmail,
+      'Akun': 'Employee ID $demoEmployeeId',
     };
     for (final (i, label) in tabs.indexed) {
       await tester.tap(tab(label));
@@ -569,7 +569,7 @@ void main() {
     expect(contrast(titleColor, MooverColors.navy), greaterThanOrEqualTo(4.5));
 
     final profile = find.ancestor(
-      of: find.text(demoDriverEmail),
+      of: find.text('Employee ID $demoEmployeeId'),
       matching: find.byType(Card),
     );
     expect(
@@ -593,9 +593,8 @@ void main() {
     expect(tester.getSize(logout).height, greaterThanOrEqualTo(52));
   });
 
-  testWidgets('Akun V2.1: profil, grup menu, belum tersedia, footer versi', (
-    tester,
-  ) async {
+  testWidgets('Akun (2026-12-01): kartu ID + nopol, rating, grup Kerja/'
+      'Bantuan, footer versi', (tester) async {
     final handle = tester.ensureSemantics();
     tester.view
       ..physicalSize = const Size(800, 4000)
@@ -605,25 +604,44 @@ void main() {
     await tester.tap(tab('Akun'));
     await tester.pumpAndSettle();
 
-    final chip = 'Driver · ${vehicle.model}';
-    final email = tester.widget<Text>(find.text(demoDriverEmail));
-    expect((email.maxLines, email.overflow), (1, TextOverflow.ellipsis));
-    expect(demoDriverEmail, endsWith('.example'), reason: 'fiktif');
-    final chipText = tester.widget<Text>(find.text(chip));
+    // Kartu: Employee ID + nomor polisi; email pindah ke S18 (2026-12-01).
+    const id = 'Employee ID $demoEmployeeId';
+    // Tidak dipotong (dipakai untuk login/support).
+    expect(tester.widget<Text>(find.text(id)).maxLines, isNull);
+    expect(find.text(demoDriverEmail), findsNothing);
+    expect(find.textContaining(vehicle.model), findsNothing);
+    final chipText = tester.widget<Text>(find.text(vehicle.plate));
     expect(chipText.style!.color, StatusTone.live.foreground);
     expect(
       contrast(StatusTone.live.foreground, StatusTone.live.background),
       greaterThanOrEqualTo(4.5),
     );
-    expect(find.textContaining('Employee ID'), findsNothing);
     expect(
       tester.getSemantics(find.text(demoDriverName).last),
       isSemantics(
-        label: '$demoDriverName\n$demoDriverEmail\n$chip',
+        label: '$demoDriverName\n$id\nNomor polisi ${vehicle.plate}',
         isButton: true,
         hasTapAction: true,
       ),
     );
+
+    // Rating rata-rata (KAK §7.1) dari feedback demo: satu trip, rating 4.
+    String? tile(String t) => tester
+        .getSemantics(
+          find
+              .descendant(
+                of: find.byType(MergeSemantics),
+                matching: find.text(t),
+              )
+              .first,
+        )
+        .label;
+    expect(
+      tile('Rating layanan'),
+      'Rating layanan\n4,0\ndari 1 feedback penumpang',
+    );
+    // Riwayat demo: Selesai + Menunggu Feedback (Dibatalkan tidak).
+    expect(tile('Trip selesai'), 'Trip selesai\n2\ntotal di riwayat');
 
     final logo = find.bySemanticsLabel('Moover');
     expect(logo, findsOneWidget);
@@ -632,11 +650,19 @@ void main() {
       greaterThan(tester.getCenter(find.text('Akun').first).dx),
     );
 
-    // Urutan menu: S17 + V2.1 (2026-10-10).
+    // Urutan menu (2026-12-01): Informasi profil (dobel kartu) dan Ubah
+    // kata sandi (belum ada) dihapus; grup Akun jadi Kerja.
+    for (final gone in ['Informasi profil', 'Ubah kata sandi', 'AKUN']) {
+      expect(find.text(gone), findsNothing, reason: gone);
+    }
     const groups = {
-      'Akun': ['Informasi profil', 'Ubah kata sandi', 'Kendaraan', 'Time Log'],
+      'Kerja': ['Kendaraan', 'Time Log'],
       'Bantuan': ['Bantuan & FAQ', 'Hubungi support'],
     };
+    expect(
+      tester.getTopLeft(find.text('Rating layanan')).dy,
+      lessThan(tester.getTopLeft(find.text('KERJA')).dy),
+    );
     double y(Finder f) => tester.getTopLeft(f).dy;
     final order = <Finder>[];
     for (final MapEntry(key: group, value: menus) in groups.entries) {
@@ -672,7 +698,8 @@ void main() {
     expect(iconColor('Time Log'), StatusTone.info.foreground);
     expect(iconColor('Hubungi support'), StatusTone.live.foreground);
 
-    // Menu tanpa layar = belum tersedia; S05, S18–S21 dites terpisah.
+    // Semua menu punya layar (S05, S19–S21 dites terpisah); tidak ada
+    // lagi menu "belum tersedia" di Akun.
     for (final m in [...groups.values.expand((m) => m)]) {
       final row = find.text(m).last;
       expect(
@@ -681,17 +708,6 @@ void main() {
         reason: m,
       );
       expect(tester.getSemantics(row).label, startsWith(m));
-      if (m
-          case 'Informasi profil' ||
-              'Time Log' ||
-              'Kendaraan' ||
-              'Bantuan & FAQ' ||
-              'Hubungi support') {
-        continue;
-      }
-      await tester.tap(row);
-      await tester.pump();
-      expect(find.text('$m belum tersedia.'), findsOneWidget, reason: m);
     }
     expect(find.byType(MainMenuScreen), findsOneWidget);
 
@@ -1879,22 +1895,18 @@ void main() {
     expect(find.text('Hubungi support belum tersedia.'), findsNothing);
   });
 
-  testWidgets('Akun → kartu profil dan menu Informasi profil membuka S18', (
+  testWidgets('Akun → kartu profil membuka S18 (email di sana)', (
     tester,
   ) async {
     await tester.pumpWidget(app());
     await tester.tap(tab('Akun'));
     await tester.pumpAndSettle();
-    for (final target in [demoDriverEmail, 'Informasi profil']) {
-      await tester.ensureVisible(find.text(target).last);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(target).last);
-      await tester.pumpAndSettle();
-      expect(find.byType(ProfileScreen), findsOneWidget, reason: target);
-      expect(find.text(demoEmployeeId), findsOneWidget, reason: target);
-      expect(find.text('Informasi profil belum tersedia.'), findsNothing);
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-    }
+    await tester.tap(find.text('Employee ID $demoEmployeeId'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfileScreen), findsOneWidget);
+    expect(find.text(demoEmployeeId), findsOneWidget);
+    expect(find.text(demoDriverEmail), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
   });
 }

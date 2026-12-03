@@ -1,0 +1,3690 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Moover Driver API (mobile)",
+    "version": "0.1.0-usulan",
+    "description": "**Status: USULAN dari tim mobile (2026-12-03). Belum ada endpoint yang Terverifikasi** (`../moover-mobile-planning/API_CONTRACT.md`). Path, nama field, dan enum boleh diubah backend; mobile akan menyesuaikan.\n\nContoh (`example`) diambil dari data dummy aplikasi (`lib/ui/main_menu/mock_data.dart`, `lib/ui/reimburse/reimburse_store.dart`, `lib/ui/login/login_screen.dart`) dan dicek otomatis oleh `test/openapi_test.dart`. Semua data fiktif.\n\nKonvensi: waktu ISO 8601 dengan offset `+07:00` (UI menampilkan WIB); tanggal `YYYY-MM-DD`; nominal integer Rupiah; koordinat WGS84; berkas lewat `multipart/form-data` (atau presigned URL ke RustFS S3: Perlu konfirmasi, Q-T1). Respons sukses langsung berisi objek (tanpa pembungkus).\n\nTidak termasuk (belum ada di app / belum diputuskan): ubah profil & kata sandi (Q-B8), notifikasi (Q-T2, S22), kirim posisi live saat trip (U25), aksi offline (Q-T5).\n\nDetail data per entitas: `docs/DATA_COLLECTION.md`, `docs/TRIP_DATA.md`, `docs/REIMBURSE_DATA.md`."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080/api/v1",
+      "description": "Dari .env web (Belum terverifikasi)."
+    }
+  ],
+  "tags": [
+    {
+      "name": "Auth"
+    },
+    {
+      "name": "Profil"
+    },
+    {
+      "name": "Referensi"
+    },
+    {
+      "name": "Absensi"
+    },
+    {
+      "name": "Trip"
+    },
+    {
+      "name": "Reimburse"
+    },
+    {
+      "name": "Peta"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/auth/login": {
+      "post": {
+        "operationId": "login",
+        "summary": "Login driver (S02, U1)",
+        "tags": [
+          "Auth"
+        ],
+        "responses": {
+          "200": {
+            "description": "Sesi + profil (Beranda tidak perlu request kedua).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                },
+                "example": {
+                  "access_token": "<jwt>",
+                  "refresh_token": "<refresh>",
+                  "expires_at": "2026-10-09T16:30:00+07:00",
+                  "driver": {
+                    "id": "DRV-001",
+                    "employee_id": "DEMO001",
+                    "name": "Driver Demo",
+                    "email": "driver.demo@moover.example",
+                    "photo_url": null,
+                    "phone": null
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error. Kode: INVALID_CREDENTIALS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error. Kode: INACTIVE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error. Kode: VALIDATION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "description": "Kata sandi tidak boleh dicatat di log. Jenis token dan masa berlaku: Perlu konfirmasi (API_CONTRACT §4 no. 2).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "employee_id",
+                  "password"
+                ],
+                "properties": {
+                  "employee_id": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password"
+                  },
+                  "device": {
+                    "type": "object",
+                    "properties": {
+                      "platform": {
+                        "type": "string"
+                      },
+                      "os_version": {
+                        "type": "string"
+                      },
+                      "app_version": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              },
+              "example": {
+                "employee_id": "DEMO001",
+                "password": "********",
+                "device": {
+                  "platform": "android",
+                  "os_version": "16",
+                  "app_version": "0.1.0"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "operationId": "refreshSession",
+        "summary": "Perbarui token",
+        "tags": [
+          "Auth"
+        ],
+        "responses": {
+          "200": {
+            "description": "Sesi baru.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error. Kode: UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "refresh_token"
+                ],
+                "properties": {
+                  "refresh_token": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "operationId": "logout",
+        "summary": "Logout (U2)",
+        "tags": [
+          "Auth"
+        ],
+        "responses": {
+          "204": {
+            "description": "Sesi diakhiri."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/me": {
+      "get": {
+        "operationId": "getMe",
+        "summary": "Profil driver (S17–S18, U3)",
+        "tags": [
+          "Profil"
+        ],
+        "responses": {
+          "200": {
+            "description": "Profil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Driver"
+                },
+                "example": {
+                  "id": "DRV-001",
+                  "employee_id": "DEMO001",
+                  "name": "Driver Demo",
+                  "email": "driver.demo@moover.example",
+                  "photo_url": null,
+                  "phone": null
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error. Kode: UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "description": "S18 hanya baca (pemilik project 2026-11-02). Ubah profil/kata sandi tidak termasuk (Q-B8).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/me/vehicle": {
+      "get": {
+        "operationId": "getMyVehicle",
+        "summary": "Kendaraan driver (S19, U19)",
+        "tags": [
+          "Profil"
+        ],
+        "responses": {
+          "200": {
+            "description": "Kendaraan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Vehicle"
+                },
+                "example": {
+                  "id": "VHC-001",
+                  "model": "BYD Sealion 7",
+                  "plate_number": "B 1234 XYZ",
+                  "capacity": 6,
+                  "photo_url": null
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error. Kode: NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/me/summary/today": {
+      "get": {
+        "operationId": "getTodaySummary",
+        "summary": "Ringkasan hari ini (Beranda)",
+        "tags": [
+          "Profil"
+        ],
+        "responses": {
+          "200": {
+            "description": "Ringkasan. Contoh = awal hari demo (belum clock-in, 0 dari 2 trip).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodaySummary"
+                },
+                "example": {
+                  "trips_done": 0,
+                  "trips_total": 2,
+                  "daily_trip_target": 30,
+                  "passengers": 0,
+                  "distance_m": 0,
+                  "work_minutes": null
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/reference": {
+      "get": {
+        "operationId": "getReference",
+        "summary": "Data master form",
+        "tags": [
+          "Referensi"
+        ],
+        "responses": {
+          "200": {
+            "description": "Referensi.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reference"
+                },
+                "example": {
+                  "operating_hours": {
+                    "start": "07:30",
+                    "end": "16:30"
+                  },
+                  "daily_trip_target": 30,
+                  "cancel_reasons": [
+                    "Penumpang membatalkan",
+                    "Jadwal berubah",
+                    "Kendaraan bermasalah",
+                    "Alasan lain"
+                  ],
+                  "report_categories": [
+                    "Kendaraan bermasalah",
+                    "Kecelakaan",
+                    "Kondisi jalan / lalu lintas",
+                    "Masalah dengan penumpang",
+                    "Kesehatan driver",
+                    "Lainnya"
+                  ],
+                  "reimbursement_categories": [
+                    {
+                      "code": "toll",
+                      "label": "Tol"
+                    },
+                    {
+                      "code": "parking",
+                      "label": "Parkir"
+                    },
+                    {
+                      "code": "fuel",
+                      "label": "BBM"
+                    },
+                    {
+                      "code": "other",
+                      "label": "Lainnya"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "description": "Jam operasional, target trip, alasan batal (S07), kategori laporan (S08), kategori reimburse (S15).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/support": {
+      "get": {
+        "operationId": "getSupport",
+        "summary": "FAQ & kontak support (S20–S21, U26)",
+        "tags": [
+          "Referensi"
+        ],
+        "responses": {
+          "200": {
+            "description": "FAQ dan kontak (contoh fiktif, domain .example).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Support"
+                },
+                "example": {
+                  "faqs": [
+                    {
+                      "question": "Bagaimana cara clock-in?",
+                      "answer": "Di Beranda, ketuk Clock-in, ambil foto wajah di dalam bingkai, lalu kirim. Clock-out memakai cara yang sama."
+                    },
+                    {
+                      "question": "Bagaimana memulai dan mengakhiri trip?",
+                      "answer": "Buka trip dari Beranda atau tab Trip, lalu ketuk Mulai trip. Saat trip berjalan, ketuk Akhiri trip setelah sampai di tujuan terakhir."
+                    },
+                    {
+                      "question": "Bisakah saya menambah atau mengubah tujuan?",
+                      "answer": "Tujuan bisa ditambah saat trip berjalan lewat Tambah tujuan. Mengubah atau menghapus tujuan diatur oleh pemesan."
+                    },
+                    {
+                      "question": "Bagaimana mengajukan reimburse?",
+                      "answer": "Buka tab Reimburse, ketuk Ajukan reimburse, isi kategori, nominal, dan foto nota, lalu ketuk Kirim pengajuan."
+                    },
+                    {
+                      "question": "Saya lupa kata sandi, apa yang harus dilakukan?",
+                      "answer": "Akun dibuat oleh admin. Hubungi support melalui menu Hubungi support di tab Akun."
+                    }
+                  ],
+                  "contacts": [
+                    {
+                      "type": "whatsapp",
+                      "label": "WhatsApp",
+                      "value": "+62 812-0000-0000"
+                    },
+                    {
+                      "type": "email",
+                      "label": "Email",
+                      "value": "support@moover.example"
+                    },
+                    {
+                      "type": "phone",
+                      "label": "Telepon",
+                      "value": "(021) 000-0000"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/attendance/today": {
+      "get": {
+        "operationId": "getAttendanceToday",
+        "summary": "Status absensi hari ini (U7)",
+        "tags": [
+          "Absensi"
+        ],
+        "responses": {
+          "200": {
+            "description": "Contoh: belum clock-in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceToday"
+                },
+                "example": {
+                  "date": "2026-10-09",
+                  "clock_in": null,
+                  "clock_out": null
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/attendance/clock-in": {
+      "post": {
+        "operationId": "clockIn",
+        "summary": "Clock-in dengan selfie (S04, U5)",
+        "tags": [
+          "Absensi"
+        ],
+        "responses": {
+          "201": {
+            "description": "Tercatat.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceToday"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error. Kode: ALREADY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error. Kode: VALIDATION, FILE_TOO_LARGE, INVALID_FILE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "description": "Sekali per hari. Mobile baru menampilkan sukses setelah respons server (D10).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PunchForm"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/attendance/clock-out": {
+      "post": {
+        "operationId": "clockOut",
+        "summary": "Clock-out dengan selfie (S04, U6)",
+        "tags": [
+          "Absensi"
+        ],
+        "responses": {
+          "201": {
+            "description": "Tercatat.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceToday"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error. Kode: NOT_CLOCKED_IN, ALREADY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error. Kode: VALIDATION, FILE_TOO_LARGE, INVALID_FILE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PunchForm"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/attendance": {
+      "get": {
+        "operationId": "listAttendance",
+        "summary": "Time Log (S05, U8)",
+        "tags": [
+          "Absensi"
+        ],
+        "responses": {
+          "200": {
+            "description": "Terbaru dulu.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Page"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "items"
+                      ],
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/AttendanceDay"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "items": [
+                    {
+                      "date": "2026-10-09",
+                      "clock_in": {
+                        "at": "2026-10-09T07:30:00+07:00",
+                        "photo_url": "https://files.moover.example/attendance/2026-10-09-in.jpg",
+                        "location": null
+                      },
+                      "clock_out": {
+                        "at": "2026-10-09T16:30:00+07:00",
+                        "photo_url": "https://files.moover.example/attendance/2026-10-09-out.jpg",
+                        "location": null
+                      },
+                      "status": "completed",
+                      "work_minutes": 540
+                    },
+                    {
+                      "date": "2026-10-08",
+                      "clock_in": {
+                        "at": "2026-10-08T07:55:00+07:00",
+                        "photo_url": "https://files.moover.example/attendance/2026-10-08-in.jpg",
+                        "location": null
+                      },
+                      "clock_out": {
+                        "at": "2026-10-08T14:30:00+07:00",
+                        "photo_url": "https://files.moover.example/attendance/2026-10-08-out.jpg",
+                        "location": null
+                      },
+                      "status": "incomplete",
+                      "work_minutes": 395
+                    },
+                    {
+                      "date": "2026-10-07",
+                      "clock_in": {
+                        "at": "2026-10-07T07:45:00+07:00",
+                        "photo_url": "https://files.moover.example/attendance/2026-10-07-in.jpg",
+                        "location": null
+                      },
+                      "clock_out": {
+                        "at": "2026-10-07T16:45:00+07:00",
+                        "photo_url": "https://files.moover.example/attendance/2026-10-07-out.jpg",
+                        "location": null
+                      },
+                      "status": "completed",
+                      "work_minutes": 540
+                    }
+                  ],
+                  "page": 1,
+                  "page_size": 20,
+                  "total": 3
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "completed",
+                "incomplete"
+              ]
+            },
+            "description": "Chip Lengkap / Tidak Lengkap."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Tanggal awal."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Tanggal akhir."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 1
+            },
+            "description": ""
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 20
+            },
+            "description": ""
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/trips/today": {
+      "get": {
+        "operationId": "listTodayTrips",
+        "summary": "Jadwal hari ini (S06, U9)",
+        "tags": [
+          "Trip"
+        ],
+        "responses": {
+          "200": {
+            "description": "Urut waktu jemput. Termasuk trip Tipe A yang dibuat hari ini.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Trip"
+                  }
+                },
+                "example": [
+                  {
+                    "number": "TRP-20261009-0001",
+                    "type": null,
+                    "request_number": null,
+                    "scheduled_at": "2026-10-09T09:30:00+07:00",
+                    "origin": "Kantor Pusat",
+                    "origin_coords": {
+                      "lat": -6.1865,
+                      "lng": 106.834
+                    },
+                    "destination": "Kantor Cabang (contoh)",
+                    "destination_address": "Jl. Contoh Raya No. 10, Jakarta Selatan (contoh)",
+                    "destination_coords": {
+                      "lat": -6.2607,
+                      "lng": 106.8105
+                    },
+                    "stops": [
+                      {
+                        "seq": 0,
+                        "name": "Kantor Cabang (contoh)",
+                        "address": "Jl. Contoh Raya No. 10, Jakarta Selatan (contoh)",
+                        "coords": {
+                          "lat": -6.2607,
+                          "lng": 106.8105
+                        },
+                        "arrived_at": null
+                      }
+                    ],
+                    "passengers": [
+                      {
+                        "name": "Rina Contoh",
+                        "division": "IT Development & Operation"
+                      },
+                      {
+                        "name": "Dimas Contoh",
+                        "division": "Data Operation"
+                      }
+                    ],
+                    "status": "scheduled",
+                    "started_at": null,
+                    "ended_at": null,
+                    "cancel_reason": null,
+                    "feedback": null,
+                    "feedback_qr": null,
+                    "reports": []
+                  },
+                  {
+                    "number": "TRP-20261009-0002",
+                    "type": null,
+                    "request_number": null,
+                    "scheduled_at": "2026-10-09T13:00:00+07:00",
+                    "origin": "Kantor Cabang",
+                    "origin_coords": {
+                      "lat": -6.2607,
+                      "lng": 106.8105
+                    },
+                    "destination": "Kantor Pusat (contoh)",
+                    "destination_address": "Jl. Contoh Utama No. 1, Jakarta Pusat (contoh)",
+                    "destination_coords": {
+                      "lat": -6.1865,
+                      "lng": 106.834
+                    },
+                    "stops": [
+                      {
+                        "seq": 0,
+                        "name": "Kantor Pusat (contoh)",
+                        "address": "Jl. Contoh Utama No. 1, Jakarta Pusat (contoh)",
+                        "coords": {
+                          "lat": -6.1865,
+                          "lng": 106.834
+                        },
+                        "arrived_at": null
+                      }
+                    ],
+                    "passengers": [
+                      {
+                        "name": "Sari Contoh",
+                        "division": "Legal & Governance"
+                      }
+                    ],
+                    "status": "scheduled",
+                    "started_at": null,
+                    "ended_at": null,
+                    "cancel_reason": null,
+                    "feedback": null,
+                    "feedback_qr": null,
+                    "reports": []
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/trips": {
+      "get": {
+        "operationId": "listTripHistory",
+        "summary": "Riwayat trip (S12, U18)",
+        "tags": [
+          "Trip"
+        ],
+        "responses": {
+          "200": {
+            "description": "Terbaru dulu. Tab Trip menampilkan 5 teratas + \"Lihat semua\".",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripList"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "number": "TRP-20261008-0003",
+                      "type": null,
+                      "request_number": null,
+                      "scheduled_at": "2026-10-08T14:00:00+07:00",
+                      "origin": "Kantor Pusat",
+                      "origin_coords": null,
+                      "destination": "Bandara (contoh)",
+                      "destination_address": null,
+                      "destination_coords": null,
+                      "stops": [
+                        {
+                          "seq": 0,
+                          "name": "Bandara (contoh)",
+                          "address": null,
+                          "coords": null,
+                          "arrived_at": "2026-10-08T14:50:00+07:00"
+                        }
+                      ],
+                      "passengers": [
+                        {
+                          "name": "Andi Contoh",
+                          "division": "Business Corporate Marketing"
+                        }
+                      ],
+                      "status": "completed",
+                      "started_at": "2026-10-08T14:05:00+07:00",
+                      "ended_at": "2026-10-08T14:50:00+07:00",
+                      "cancel_reason": null,
+                      "feedback": {
+                        "rating": 4,
+                        "comment": "Perjalanan nyaman dan tepat waktu. (contoh)",
+                        "submitted_at": null
+                      },
+                      "feedback_qr": null,
+                      "reports": []
+                    },
+                    {
+                      "number": "TRP-20261008-0001",
+                      "type": null,
+                      "request_number": null,
+                      "scheduled_at": "2026-10-08T08:00:00+07:00",
+                      "origin": "Kantor Pusat",
+                      "origin_coords": null,
+                      "destination": "Kantor Cabang (contoh)",
+                      "destination_address": null,
+                      "destination_coords": null,
+                      "stops": [
+                        {
+                          "seq": 0,
+                          "name": "Kantor Cabang (contoh)",
+                          "address": null,
+                          "coords": null,
+                          "arrived_at": "2026-10-08T08:40:00+07:00"
+                        }
+                      ],
+                      "passengers": [
+                        {
+                          "name": "Maya Contoh",
+                          "division": "IT Strategy & Business"
+                        }
+                      ],
+                      "status": "waiting_feedback",
+                      "started_at": "2026-10-08T08:00:00+07:00",
+                      "ended_at": "2026-10-08T08:40:00+07:00",
+                      "cancel_reason": null,
+                      "feedback": null,
+                      "feedback_qr": "TRP-20261008-0001",
+                      "reports": []
+                    },
+                    {
+                      "number": "TRP-20261007-0002",
+                      "type": null,
+                      "request_number": null,
+                      "scheduled_at": "2026-10-07T10:00:00+07:00",
+                      "origin": "Kantor Cabang",
+                      "origin_coords": null,
+                      "destination": "Kantor Pusat (contoh)",
+                      "destination_address": null,
+                      "destination_coords": null,
+                      "stops": [
+                        {
+                          "seq": 0,
+                          "name": "Kantor Pusat (contoh)",
+                          "address": null,
+                          "coords": null,
+                          "arrived_at": null
+                        }
+                      ],
+                      "passengers": [
+                        {
+                          "name": "Yoga Contoh",
+                          "division": "General Affair"
+                        }
+                      ],
+                      "status": "canceled",
+                      "started_at": null,
+                      "ended_at": null,
+                      "cancel_reason": "Jadwal berubah",
+                      "feedback": null,
+                      "feedback_qr": null,
+                      "reports": []
+                    }
+                  ],
+                  "page": 1,
+                  "page_size": 20,
+                  "total": 3
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Kata kunci: nomor, asal, tujuan, penumpang."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "waiting_feedback",
+                "completed",
+                "canceled"
+              ]
+            },
+            "description": "Filter status."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Rentang tanggal awal."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Rentang tanggal akhir."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 1
+            },
+            "description": ""
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 20
+            },
+            "description": ""
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "createTrip",
+        "summary": "Add New Trip Tipe A (S11, U17)",
+        "tags": [
+          "Trip"
+        ],
+        "responses": {
+          "201": {
+            "description": "Trip baru (Terjadwal). Nomor ditampilkan di snackbar S11.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Trip"
+                },
+                "example": {
+                  "number": "TRP-20261009-0003",
+                  "type": "A",
+                  "request_number": null,
+                  "scheduled_at": "2026-10-09T11:05:00+07:00",
+                  "origin": "Kantor Pusat",
+                  "origin_coords": {
+                    "lat": -6.1865,
+                    "lng": 106.834
+                  },
+                  "destination": "Kantor Cabang (contoh)",
+                  "destination_address": "Jl. Contoh Raya No. 10, Jakarta Selatan (contoh)",
+                  "destination_coords": {
+                    "lat": -6.2607,
+                    "lng": 106.8105
+                  },
+                  "stops": [
+                    {
+                      "seq": 0,
+                      "name": "Kantor Cabang (contoh)",
+                      "address": "Jl. Contoh Raya No. 10, Jakarta Selatan (contoh)",
+                      "coords": {
+                        "lat": -6.2607,
+                        "lng": 106.8105
+                      },
+                      "arrived_at": null
+                    }
+                  ],
+                  "passengers": [
+                    {
+                      "name": "Rina Contoh",
+                      "division": "IT Development & Operation"
+                    }
+                  ],
+                  "status": "scheduled",
+                  "started_at": null,
+                  "ended_at": null,
+                  "cancel_reason": null,
+                  "feedback": null,
+                  "feedback_qr": null,
+                  "reports": []
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error. Kode: NOT_CLOCKED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error. Kode: VALIDATION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewTrip"
+              },
+              "example": {
+                "passengers": [
+                  {
+                    "name": "Rina Contoh",
+                    "division": "IT Development & Operation"
+                  }
+                ],
+                "origin": "Kantor Pusat",
+                "origin_coords": {
+                  "lat": -6.1865,
+                  "lng": 106.834
+                },
+                "destination": "Kantor Cabang (contoh)",
+                "destination_coords": {
+                  "lat": -6.2607,
+                  "lng": 106.8105
+                },
+                "destination_address": "Jl. Contoh Raya No. 10, Jakarta Selatan (contoh)"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/trips/{number}": {
+      "get": {
+        "operationId": "getTrip",
+        "summary": "Detail trip (S07, S13, U10)",
+        "tags": [
+          "Trip"
+        ],
+        "responses": {
+          "200": {
+            "description": "Detail lengkap.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Trip"
+                },
+                "example": {
+                  "number": "TRP-20261008-0003",
+                  "type": null,
+                  "request_number": null,
+                  "scheduled_at": "2026-10-08T14:00:00+07:00",
+                  "origin": "Kantor Pusat",
+                  "origin_coords": null,
+                  "destination": "Bandara (contoh)",
+                  "destination_address": null,
+                  "destination_coords": null,
+                  "stops": [
+                    {
+                      "seq": 0,
+                      "name": "Bandara (contoh)",
+                      "address": null,
+                      "coords": null,
+                      "arrived_at": "2026-10-08T14:50:00+07:00"
+                    }
+                  ],
+                  "passengers": [
+                    {
+                      "name": "Andi Contoh",
+                      "division": "Business Corporate Marketing"
+                    }
+                  ],
+                  "status": "completed",
+                  "started_at": "2026-10-08T14:05:00+07:00",
+                  "ended_at": "2026-10-08T14:50:00+07:00",
+                  "cancel_reason": null,
+                  "feedback": {
+                    "rating": 4,
+                    "comment": "Perjalanan nyaman dan tepat waktu. (contoh)",
+                    "submitted_at": null
+                  },
+                  "feedback_qr": null,
+                  "reports": []
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error. Kode: NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Nomor trip, mis. TRP-20261009-0001."
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/trips/{number}/start": {
+      "post": {
+        "operationId": "startTrip",
+        "summary": "Start Trip (S07, U11)",
+        "tags": [
+          "Trip"
+        ],
+        "responses": {
+          "200": {
+            "description": "status on_trip + started_at.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Trip"
+                },
+                "example": {
+                  "number": "TRP-20261009-0001",
+                  "type": null,
+                  "request_number": null,
+                  "scheduled_at": "2026-10-09T09:30:00+07:00",
+                  "origin": "Kantor Pusat",
+                  "origin_coords": {
+                    "lat": -6.1865,
+                    "lng": 106.834
+                  },
+                  "destination": "Kantor Cabang (contoh)",
+                  "destination_address": "Jl. Contoh Raya No. 10, Jakarta Selatan (contoh)",
+                  "destination_coords": {
+                    "lat": -6.2607,
+                    "lng": 106.8105
+                  },
+                  "stops": [
+                    {
+                      "seq": 0,
+                      "name": "Kantor Cabang (contoh)",
+                      "address": "Jl. Contoh Raya No. 10, Jakarta Selatan (contoh)",
+                      "coords": {
+                        "lat": -6.2607,
+                        "lng": 106.8105
+                      },
+                      "arrived_at": null
+                    }
+                  ],
+                  "passengers": [
+                    {
+                      "name": "Rina Contoh",
+                      "division": "IT Development & Operation"
+                    },
+                    {
+                      "name": "Dimas Contoh",
+                      "division": "Data Operation"
+                    }
+                  ],
+                  "status": "on_trip",
+                  "started_at": "2026-10-09T09:32:00+07:00",
+                  "ended_at": null,
+                  "cancel_reason": null,
+                  "feedback": null,
+                  "feedback_qr": null,
+                  "reports": []
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error. Kode: INVALID_TRANSITION, NOT_CLOCKED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "description": "Hanya dari scheduled. Wajib clock-in dulu: Perlu konfirmasi (Q-B2). Satu trip berjalan sekaligus.",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Nomor trip, mis. TRP-20261009-0001."
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/trips/{number}/cancel": {
+      "post": {
+        "operationId": "cancelTrip",
+        "summary": "Cancel Trip (S07, U12)",
+        "tags": [
+          "Trip"
+        ],
+        "responses": {
+          "200": {
+            "description": "status canceled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Trip"
+                },
+                "example": {
+                  "number": "TRP-20261009-0002",
+                  "type": null,
+                  "request_number": null,
+                  "scheduled_at": "2026-10-09T13:00:00+07:00",
+                  "origin": "Kantor Cabang",
+                  "origin_coords": {
+                    "lat": -6.2607,
+                    "lng": 106.8105
+                  },
+                  "destination": "Kantor Pusat (contoh)",
+                  "destination_address": "Jl. Contoh Utama No. 1, Jakarta Pusat (contoh)",
+                  "destination_coords": {
+                    "lat": -6.1865,
+                    "lng": 106.834
+                  },
+                  "stops": [
+                    {
+                      "seq": 0,
+                      "name": "Kantor Pusat (contoh)",
+                      "address": "Jl. Contoh Utama No. 1, Jakarta Pusat (contoh)",
+                      "coords": {
+                        "lat": -6.1865,
+                        "lng": 106.834
+                      },
+                      "arrived_at": null
+                    }
+                  ],
+                  "passengers": [
+                    {
+                      "name": "Sari Contoh",
+                      "division": "Legal & Governance"
+                    }
+                  ],
+                  "status": "canceled",
+                  "started_at": null,
+                  "ended_at": null,
+                  "cancel_reason": "Penumpang membatalkan",
+                  "feedback": null,
+                  "feedback_qr": null,
+                  "reports": []
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error. Kode: INVALID_TRANSITION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error. Kode: VALIDATION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "description": "Alasan dari Reference.cancel_reasons. Kapan boleh dan wajib-tidaknya alasan: Perlu konfirmasi (Q-B3).",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Nomor trip, mis. TRP-20261009-0001."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "reason": "Penumpang membatalkan"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/trips/{number}/stops": {
+      "post": {
+        "operationId": "addTripStop",
+        "summary": "Tambah tujuan saat trip berjalan (S09, U13)",
+        "tags": [
+          "Trip"
+        ],
+        "responses": {
+          "200": {
+            "description": "Trip dengan stops terbaru.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Trip"
+                },
+                "example": {
+                  "number": "TRP-20261009-0001",
+                  "type": null,
+                  "request_number": null,
+                  "scheduled_at": "2026-10-09T09:30:00+07:00",
+                  "origin": "Kantor Pusat",
+                  "origin_coords": {
+                    "lat": -6.1865,
+                    "lng": 106.834
+                  },
+                  "destination": "Kantor Cabang (contoh)",
+                  "destination_address": "Jl. Contoh Raya No. 10, Jakarta Selatan (contoh)",
+                  "destination_coords": {
+                    "lat": -6.2607,
+                    "lng": 106.8105
+                  },
+                  "stops": [
+                    {
+                      "seq": 0,
+                      "name": "Kantor Cabang (contoh)",
+                      "address": "Jl. Contoh Raya No. 10, Jakarta Selatan (contoh)",
+                      "coords": {
+                        "lat": -6.2607,
+                        "lng": 106.8105
+                      },
+                      "arrived_at": null
+                    },
+                    {
+                      "seq": 1,
+                      "name": "Kantor Pusat",
+                      "address": null,
+                      "coords": {
+                        "lat": -6.1865,
+                        "lng": 106.834
+                      },
+                      "arrived_at": null
+                    }
+                  ],
+                  "passengers": [
+                    {
+                      "name": "Rina Contoh",
+                      "division": "IT Development & Operation"
+                    },
+                    {
+                      "name": "Dimas Contoh",
+                      "division": "Data Operation"
+                    }
+                  ],
+                  "status": "on_trip",
+                  "started_at": "2026-10-09T09:32:00+07:00",
+                  "ended_at": null,
+                  "cancel_reason": null,
+                  "feedback": null,
+                  "feedback_qr": null,
+                  "reports": []
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error. Kode: INVALID_TRANSITION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error. Kode: VALIDATION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "description": "Hanya saat on_trip. Ditambahkan di akhir daftar.",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Nomor trip, mis. TRP-20261009-0001."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "coords"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "address": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 200
+                  },
+                  "coords": {
+                    "$ref": "#/components/schemas/Coords"
+                  }
+                }
+              },
+              "example": {
+                "name": "Kantor Pusat",
+                "address": null,
+                "coords": {
+                  "lat": -6.1865,
+                  "lng": 106.834
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/trips/{number}/stops/{seq}/arrive": {
+      "post": {
+        "operationId": "arriveAtStop",
+        "summary": "Tiba di tujuan (S08, U14)",
+        "tags": [
+          "Trip"
+        ],
+        "responses": {
+          "200": {
+            "description": "Trip dengan arrived_at terisi.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Trip"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error. Kode: INVALID_TRANSITION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "description": "Berurutan: seq harus tujuan pertama yang belum tiba.",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Nomor trip, mis. TRP-20261009-0001."
+          },
+          {
+            "name": "seq",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Urutan tujuan (0 = tujuan awal)."
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/trips/{number}/end": {
+      "post": {
+        "operationId": "endTrip",
+        "summary": "End Trip (S08, U15)",
+        "tags": [
+          "Trip"
+        ],
+        "responses": {
+          "200": {
+            "description": "status waiting_feedback, ended_at, feedback_qr untuk S10.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Trip"
+                },
+                "example": {
+                  "number": "TRP-20261009-0001",
+                  "type": null,
+                  "request_number": null,
+                  "scheduled_at": "2026-10-09T09:30:00+07:00",
+                  "origin": "Kantor Pusat",
+                  "origin_coords": {
+                    "lat": -6.1865,
+                    "lng": 106.834
+                  },
+                  "destination": "Kantor Cabang (contoh)",
+                  "destination_address": "Jl. Contoh Raya No. 10, Jakarta Selatan (contoh)",
+                  "destination_coords": {
+                    "lat": -6.2607,
+                    "lng": 106.8105
+                  },
+                  "stops": [
+                    {
+                      "seq": 0,
+                      "name": "Kantor Cabang (contoh)",
+                      "address": "Jl. Contoh Raya No. 10, Jakarta Selatan (contoh)",
+                      "coords": {
+                        "lat": -6.2607,
+                        "lng": 106.8105
+                      },
+                      "arrived_at": "2026-10-09T10:15:00+07:00"
+                    }
+                  ],
+                  "passengers": [
+                    {
+                      "name": "Rina Contoh",
+                      "division": "IT Development & Operation"
+                    },
+                    {
+                      "name": "Dimas Contoh",
+                      "division": "Data Operation"
+                    }
+                  ],
+                  "status": "waiting_feedback",
+                  "started_at": "2026-10-09T09:32:00+07:00",
+                  "ended_at": "2026-10-09T10:15:00+07:00",
+                  "cancel_reason": null,
+                  "feedback": null,
+                  "feedback_qr": "TRP-20261009-0001",
+                  "reports": []
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error. Kode: INVALID_TRANSITION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "description": "Tujuan yang belum ditandai tiba ikut ditandai tiba (perilaku demo; Perlu konfirmasi).",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Nomor trip, mis. TRP-20261009-0001."
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/trips/{number}/reports": {
+      "post": {
+        "operationId": "reportTripIssue",
+        "summary": "Lapor kendala ke admin (S08)",
+        "tags": [
+          "Trip"
+        ],
+        "responses": {
+          "201": {
+            "description": "Laporan tersimpan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripReport"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error. Kode: INVALID_TRANSITION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error. Kode: VALIDATION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "description": "Hanya saat on_trip. Usulan pemilik project 2026-11-24 (bukan KAK).",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Nomor trip, mis. TRP-20261009-0001."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TripReport"
+              },
+              "example": {
+                "category": "Kendaraan bermasalah",
+                "note": "Ban belakang kempis, menunggu tambal. (contoh)",
+                "reassign_requested": false,
+                "reported_at": "2026-10-09T09:50:00+07:00"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/reimbursements": {
+      "get": {
+        "operationId": "listReimbursements",
+        "summary": "Daftar reimburse (S14, U22)",
+        "tags": [
+          "Reimburse"
+        ],
+        "responses": {
+          "200": {
+            "description": "Terbaru dulu (expense_date turun). Mobile mengelompokkan per bulan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReimbursementList"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "id": 4,
+                      "number": "RMB-202610-0004",
+                      "expense_date": "2026-10-08",
+                      "category": "toll",
+                      "amount": 45000,
+                      "status": "submitted"
+                    },
+                    {
+                      "id": 3,
+                      "number": "RMB-202610-0003",
+                      "expense_date": "2026-10-06",
+                      "category": "fuel",
+                      "amount": 300000,
+                      "status": "approved"
+                    },
+                    {
+                      "id": 2,
+                      "number": "RMB-202610-0002",
+                      "expense_date": "2026-10-03",
+                      "category": "parking",
+                      "amount": 20000,
+                      "status": "paid"
+                    },
+                    {
+                      "id": 1,
+                      "number": "RMB-202610-0001",
+                      "expense_date": "2026-10-01",
+                      "category": "other",
+                      "amount": 75000,
+                      "status": "rejected"
+                    }
+                  ],
+                  "page": 1,
+                  "page_size": 20,
+                  "total": 4
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ReimbursementStatus"
+            },
+            "description": "Filter chip."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 1
+            },
+            "description": ""
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 20
+            },
+            "description": ""
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "submitReimbursement",
+        "summary": "Ajukan reimburse (S15, U21)",
+        "tags": [
+          "Reimburse"
+        ],
+        "responses": {
+          "201": {
+            "description": "Nomor untuk snackbar S15.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReimbursementSummary"
+                },
+                "example": {
+                  "id": 4,
+                  "number": "RMB-202610-0004",
+                  "expense_date": "2026-10-08",
+                  "category": "toll",
+                  "amount": 45000,
+                  "status": "submitted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error. Kode: VALIDATION, FILE_TOO_LARGE, INVALID_FILE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ReimbursementForm"
+              },
+              "example": {
+                "expense_date": "2026-10-08",
+                "category": "toll",
+                "amount": 45000,
+                "description": "Tol Kantor Pusat → Bandara (contoh)",
+                "trip_number": "TRP-20261008-0003",
+                "receipt_photo": "<nota.jpg>"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/reimbursements/summary": {
+      "get": {
+        "operationId": "getReimbursementTotals",
+        "summary": "Ringkasan reimburse (S14)",
+        "tags": [
+          "Reimburse"
+        ],
+        "responses": {
+          "200": {
+            "description": "Contoh = 4 pengajuan demo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReimbursementTotals"
+                },
+                "example": {
+                  "processing_amount": 345000,
+                  "processing_count": 2,
+                  "paid_amount": 20000,
+                  "paid_count": 1,
+                  "rejected_count": 1,
+                  "count_by_status": {
+                    "submitted": 1,
+                    "approved": 1,
+                    "rejected": 1,
+                    "paid": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/reimbursements/{id}": {
+      "get": {
+        "operationId": "getReimbursement",
+        "summary": "Detail + timeline + transfer (S16, U22)",
+        "tags": [
+          "Reimburse"
+        ],
+        "responses": {
+          "200": {
+            "description": "Detail lengkap.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reimbursement"
+                },
+                "examples": {
+                  "RMB-202610-0004": {
+                    "summary": "submitted",
+                    "value": {
+                      "id": 4,
+                      "number": "RMB-202610-0004",
+                      "expense_date": "2026-10-08",
+                      "category": "toll",
+                      "amount": 45000,
+                      "description": "Tol Kantor Pusat → Bandara (contoh)",
+                      "trip_number": "TRP-20261008-0003",
+                      "status": "submitted",
+                      "receipt_photo_url": "https://files.moover.example/receipts/RMB-202610-0004.jpg",
+                      "rejection_note": null,
+                      "transfer": null,
+                      "timeline": [
+                        {
+                          "status": "submitted",
+                          "at": "2026-10-08T17:30:00+07:00",
+                          "actor_name": "Driver Demo",
+                          "actor_role": "driver",
+                          "note": null
+                        }
+                      ]
+                    }
+                  },
+                  "RMB-202610-0003": {
+                    "summary": "approved",
+                    "value": {
+                      "id": 3,
+                      "number": "RMB-202610-0003",
+                      "expense_date": "2026-10-06",
+                      "category": "fuel",
+                      "amount": 300000,
+                      "description": "Isi BBM sebelum trip luar kota (contoh)",
+                      "trip_number": null,
+                      "status": "approved",
+                      "receipt_photo_url": "https://files.moover.example/receipts/RMB-202610-0003.jpg",
+                      "rejection_note": null,
+                      "transfer": null,
+                      "timeline": [
+                        {
+                          "status": "submitted",
+                          "at": "2026-10-06T18:10:00+07:00",
+                          "actor_name": "Driver Demo",
+                          "actor_role": "driver",
+                          "note": null
+                        },
+                        {
+                          "status": "approved",
+                          "at": "2026-10-07T10:30:00+07:00",
+                          "actor_name": "Group Head HC (contoh)",
+                          "actor_role": "approver",
+                          "note": null
+                        }
+                      ]
+                    }
+                  },
+                  "RMB-202610-0002": {
+                    "summary": "paid",
+                    "value": {
+                      "id": 2,
+                      "number": "RMB-202610-0002",
+                      "expense_date": "2026-10-03",
+                      "category": "parking",
+                      "amount": 20000,
+                      "description": "Parkir di Kantor Cabang (contoh)",
+                      "trip_number": null,
+                      "status": "paid",
+                      "receipt_photo_url": "https://files.moover.example/receipts/RMB-202610-0002.jpg",
+                      "rejection_note": null,
+                      "transfer": {
+                        "transfer_date": "2026-10-06",
+                        "transfer_amount": 20000,
+                        "proof_url": "https://files.moover.example/transfers/RMB-202610-0002.pdf",
+                        "proof_mime": "application/pdf"
+                      },
+                      "timeline": [
+                        {
+                          "status": "submitted",
+                          "at": "2026-10-03T16:40:00+07:00",
+                          "actor_name": "Driver Demo",
+                          "actor_role": "driver",
+                          "note": null
+                        },
+                        {
+                          "status": "approved",
+                          "at": "2026-10-04T08:15:00+07:00",
+                          "actor_name": "Group Head HC (contoh)",
+                          "actor_role": "approver",
+                          "note": null
+                        },
+                        {
+                          "status": "paid",
+                          "at": "2026-10-06T11:00:00+07:00",
+                          "actor_name": "Finance (contoh)",
+                          "actor_role": "finance",
+                          "note": "Ditransfer ke rekening driver."
+                        }
+                      ]
+                    }
+                  },
+                  "RMB-202610-0001": {
+                    "summary": "rejected",
+                    "value": {
+                      "id": 1,
+                      "number": "RMB-202610-0001",
+                      "expense_date": "2026-10-01",
+                      "category": "other",
+                      "amount": 75000,
+                      "description": "Cuci kendaraan dinas (contoh)",
+                      "trip_number": null,
+                      "status": "rejected",
+                      "receipt_photo_url": "https://files.moover.example/receipts/RMB-202610-0001.jpg",
+                      "rejection_note": "Foto nota buram, nominal tidak terbaca. Unggah ulang foto nota.",
+                      "transfer": null,
+                      "timeline": [
+                        {
+                          "status": "submitted",
+                          "at": "2026-10-01T17:05:00+07:00",
+                          "actor_name": "Driver Demo",
+                          "actor_role": "driver",
+                          "note": null
+                        },
+                        {
+                          "status": "rejected",
+                          "at": "2026-10-02T09:20:00+07:00",
+                          "actor_name": "Group Head HC (contoh)",
+                          "actor_role": "approver",
+                          "note": "Foto nota buram, nominal tidak terbaca. Unggah ulang foto nota."
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error. Kode: NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID reimburse."
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/reimbursements/{id}/resubmit": {
+      "post": {
+        "operationId": "resubmitReimbursement",
+        "summary": "Perbaiki & ajukan ulang (S15, U23)",
+        "tags": [
+          "Reimburse"
+        ],
+        "responses": {
+          "200": {
+            "description": "status kembali submitted; timeline bertambah, catatan penolakan tetap.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reimbursement"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error. Kode: INVALID_TRANSITION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error. Kode: VALIDATION, FILE_TOO_LARGE, INVALID_FILE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "description": "Hanya untuk status rejected (KAK §6.4).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID reimburse."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ReimbursementForm"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/geo/search": {
+      "get": {
+        "operationId": "searchPlaces",
+        "summary": "Cari tempat (S11 search bar)",
+        "tags": [
+          "Peta"
+        ],
+        "responses": {
+          "200": {
+            "description": "Hasil pencarian.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Place"
+                  }
+                },
+                "example": [
+                  {
+                    "name": "Kantor Pusat",
+                    "address": null,
+                    "coords": {
+                      "lat": -6.1865,
+                      "lng": 106.834
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "description": "Pengganti Nominatim publik yang dipanggil demo langsung dari HP (tidak untuk produksi).",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Kata kunci."
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/geo/reverse": {
+      "get": {
+        "operationId": "reverseGeocode",
+        "summary": "Nama tempat dari titik (S09, S11)",
+        "tags": [
+          "Peta"
+        ],
+        "responses": {
+          "200": {
+            "description": "Nama tempat.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Place"
+                },
+                "example": {
+                  "name": "Kantor Cabang (contoh)",
+                  "address": null,
+                  "coords": {
+                    "lat": -6.2607,
+                    "lng": 106.8105
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error. Kode: NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "description": "Tidak ditemukan: mobile memakai \"Titik lat, lng\".",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number"
+            },
+            "description": ""
+          },
+          {
+            "name": "lng",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number"
+            },
+            "description": ""
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/geo/route": {
+      "post": {
+        "operationId": "routeThrough",
+        "summary": "Rute jalan melewati titik (S07, S08, S11)",
+        "tags": [
+          "Peta"
+        ],
+        "responses": {
+          "200": {
+            "description": "Rute; gagal = mobile menggambar garis lurus.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Route"
+                },
+                "example": {
+                  "line": [
+                    {
+                      "lat": -6.1865,
+                      "lng": 106.834
+                    },
+                    {
+                      "lat": -6.2607,
+                      "lng": 106.8105
+                    }
+                  ],
+                  "distance_m": 12437.5,
+                  "duration_s": 1490.2
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error. Kode: NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "description": "Pengganti OSRM publik (Q-T6). Juga dasar distance_m di ringkasan hari ini.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "points"
+                ],
+                "properties": {
+                  "points": {
+                    "type": "array",
+                    "minItems": 2,
+                    "items": {
+                      "$ref": "#/components/schemas/Coords"
+                    }
+                  }
+                }
+              },
+              "example": {
+                "points": [
+                  {
+                    "lat": -6.1865,
+                    "lng": 106.834
+                  },
+                  {
+                    "lat": -6.2607,
+                    "lng": 106.8105
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Jenis token Perlu konfirmasi (API_CONTRACT §4 no. 2)."
+      }
+    },
+    "schemas": {
+      "ApiError": {
+        "type": "object",
+        "required": [
+          "status",
+          "code",
+          "message"
+        ],
+        "description": "Bentuk mengikuti mock web ApiError (Terverifikasi sebagai mock saja).",
+        "properties": {
+          "status": {
+            "type": "integer"
+          },
+          "code": {
+            "type": "string",
+            "description": "Kode dari mock web: UNAUTHENTICATED, INVALID_CREDENTIALS, INACTIVE, FORBIDDEN, VALIDATION, NOTE_REQUIRED, INVALID_TRANSITION, ALREADY, NOT_CLOCKED_IN, FILE_TOO_LARGE, INVALID_FILE, NOT_FOUND."
+          },
+          "message": {
+            "type": "string",
+            "description": "Pesan Bahasa Indonesia, siap tampil di UI."
+          },
+          "field_errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "field",
+                "message"
+              ],
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Wajib untuk 422 VALIDATION: mobile menampilkan pesan di bawah tiap field (S11, S15)."
+          }
+        },
+        "example": {
+          "status": 422,
+          "code": "VALIDATION",
+          "message": "Data belum lengkap.",
+          "field_errors": [
+            {
+              "field": "amount",
+              "message": "Isi nominal lebih dari 0."
+            }
+          ]
+        }
+      },
+      "Page": {
+        "type": "object",
+        "required": [
+          "page",
+          "page_size",
+          "total"
+        ],
+        "description": "Paging mock web: page mulai 1, page_size default 20. Paging produksi: Belum ditentukan.",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "page_size": {
+            "type": "integer",
+            "default": 20
+          },
+          "total": {
+            "type": "integer"
+          }
+        }
+      },
+      "Coords": {
+        "type": "object",
+        "required": [
+          "lat",
+          "lng"
+        ],
+        "description": "WGS84 desimal.",
+        "properties": {
+          "lat": {
+            "type": "number"
+          },
+          "lng": {
+            "type": "number"
+          }
+        }
+      },
+      "Driver": {
+        "type": "object",
+        "required": [
+          "id",
+          "employee_id",
+          "name",
+          "email"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID server. Relasi User/Driver/employee_id: Perlu konfirmasi (API_CONTRACT §4 no. 5)."
+          },
+          "employee_id": {
+            "type": "string",
+            "description": "Dipakai untuk login (KAK §5.1.1)."
+          },
+          "name": {
+            "type": "string",
+            "description": "Juga untuk avatar inisial."
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "photo_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Sumber foto Perlu konfirmasi (Q-B6). null = avatar inisial."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Vehicle": {
+        "type": "object",
+        "required": [
+          "id",
+          "model",
+          "plate_number",
+          "capacity"
+        ],
+        "description": "KAK §5.1.10, S19. Kendaraan default driver atau per trip: Perlu konfirmasi (Q-B8).",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "plate_number": {
+            "type": "string"
+          },
+          "capacity": {
+            "type": "integer",
+            "description": "Jumlah kursi; mobile memformat \"N kursi\"."
+          },
+          "photo_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "TodaySummary": {
+        "type": "object",
+        "required": [
+          "trips_done",
+          "trips_total",
+          "daily_trip_target",
+          "passengers",
+          "distance_m",
+          "work_minutes"
+        ],
+        "description": "Beranda: bar Kartu Agenda + Ringkasan hari ini. Selesai = End Trip (waiting_feedback atau completed); canceled tidak dihitung.",
+        "properties": {
+          "trips_done": {
+            "type": "integer"
+          },
+          "trips_total": {
+            "type": "integer",
+            "description": "Semua trip hari ini (jadwal + Tipe A)."
+          },
+          "daily_trip_target": {
+            "type": "integer",
+            "description": "Target trip harian. Demo: 30 (MOCK, pemilik project 2026-11-29); nilai nyata Belum ditentukan."
+          },
+          "passengers": {
+            "type": "integer",
+            "description": "Jumlah penumpang di trip yang selesai."
+          },
+          "distance_m": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Estimasi panjang rute jalan trip selesai (meter), bukan jarak tempuh GPS. null = belum bisa dihitung."
+          },
+          "work_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Sejak clock-in sampai sekarang/clock-out. null = belum clock-in."
+          }
+        }
+      },
+      "Reference": {
+        "type": "object",
+        "required": [
+          "operating_hours",
+          "daily_trip_target",
+          "cancel_reasons",
+          "report_categories",
+          "reimbursement_categories"
+        ],
+        "description": "Data master kecil untuk form. Daftar alasan batal dan kategori laporan: Perlu konfirmasi (Q-B3, K9).",
+        "properties": {
+          "operating_hours": {
+            "type": "object",
+            "required": [
+              "start",
+              "end"
+            ],
+            "properties": {
+              "start": {
+                "type": "string",
+                "example": "07:30"
+              },
+              "end": {
+                "type": "string",
+                "example": "16:30"
+              }
+            },
+            "description": "KAK §5.1.2."
+          },
+          "daily_trip_target": {
+            "type": "integer"
+          },
+          "cancel_reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "report_categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reimbursement_categories": {
+            "type": "array",
+            "description": "Master data kategori (KAK §5.3.6).",
+            "items": {
+              "type": "object",
+              "required": [
+                "code",
+                "label"
+              ],
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Support": {
+        "type": "object",
+        "required": [
+          "faqs",
+          "contacts"
+        ],
+        "description": "S20–S21 (U26). Statis di app atau dari API: Belum ditentukan.",
+        "properties": {
+          "faqs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "question",
+                "answer"
+              ],
+              "properties": {
+                "question": {
+                  "type": "string"
+                },
+                "answer": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "contacts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "type",
+                "label",
+                "value"
+              ],
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "whatsapp",
+                    "email",
+                    "phone"
+                  ],
+                  "description": "Menentukan cara buka: wa.me, mailto:, tel:."
+                },
+                "label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Punch": {
+        "type": "object",
+        "required": [
+          "at",
+          "photo_url"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "photo_url": {
+            "type": "string",
+            "description": "Selfie bukti kehadiran (KAK §5.1.2)."
+          },
+          "location": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Location"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Wajib di KAK; GPS belum dibangun di app (Q-T4, K4)."
+          }
+        }
+      },
+      "Location": {
+        "type": "object",
+        "required": [
+          "lat",
+          "lng"
+        ],
+        "properties": {
+          "lat": {
+            "type": "number"
+          },
+          "lng": {
+            "type": "number"
+          },
+          "accuracy_m": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        }
+      },
+      "AttendanceToday": {
+        "type": "object",
+        "required": [
+          "date",
+          "clock_in",
+          "clock_out"
+        ],
+        "description": "Kartu Agenda Beranda + tombol Clock-in/out di navigasi.",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "clock_in": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Punch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "clock_out": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Punch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AttendanceDay": {
+        "type": "object",
+        "required": [
+          "date",
+          "clock_in",
+          "clock_out",
+          "status",
+          "work_minutes"
+        ],
+        "description": "Satu baris Time Log (S05).",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "clock_in": {
+            "$ref": "#/components/schemas/Punch"
+          },
+          "clock_out": {
+            "$ref": "#/components/schemas/Punch"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "incomplete"
+            ],
+            "description": "Label UI: Lengkap / Tidak Lengkap. Demo: completed bila clock-out ≥ 16.30 (KAK §6.8, sama mock web). Clock-in terlambat: K7 Perlu konfirmasi."
+          },
+          "work_minutes": {
+            "type": "integer"
+          }
+        }
+      },
+      "Passenger": {
+        "type": "object",
+        "required": [
+          "name",
+          "division"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "division": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "description": "KAK §5.1.6. Teks bebas atau pilih karyawan: Perlu konfirmasi (K5). maxLength = batas di app (Belum ditentukan)."
+      },
+      "TripStop": {
+        "type": "object",
+        "required": [
+          "seq",
+          "name",
+          "address",
+          "coords",
+          "arrived_at"
+        ],
+        "description": "Tujuan berurutan; seq 0 = tujuan awal. Driver hanya menambah, tidak menghapus/mengubah (pemilik project 2026-10-14).",
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "coords": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Coords"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "arrived_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "TripStatus": {
+        "type": "string",
+        "enum": [
+          "scheduled",
+          "on_trip",
+          "waiting_feedback",
+          "completed",
+          "canceled"
+        ],
+        "description": "Label UI: Terjadwal, Dalam Perjalanan, Menunggu Feedback, Selesai, Dibatalkan (DESIGN.md §4.7)."
+      },
+      "Feedback": {
+        "type": "object",
+        "required": [
+          "rating",
+          "comment"
+        ],
+        "description": "Diisi penumpang lewat QR (KAK §5.1.7), dibaca driver di S13.",
+        "properties": {
+          "rating": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "comment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "submitted_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "TripReport": {
+        "type": "object",
+        "required": [
+          "category",
+          "note",
+          "reassign_requested",
+          "reported_at"
+        ],
+        "description": "Lapor kendala saat trip berjalan (pemilik project 2026-11-24; bukan KAK). reassign_requested hanya permintaan; konflik KAK §5.4.4 Perlu konfirmasi.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "readOnly": true
+          },
+          "category": {
+            "type": "string",
+            "description": "Salah satu Reference.report_categories."
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "reassign_requested": {
+            "type": "boolean"
+          },
+          "reported_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "follow_up_status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "readOnly": true,
+            "description": "Tindak lanjut admin: Belum ditentukan."
+          }
+        }
+      },
+      "Trip": {
+        "type": "object",
+        "required": [
+          "number",
+          "type",
+          "scheduled_at",
+          "origin",
+          "destination",
+          "stops",
+          "passengers",
+          "status"
+        ],
+        "description": "Daftar (hari ini, riwayat) boleh tanpa stops/reports. Detail (S07, S08, S13) lengkap.",
+        "properties": {
+          "number": {
+            "type": "string",
+            "description": "Diterbitkan server. Format TRP-YYYYMMDD-NNNN dari mock web (Belum terverifikasi). Dipakai sebagai ID di path: ID atau nomor Perlu konfirmasi."
+          },
+          "type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "A",
+              "B",
+              null
+            ],
+            "description": "A = dibuat driver, B = request pegawai (KAK §6.2). null = jadwal dari admin tanpa request (seperti jadwal demo); apakah jadwal admin selalu B: Perlu konfirmasi."
+          },
+          "request_number": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Nomor request pegawai saat type B (KAK §5.1.14)."
+          },
+          "scheduled_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Waktu jemput. Tipe A: saat dibuat."
+          },
+          "origin": {
+            "type": "string"
+          },
+          "origin_coords": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Coords"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "destination": {
+            "type": "string"
+          },
+          "destination_address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "destination_coords": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Coords"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null = peta tidak ditampilkan (S07/S08)."
+          },
+          "stops": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TripStop"
+            }
+          },
+          "passengers": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/Passenger"
+            }
+          },
+          "status": {
+            "$ref": "#/components/schemas/TripStatus"
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "ended_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "cancel_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "feedback": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Feedback"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "feedback_qr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Isi QR feedback (S10). Demo: nomor trip (pemilik project 2026-11-02). Produksi: link form bertoken? Perlu konfirmasi (Q-B5, Q-T3)."
+          },
+          "reports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TripReport"
+            }
+          }
+        }
+      },
+      "TripList": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Page"
+          },
+          {
+            "type": "object",
+            "required": [
+              "items"
+            ],
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Trip"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "NewTrip": {
+        "type": "object",
+        "required": [
+          "passengers",
+          "origin",
+          "origin_coords",
+          "destination",
+          "destination_coords"
+        ],
+        "description": "Add New Trip Tipe A (S11). Hanya setelah clock-in (demo; Q-B1). origin/destination = nama dari titik peta (reverse geocoding), tidak diketik.",
+        "properties": {
+          "passengers": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/Passenger"
+            },
+            "description": "Demo: satu penumpang."
+          },
+          "origin": {
+            "type": "string"
+          },
+          "origin_coords": {
+            "$ref": "#/components/schemas/Coords"
+          },
+          "destination": {
+            "type": "string"
+          },
+          "destination_coords": {
+            "$ref": "#/components/schemas/Coords"
+          },
+          "destination_address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          }
+        }
+      },
+      "ReimbursementStatus": {
+        "type": "string",
+        "enum": [
+          "submitted",
+          "approved",
+          "rejected",
+          "paid"
+        ],
+        "description": "Label UI: Diajukan, Disetujui, Ditolak, Dibayar (KAK §6.7)."
+      },
+      "TimelineEntry": {
+        "type": "object",
+        "required": [
+          "status",
+          "at",
+          "actor_name",
+          "actor_role",
+          "note"
+        ],
+        "description": "KAK §6.4 l.5. Riwayat penolakan tidak dihapus saat diajukan ulang.",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/ReimbursementStatus"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actor_name": {
+            "type": "string",
+            "description": "Nama atau peran: Perlu konfirmasi. Mobile menampilkan \"Anda (driver)\" untuk actor_role driver."
+          },
+          "actor_role": {
+            "type": "string",
+            "enum": [
+              "driver",
+              "approver",
+              "finance"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Wajib saat rejected (KAK §5.5.2)."
+          }
+        }
+      },
+      "Transfer": {
+        "type": "object",
+        "required": [
+          "transfer_date",
+          "transfer_amount",
+          "proof_url"
+        ],
+        "description": "Diisi Finance saat paid (KAK §5.6.2).",
+        "properties": {
+          "transfer_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "transfer_amount": {
+            "type": "integer"
+          },
+          "proof_url": {
+            "type": "string"
+          },
+          "proof_mime": {
+            "type": "string",
+            "description": "image/jpeg, image/png, atau application/pdf."
+          }
+        }
+      },
+      "ReimbursementSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "expense_date",
+          "category",
+          "amount",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "number": {
+            "type": "string",
+            "description": "Diterbitkan server. Format RMB-YYYYMM-NNNN dari mock web."
+          },
+          "expense_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "category": {
+            "type": "string",
+            "description": "Reference.reimbursement_categories[].code"
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Rupiah, tanpa desimal."
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReimbursementStatus"
+          }
+        }
+      },
+      "Reimbursement": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ReimbursementSummary"
+          },
+          {
+            "type": "object",
+            "required": [
+              "description",
+              "receipt_photo_url",
+              "timeline"
+            ],
+            "properties": {
+              "description": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "trip_number": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Trip terkait, opsional (KAK §5.1.15)."
+              },
+              "receipt_photo_url": {
+                "type": "string"
+              },
+              "rejection_note": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Catatan penolakan terakhir (dari timeline)."
+              },
+              "transfer": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Transfer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "timeline": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TimelineEntry"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "ReimbursementList": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Page"
+          },
+          {
+            "type": "object",
+            "required": [
+              "items"
+            ],
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ReimbursementSummary"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "ReimbursementTotals": {
+        "type": "object",
+        "required": [
+          "processing_amount",
+          "processing_count",
+          "paid_amount",
+          "paid_count",
+          "rejected_count",
+          "count_by_status"
+        ],
+        "description": "Ringkasan tab Reimburse (pemilik project 2026-12-01). Dihitung server karena daftar di-paging. Diproses = submitted + approved.",
+        "properties": {
+          "processing_amount": {
+            "type": "integer"
+          },
+          "processing_count": {
+            "type": "integer"
+          },
+          "paid_amount": {
+            "type": "integer"
+          },
+          "paid_count": {
+            "type": "integer"
+          },
+          "rejected_count": {
+            "type": "integer",
+            "description": "Untuk banner \"N pengajuan ditolak\"."
+          },
+          "count_by_status": {
+            "type": "object",
+            "description": "Jumlah di chip filter.",
+            "properties": {
+              "submitted": {
+                "type": "integer"
+              },
+              "approved": {
+                "type": "integer"
+              },
+              "rejected": {
+                "type": "integer"
+              },
+              "paid": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      },
+      "ReimbursementForm": {
+        "type": "object",
+        "required": [
+          "expense_date",
+          "category",
+          "amount",
+          "description",
+          "receipt_photo"
+        ],
+        "description": "S15. App mengompres foto nota (lebar maks. 1600 px, JPEG kualitas 75). Ukuran maks. dan galeri: Perlu konfirmasi (Q-B6, Q-T1).",
+        "properties": {
+          "expense_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "category": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9999999999,
+            "description": "App membatasi 10 digit. Batas nominal: Perlu konfirmasi (Q-B6)."
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "trip_number": {
+            "type": "string"
+          },
+          "receipt_photo": {
+            "type": "string",
+            "format": "binary"
+          }
+        }
+      },
+      "PunchForm": {
+        "type": "object",
+        "required": [
+          "photo",
+          "at"
+        ],
+        "description": "Selfie kamera depan di dalam app. lat/lng wajib di KAK tetapi GPS belum dibangun (Q-T4).",
+        "properties": {
+          "photo": {
+            "type": "string",
+            "format": "binary"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lng": {
+            "type": "number"
+          },
+          "accuracy_m": {
+            "type": "number"
+          }
+        }
+      },
+      "Place": {
+        "type": "object",
+        "required": [
+          "name",
+          "coords"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "coords": {
+            "$ref": "#/components/schemas/Coords"
+          }
+        }
+      },
+      "Route": {
+        "type": "object",
+        "required": [
+          "line",
+          "distance_m",
+          "duration_s"
+        ],
+        "properties": {
+          "line": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Coords"
+            },
+            "description": "Garis rute mengikuti jalan."
+          },
+          "distance_m": {
+            "type": "number"
+          },
+          "duration_s": {
+            "type": "number"
+          }
+        }
+      },
+      "Session": {
+        "type": "object",
+        "required": [
+          "access_token",
+          "refresh_token",
+          "expires_at",
+          "driver"
+        ],
+        "properties": {
+          "access_token": {
+            "type": "string"
+          },
+          "refresh_token": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "driver": {
+            "$ref": "#/components/schemas/Driver"
+          }
+        }
+      }
+    }
+  }
+}

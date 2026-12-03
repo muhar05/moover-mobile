@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:math' show atan2, pi;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:moover/ui/attendance/attendance_screen.dart';
 import 'package:moover/ui/core/themes/theme.dart';
@@ -18,7 +20,7 @@ import 'package:moover/ui/reimburse/reimburse_detail_screen.dart';
 import 'package:moover/ui/support/support_screen.dart';
 import 'package:moover/ui/time_log/time_log_screen.dart';
 import 'package:moover/ui/trip/trip_detail_screen.dart'
-    show TripHistoryScreen, fetchRoute;
+    show RoadRoute, TripHistoryScreen, fetchRoute;
 import 'package:moover/ui/vehicle/vehicle_screen.dart';
 import 'package:moover/ui/main_menu/mock_data.dart'
     show
@@ -1275,24 +1277,26 @@ void main() {
     }
   });
 
-  testWidgets('pindah tab: fade-through 220ms, posisi gulir terjaga; '
-      'reduced motion langsung (2026-11-29)', (tester) async {
-    double opacity() => tester
-        .widget<FadeTransition>(
-          find
-              .ancestor(
-                of: find.byType(IndexedStack),
-                matching: find.byType(FadeTransition),
-              )
-              .first,
-        )
-        .opacity
-        .value;
-
+  testWidgets('pindah tab langsung tanpa animasi (2026-12-03), posisi '
+      'gulir terjaga', (tester) async {
     await tester.pumpWidget(app(reduceMotion: false));
     await tester.pump();
-    expect(opacity(), 1);
-    // Gulir Beranda, pindah ke Trip dan kembali: posisi tetap.
+    // Tanpa transisi antara Main Menu dan isi tab (fade-through dihapus);
+    // transisi rute di atas Main Menu bukan urusan tab.
+    for (final t in [FadeTransition, ScaleTransition]) {
+      expect(
+        find.descendant(
+          of: find.byType(MainMenuScreen),
+          matching: find.ancestor(
+            of: find.byType(IndexedStack),
+            matching: find.byType(t),
+          ),
+        ),
+        findsNothing,
+        reason: '$t',
+      );
+    }
+    // Gulir Beranda, pindah ke Trip: tampil di frame berikutnya.
     await tester.drag(
       find.byType(ListView).hitTestable().first,
       const Offset(0, -200),
@@ -1301,25 +1305,56 @@ void main() {
     final y = tester.getTopLeft(find.text('Jadwal hari ini')).dy;
     await tester.tap(tab('Trip'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 60));
-    expect(opacity(), inExclusiveRange(0, 1)); // sedang memudar masuk
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(opacity(), 1);
-    // Ketuk tab yang sama: tidak beranimasi ulang.
-    await tester.tap(tab('Trip'));
-    await tester.pump(const Duration(milliseconds: 16));
-    expect(opacity(), 1);
+    expect(selectedTab(tester), 1);
+    // Satu frame setelah ketuk: isi Trip sudah utuh (tanpa pudar/skala).
+    expect(find.text('Riwayat').hitTestable(), findsOneWidget);
+    for (final o in tester.widgetList<Opacity>(
+      find.ancestor(of: find.text('Riwayat'), matching: find.byType(Opacity)),
+    )) {
+      expect(o.opacity, 1);
+    }
+    // Kembali ke Beranda: posisi gulir tetap.
     await tester.tap(tab('Beranda'));
-    await tester.pump(); // tanpa pumpAndSettle: animasi trip berulang
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(opacity(), 1);
-    expect(tester.getTopLeft(find.text('Jadwal hari ini')).dy, y);
-
-    // Reduced motion: tanpa animasi.
-    await tester.pumpWidget(app());
-    await tester.tap(tab('Akun'));
     await tester.pump();
-    expect(opacity(), 1);
+    expect(tester.getTopLeft(find.text('Jadwal hari ini')).dy, y);
+  });
+
+  testWidgets('Jarak memuat rute: skeleton, bukan teks (D10, 2026-12-03)', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final route = Completer<RoadRoute?>();
+    fetchRoute = (_) => route.future;
+    tripStatus.value = {tripsToday[0].number: waitingFeedback};
+    addTearDown(() => tripStatus.value = {});
+    await tester.pumpWidget(app());
+    await tester.pump();
+    await tester.scrollUntilVisible(
+      find.text('Jarak'),
+      200,
+      scrollable: find.byType(Scrollable).hitTestable().first,
+    );
+    final distanceTile = find.ancestor(
+      of: find.text('Jarak'),
+      matching: find.byType(MergeSemantics),
+    );
+    expect(
+      find.descendant(of: distanceTile, matching: find.byType(SkeletonBox)),
+      findsOneWidget,
+    );
+    expect(
+      tester.getSemantics(find.text('Jarak')),
+      isSemantics(label: 'Jarak\nMemuat\nMenghitung rute…'),
+    );
+    expect(find.text('…'), findsNothing);
+    route.complete((line: const <LatLng>[], meters: 12437.5, seconds: 1490));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: distanceTile, matching: find.byType(SkeletonBox)),
+      findsNothing,
+    );
+    expect(find.text('12,4 km'), findsOneWidget);
+    handle.dispose();
   });
 
   testWidgets('tidak overflow di layar 320x568dp, teks 200%, semua tab', (

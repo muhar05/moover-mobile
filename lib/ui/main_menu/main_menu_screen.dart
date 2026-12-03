@@ -36,8 +36,7 @@ class MainMenuScreen extends StatefulWidget {
   State<MainMenuScreen> createState() => _MainMenuScreenState();
 }
 
-class _MainMenuScreenState extends State<MainMenuScreen>
-    with SingleTickerProviderStateMixin {
+class _MainMenuScreenState extends State<MainMenuScreen> {
   // Lucide (2026-10-11) tanpa varian berisi: terpilih = garis tebal + pill.
   static const _tabs = <MooverNavItem>[
     (
@@ -56,25 +55,9 @@ class _MainMenuScreenState extends State<MainMenuScreen>
 
   int _index = 0;
 
-  // Fade-through pindah tab (pemilik project 2026-11-29, pola Material untuk
-  // navigasi bawah): tab baru muncul pudar + membesar 0,94 → 1. IndexedStack
-  // tetap, jadi posisi gulir tiap tab terjaga. Reduced motion: langsung.
-  late final _fade = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 220),
-    value: 1,
-  );
-  late final _curve = CurvedAnimation(
-    parent: _fade,
-    curve: Curves.easeOutCubic,
-  );
-
-  void _select(int i) {
-    if (i == _index) return;
-    setState(() => _index = i);
-    if (MediaQuery.disableAnimationsOf(context)) return;
-    _fade.forward(from: 0);
-  }
+  // Pindah tab langsung, tanpa animasi (pemilik project 2026-12-03;
+  // fade-through 2026-11-29 dihapus). Data dari API: skeleton (D10).
+  void _select(int i) => setState(() => _index = i);
 
   @override
   void initState() {
@@ -84,33 +67,20 @@ class _MainMenuScreenState extends State<MainMenuScreen>
   }
 
   @override
-  void dispose() {
-    _curve.dispose();
-    _fade.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     return Scaffold(
       // Tanpa SafeArea: header navy sampai status bar. extendBody: isi tab
       // terlihat di balik navigasi mengambang, bukan latar polos (pemilik
       // project 2026-11-29); _TabPage menambah jarak bawah setinggi nav.
       extendBody: true,
-      body: FadeTransition(
-        opacity: _curve,
-        child: ScaleTransition(
-          scale: Tween(begin: 0.94, end: 1.0).animate(_curve),
-          child: IndexedStack(
-            index: _index,
-            children: const [
-              _HomeTab(),
-              _TripTab(),
-              _ReimburseTab(),
-              _AccountTab(),
-            ],
-          ),
-        ),
+      body: IndexedStack(
+        index: _index,
+        children: const [
+          _HomeTab(),
+          _TripTab(),
+          _ReimburseTab(),
+          _AccountTab(),
+        ],
       ),
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,

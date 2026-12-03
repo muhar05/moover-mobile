@@ -338,7 +338,7 @@ class _TodaySummaryState extends State<_TodaySummary> {
               final (distance, distanceNote) = switch (snap) {
                 _ when done.isEmpty => ('0 km', 'Estimasi rute jalan'),
                 AsyncSnapshot(connectionState: ConnectionState.waiting) => (
-                  '…',
+                  null,
                   'Menghitung rute…',
                 ),
                 AsyncSnapshot(data: final m?) => (
@@ -386,7 +386,8 @@ class _TodaySummaryState extends State<_TodaySummary> {
   );
 }
 
-typedef _Stat = ({IconData icon, String title, String value, String note});
+/// [value] null = memuat dari API: skeleton (D10).
+typedef _Stat = ({IconData icon, String title, String? value, String note});
 
 /// Petak 2×2 seperti kartu statistik dashboard web (pemilik project
 /// 2026-11-29); petak pertama disorot. Satu kolom bila sempit (320 dp,
@@ -478,21 +479,30 @@ class _StatTile extends StatelessWidget {
               spacing: MooverSpace.sm,
               children: [
                 Expanded(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(
-                      stat.value,
-                      maxLines: 1,
-                      style: textTheme.headlineMedium?.copyWith(
-                        color: fg,
-                        fontWeight: FontWeight.w700,
-                        height: 1,
-                        letterSpacing: -0.5,
-                        fontFeatures: tabularFigures,
+                  child: switch (stat.value) {
+                    null => Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Semantics(
+                        label: 'Memuat',
+                        child: const SkeletonBox(width: 88, height: 28),
                       ),
                     ),
-                  ),
+                    final value => FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        value,
+                        maxLines: 1,
+                        style: textTheme.headlineMedium?.copyWith(
+                          color: fg,
+                          fontWeight: FontWeight.w700,
+                          height: 1,
+                          letterSpacing: -0.5,
+                          fontFeatures: tabularFigures,
+                        ),
+                      ),
+                    ),
+                  },
                 ),
                 _ArtIcon(stat.icon, inverse: highlight),
               ],

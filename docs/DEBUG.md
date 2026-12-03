@@ -135,5 +135,5 @@ flutter run -d <id-hp> --profile   # cek kelancaran animasi/scroll
 | TalkBack / VoiceOver | S11 (label field, pesan galat, header); S14–S16; S12, S13 (kartu feedback dibaca "N dari 5"); S07, S08, S10, banner trip; Beranda, S04, S05: urutan baca, header, label tombol ikon, kartu dibaca utuh |
 | Teks 200% | *Pengaturan → Ukuran font* maksimum: tidak ada teks terpotong di semua tab, S04, S11, S15, S16, S05, S18, S19, S20 (jawaban terbuka), S21, S07, S08 (dengan beberapa tujuan), S10, S12, S13, kalender rentang tanggal, sheet Batalkan/Akhiri |
 | Reduced motion | *Hapus animasi* aktif: carousel Landing berhenti, animasi mobil diam (kartu Trip tambahan) |
-| Performa | build `--profile`: scroll dan transisi halus, tanpa jank; **pindah tab: pudar + membesar singkat (±0,2 dtk), posisi gulir tiap tab tetap, ketuk tab yang sama tidak berkedip**; *Hapus animasi* aktif → pindah tab langsung |
+| Performa | build `--profile`: scroll dan transisi halus, tanpa jank; **pindah tab langsung tanpa animasi (2026-12-03), posisi gulir tiap tab tetap**; saat memuat: skeleton (daftar Reimburse, petak Jarak di Ringkasan hari ini) |
 | iOS | semua baris di atas di iPhone |

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:moover/ui/core/themes/theme.dart';
 import 'package:moover/ui/trip/trip_detail_screen.dart';
 import 'package:moover/ui/trip/trip_tracker.dart';
@@ -90,13 +91,13 @@ void main() {
     await tester.pumpWidget(map(pos(-6.2, 106.8, 0)));
     await tester.pumpWidget(map(pos(-6.2, 106.8001, 90)));
     await tester.pump(DriverMarkerLayer.glide);
-    // Transform terdekat di atas lingkaran (flutter_map punya Transform
+    // Transform terdekat di atas mobil (flutter_map punya Transform
     // sendiri di luar marker).
     final m = tester
         .widget<Transform>(
           find
               .ancestor(
-                of: find.byType(DecoratedBox).last,
+                of: find.byType(DriverCar),
                 matching: find.byType(Transform),
               )
               .first,
@@ -107,27 +108,39 @@ void main() {
     expect(m.entry(1, 0), closeTo(1, 1e-9));
   });
 
-  testWidgets('penanda: lingkaran primary + cincin putih, panah kontras', (
-    tester,
-  ) async {
+  testWidgets('penanda = mobil tampak atas (2026-12-04): moncong ke atas, '
+      'bukan lingkaran/panah', (tester) async {
     await tester.pumpWidget(map(pos(-6.2, 106.8)));
-    final box =
-        tester
-                .widget<DecoratedBox>(
-                  find.descendant(
-                    of: find.byType(DriverMarkerLayer),
-                    matching: find.byType(DecoratedBox),
-                  ),
-                )
-                .decoration
-            as BoxDecoration;
-    expect(box.color, MooverColors.primary);
-    expect(box.shape, BoxShape.circle);
-    expect(box.border!.top.color, MooverColors.surface);
+    final car = find.descendant(
+      of: find.byType(DriverMarkerLayer),
+      matching: find.byType(DriverCar),
+    );
+    expect(car, findsOneWidget);
+    // Panjang > lebar: memanjang searah gerak (diputar oleh heading).
+    final size = tester.getSize(car);
+    expect(size.height, greaterThan(size.width));
     expect(
-      contrast(MooverColors.surface, MooverColors.primary),
+      find.descendant(
+        of: find.byType(DriverMarkerLayer),
+        matching: find.byIcon(LucideIcons.navigation2500),
+      ),
+      findsNothing,
+    );
+    // Bodi primary, tepi putih: terlihat di tile terang (≥3:1 non-teks).
+    expect(
+      tester.renderObject(
+        find.descendant(of: car, matching: find.byType(CustomPaint)),
+      ),
+      paints
+        ..rrect() // bayangan
+        ..rrect(color: MooverColors.text) // roda
+        ..rrect(color: MooverColors.text)
+        ..rrect(color: MooverColors.primary) // bodi
+        ..rrect(color: MooverColors.surface, style: PaintingStyle.stroke),
+    );
+    expect(
+      contrast(MooverColors.primary, MooverColors.blueTint),
       greaterThanOrEqualTo(3),
     );
-    expect(tester.getSize(find.byType(DecoratedBox).last).width, 44);
   });
 }

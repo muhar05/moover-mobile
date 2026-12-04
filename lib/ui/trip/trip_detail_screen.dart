@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' show cos, pi, sin;
@@ -13,6 +14,7 @@ import '../core/widgets/spread.dart';
 import '../core/widgets/widgets.dart';
 import '../main_menu/main_menu_screen.dart' show formatDate;
 import '../main_menu/mock_data.dart';
+import '../support/support_screen.dart' show openExternal;
 import '../time_log/time_log_screen.dart' show formatDuration, formatHm;
 import 'trip_tracker.dart';
 
@@ -744,24 +746,120 @@ TileLayer _osmTiles(VoidCallback onError) => TileLayer(
   errorTileCallback: (_, _, _) => onError(),
 );
 
-/// Atribusi wajib (lisensi ODbL OSM), lapisan teratas peta. Bukan
-/// SimpleAttributionWidget: Row-nya overflow di teks 200%.
-Widget _osmAttribution(BuildContext context) => Align(
-  alignment: Alignment.bottomRight,
-  child: ColoredBox(
-    color: MooverColors.surface,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: MooverSpace.xs,
-        vertical: 2,
+/// Atribusi wajib (ODbL OSM), lapisan teratas peta. Pemilik project
+/// 2026-12-04: tampil saat peta dibuka, lalu mengecil jadi ⓘ setelah 5 detik
+/// atau saat peta disentuh; ⓘ membukanya lagi. Sesuai pedoman atribusi OSMF
+/// ("automatically after five seconds" / "on map interaction"; lisensi tetap
+/// bisa ditemukan lewat ⓘ). Teks = tautan openstreetmap.org/copyright.
+Widget _osmAttribution(BuildContext context) => const OsmAttribution();
+
+class OsmAttribution extends StatefulWidget {
+  const OsmAttribution({super.key});
+
+  static const showFor = Duration(seconds: 5);
+  static final copyright = Uri.https('www.openstreetmap.org', '/copyright');
+
+  @override
+  State<OsmAttribution> createState() => _OsmAttributionState();
+}
+
+class _OsmAttributionState extends State<OsmAttribution> {
+  bool _open = true;
+  Timer? _timer;
+  StreamSubscription<MapEvent>? _events;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(OsmAttribution.showFor, _collapse);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Geser/zoom/ketuk peta menutup label lebih awal.
+    _events?.cancel();
+    _events = MapController.maybeOf(context)?.mapEventStream.listen((e) {
+      if (e.source != MapEventSource.mapController &&
+          e.source != MapEventSource.nonRotatedSizeChange &&
+          e.source != MapEventSource.fitCamera) {
+        _collapse();
+      }
+    });
+  }
+
+  void _collapse() {
+    _timer?.cancel();
+    if (mounted && _open) setState(() => _open = false);
+  }
+
+  void _expand() {
+    setState(() => _open = true);
+    _timer?.cancel();
+    _timer = Timer(OsmAttribution.showFor, _collapse);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _events?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Align(
+      alignment: Alignment.bottomRight,
+      child: Padding(
+        padding: const EdgeInsets.all(MooverSpace.xs),
+        child: _open
+            ? Material(
+                color: MooverColors.surface.withValues(alpha: 0.9),
+                borderRadius: BorderRadius.circular(MooverRadius.sm),
+                child: InkWell(
+                  onTap: () => openExternal(OsmAttribution.copyright),
+                  borderRadius: BorderRadius.circular(MooverRadius.sm),
+                  child: ConstrainedBox(
+                    // Target sentuh 48 dp (D9), tampilan tetap ringkas.
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: MooverSpace.sm,
+                      ),
+                      child: Center(
+                        widthFactor: 1,
+                        heightFactor: 1,
+                        child: Text(
+                          '© OpenStreetMap',
+                          semanticsLabel:
+                              '© OpenStreetMap, buka info hak cipta',
+                          style: textTheme.labelSmall?.copyWith(
+                            color: MooverColors.primary,
+                            decoration: TextDecoration.underline,
+                            decorationColor: MooverColors.primary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              )
+            : IconButton(
+                tooltip: 'Info peta © OpenStreetMap',
+                onPressed: _expand,
+                style: IconButton.styleFrom(
+                  // 48 dp (D9); di dalam peta tidak ikut padding tema.
+                  fixedSize: const Size.square(48),
+                  backgroundColor: MooverColors.surface.withValues(alpha: 0.9),
+                  foregroundColor: MooverColors.textMuted,
+                ),
+                icon: const Icon(LucideIcons.info, size: 18),
+              ),
       ),
-      child: Text(
-        '© OpenStreetMap',
-        style: Theme.of(context).textTheme.labelSmall,
-      ),
-    ),
-  ),
-);
+    );
+  }
+}
 
 /// Catatan di atas peta saat tile gagal dimuat (di dalam Stack).
 Widget _mapError(BuildContext context, {double? top}) => Positioned(

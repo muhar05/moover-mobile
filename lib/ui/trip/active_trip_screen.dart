@@ -1098,8 +1098,8 @@ class _LocationBanner extends StatelessWidget {
   );
 }
 
-/// Posisi driver di peta S08 (pemilik project 2026-12-04): penanda Moover
-/// (lingkaran primary + panah arah, cincin putih) yang meluncur ke titik GPS
+/// Posisi driver di peta S08 (pemilik project 2026-12-04): mobil tampak
+/// atas ([DriverCar]) yang meluncur ke titik GPS
 /// baru dan berputar mengikuti arah, bukan melompat. Reduced motion: lompat.
 /// Dekoratif (peta di-ExcludeSemantics).
 class DriverMarkerLayer extends StatefulWidget {
@@ -1182,7 +1182,7 @@ class _DriverMarkerLayerState extends State<DriverMarkerLayer>
             height: 44,
             child: Transform.rotate(
               angle: _currentHeading * pi / 180,
-              child: const _DriverDot(),
+              child: const Center(child: DriverCar()),
             ),
           ),
         ],
@@ -1200,31 +1200,71 @@ double _nearestTurn(double from, double to) {
   return from + delta;
 }
 
-/// Lingkaran primary + cincin putih + panah putih (7,59:1); bayangan agar
-/// terbaca di atas tile terang/gelap.
-class _DriverDot extends StatelessWidget {
-  const _DriverDot();
+/// Mobil tampak atas, moncong ke atas: diputar = belok natural (pemilik
+/// project 2026-12-04, digambar tanpa aset). Bodi primary + tepi putih
+/// (non-teks ≥3:1 di tile terang/gelap), kaca sky, lampu cyan, bayangan.
+@visibleForTesting
+class DriverCar extends StatelessWidget {
+  const DriverCar({super.key});
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      shape: BoxShape.circle,
-      color: MooverColors.primary,
-      border: Border.all(color: MooverColors.surface, width: 3),
-      boxShadow: [
-        BoxShadow(
-          color: MooverColors.text.withValues(alpha: 0.3),
-          blurRadius: 8,
-          offset: const Offset(0, 2),
-        ),
-      ],
-    ),
-    child: const Center(
-      child: Icon(
-        LucideIcons.navigation2500,
-        size: 20,
-        color: MooverColors.surface,
-      ),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      const CustomPaint(size: Size(26, 44), painter: CarPainter());
+}
+
+@visibleForTesting
+class CarPainter extends CustomPainter {
+  const CarPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    RRect r(double l, double t, double rw, double rh, double radius) =>
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(l * w, t * h, rw * w, rh * h),
+          Radius.circular(radius * w),
+        );
+    final body = r(0.08, 0.04, 0.84, 0.92, 0.38);
+    canvas
+      // Bayangan jatuh agar terbaca di atas peta.
+      ..drawRRect(
+        body.shift(const Offset(0, 2)),
+        Paint()
+          ..color = MooverColors.text.withValues(alpha: 0.35)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+      )
+      // Roda (sedikit menonjol di sisi).
+      ..drawRRect(r(0, 0.18, 1, 0.14, 0.12), Paint()..color = MooverColors.text)
+      ..drawRRect(r(0, 0.68, 1, 0.14, 0.12), Paint()..color = MooverColors.text)
+      // Bodi + tepi putih.
+      ..drawRRect(body, Paint()..color = MooverColors.primary)
+      ..drawRRect(
+        body,
+        Paint()
+          ..color = MooverColors.surface
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
+      )
+      // Kaca depan, atap, kaca belakang.
+      ..drawRRect(
+        r(0.2, 0.2, 0.6, 0.16, 0.12),
+        Paint()..color = MooverColors.sky,
+      )
+      ..drawRRect(
+        r(0.24, 0.4, 0.52, 0.22, 0.1),
+        Paint()..color = MooverColors.navy,
+      )
+      ..drawRRect(
+        r(0.22, 0.66, 0.56, 0.1, 0.1),
+        Paint()..color = MooverColors.sky,
+      );
+    // Lampu depan (arah maju).
+    final light = Paint()..color = MooverColors.cyan;
+    canvas
+      ..drawCircle(Offset(0.27 * w, 0.08 * h), 0.08 * w, light)
+      ..drawCircle(Offset(0.73 * w, 0.08 * h), 0.08 * w, light);
+  }
+
+  @override
+  bool shouldRepaint(CarPainter oldDelegate) => false;
 }

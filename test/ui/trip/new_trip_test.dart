@@ -258,7 +258,7 @@ void main() {
     expect(find.byType(ListTile), findsNothing);
     expect(find.text(plaza.name), findsOneWidget);
     expect(
-      MapCamera.of(tester.element(find.text('© OpenStreetMap'))).center,
+      MapCamera.of(tester.element(find.byType(OsmAttribution))).center,
       plaza.point,
     );
     await tap(tester, find.text('Pilih titik ini'));

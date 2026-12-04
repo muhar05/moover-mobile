@@ -5,9 +5,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/themes/theme.dart';
 import '../main_menu/mock_data.dart';
 
-/// Buka [Uri] di app bawaan; false = gagal. Diganti di tes.
-/// url_launcher disetujui pemilik project 2026-10-20.
-@visibleForTesting
+/// Buka [Uri] di app bawaan; false = gagal. Diganti di tes. Dipakai S21
+/// dan atribusi peta. url_launcher disetujui pemilik project 2026-10-20.
 Future<bool> Function(Uri) openExternal = (uri) async {
   try {
     return await launchUrl(uri, mode: LaunchMode.externalApplication);

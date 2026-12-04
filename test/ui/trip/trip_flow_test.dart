@@ -14,6 +14,7 @@ import 'package:moover/ui/trip/trip_detail_screen.dart';
 import 'package:moover/ui/time_log/time_log_screen.dart' show formatHm;
 import 'package:moover/ui/trip/trip_store.dart';
 import 'package:moover/ui/trip/trip_tracker.dart';
+import 'package:moover/ui/support/support_screen.dart' show openExternal;
 import 'package:geolocator/geolocator.dart' show LocationPermission;
 
 import '../core/design_system_test.dart' show contrast;
@@ -86,6 +87,76 @@ void main() {
   setUp(() {
     tripStatus.value = {};
     activeTrip.value = null;
+  });
+
+  testWidgets('atribusi OSM (2026-12-04): tampil saat dibuka, mengecil jadi '
+      'ⓘ setelah 5 dtk / saat peta disentuh; ⓘ & tautan copyright', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final opened = <Uri>[];
+    openExternal = (u) async {
+      opened.add(u);
+      return true;
+    };
+    addTearDown(() => openExternal = (_) async => false);
+    activeTrip.value = (trip: first, startedAt: DateTime(2030, 1, 1, 9));
+    await tester.pumpWidget(
+      app(home: ActiveTripScreen(active: activeTrip.value!)),
+    );
+    await tester.pump();
+    const label = '© OpenStreetMap';
+    expect(find.text(label), findsOneWidget);
+    // Tautan ke halaman hak cipta, target sentuh ≥48.
+    expect(
+      tester
+          .getSize(
+            find
+                .ancestor(of: find.text(label), matching: find.byType(InkWell))
+                .first,
+          )
+          .height,
+      greaterThanOrEqualTo(48),
+    );
+    // Label ringkas di pojok, tidak menutup peta (bukan panel setinggi peta).
+    final box = tester.getRect(
+      find.ancestor(of: find.text(label), matching: find.byType(InkWell)).first,
+    );
+    expect(box.height, lessThanOrEqualTo(56));
+    expect(box.width, lessThan(200));
+    await tester.tap(find.text(label));
+    expect(opened, [OsmAttribution.copyright]);
+    expect(
+      OsmAttribution.copyright.toString(),
+      'https://www.openstreetmap.org/copyright',
+    );
+
+    // Belum 5 detik: masih tampil.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text(label), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text(label), findsNothing);
+    final info = find.byTooltip('Info peta © OpenStreetMap');
+    expect(info, findsOneWidget);
+    expect(tester.getSize(info).height, greaterThanOrEqualTo(48));
+
+    // ⓘ membukanya lagi, lalu mengecil lagi.
+    await tester.tap(info);
+    await tester.pump();
+    expect(find.text(label), findsOneWidget);
+    await tester.pump(OsmAttribution.showFor + const Duration(seconds: 1));
+    expect(find.text(label), findsNothing);
+
+    // Geser peta saat tampil: langsung mengecil.
+    await tester.tap(info);
+    await tester.pump();
+    await tester.drag(find.byType(FlutterMap), const Offset(-80, 0));
+    await tester.pump();
+    expect(find.text(label), findsNothing);
+    expect(info, findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+    activeTrip.value = null;
+    handle.dispose();
   });
 
   testWidgets('lokasi (U25, 2026-12-04): Start mulai kirim, End berhenti', (
@@ -396,7 +467,7 @@ void main() {
       tester.widget<TileLayer>(find.byType(TileLayer)).urlTemplate,
       contains('tile.openstreetmap.org'),
     );
-    expect(find.text('© OpenStreetMap'), findsOneWidget);
+    expect(find.text('© OpenStreetMap'), findsOneWidget); // saat dibuka
     // Peta tanpa semantik (rute sudah ada sebagai teks).
     expect(
       find.ancestor(of: map, matching: find.byType(ExcludeSemantics)),
@@ -654,7 +725,7 @@ void main() {
     await start(tester);
     expect(find.byType(ActiveTripScreen), findsOneWidget);
     MapCamera camera() =>
-        MapCamera.of(tester.element(find.text('© OpenStreetMap')));
+        MapCamera.of(tester.element(find.byType(OsmAttribution)));
     bool visible(LatLng p) => camera().visibleBounds.contains(p);
     bool detailOpen() => find.text('Detail perjalanan').evaluate().isNotEmpty;
     expect([origin, destination, far].every(visible), isTrue);
@@ -844,7 +915,7 @@ void main() {
     await tapAction(tester, 'Tujuan');
     expect(find.text('Tambah tujuan'), findsOneWidget);
     expect(
-      MapCamera.of(tester.element(find.text('© OpenStreetMap'))).center,
+      MapCamera.of(tester.element(find.byType(OsmAttribution))).center,
       destination,
     );
     await tester.drag(find.byType(FlutterMap), const Offset(-100, 0));
@@ -891,7 +962,7 @@ void main() {
     );
     await tapAction(tester, 'Tujuan');
     expect(
-      MapCamera.of(tester.element(find.text('© OpenStreetMap'))).center,
+      MapCamera.of(tester.element(find.byType(OsmAttribution))).center,
       added,
     );
     await tester.pageBack();

@@ -14,6 +14,7 @@ import '../core/widgets/widgets.dart';
 import '../main_menu/main_menu_screen.dart' show formatDate;
 import '../main_menu/mock_data.dart';
 import '../time_log/time_log_screen.dart' show formatDuration, formatHm;
+import 'trip_tracker.dart';
 
 part 'active_trip_screen.dart';
 part 'location_picker_screen.dart';

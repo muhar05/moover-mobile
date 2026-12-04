@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -12,6 +13,8 @@ import 'package:moover/ui/main_menu/mock_data.dart';
 import 'package:moover/ui/trip/trip_detail_screen.dart';
 import 'package:moover/ui/time_log/time_log_screen.dart' show formatHm;
 import 'package:moover/ui/trip/trip_store.dart';
+import 'package:moover/ui/trip/trip_tracker.dart';
+import 'package:geolocator/geolocator.dart' show LocationPermission;
 
 import '../core/design_system_test.dart' show contrast;
 
@@ -83,6 +86,87 @@ void main() {
   setUp(() {
     tripStatus.value = {};
     activeTrip.value = null;
+  });
+
+  testWidgets('lokasi (U25, 2026-12-04): Start mulai kirim, End berhenti', (
+    tester,
+  ) async {
+    final sent = <(String, int)>[];
+    final gps = StreamController<TripPosition>.broadcast();
+    addTearDown(gps.close);
+    tripTracker = TripTracker(
+      ensurePermission: () async => LocationPermission.whileInUse,
+      serviceEnabled: () async => true,
+      positions: () => gps.stream,
+      send: (trip, batch) async => sent.add((trip, batch.length)),
+    );
+    await openFirst(tester);
+    expect(tripTracker.state.value, TrackingState.off);
+    await start(tester);
+    expect(tripTracker.state.value, TrackingState.sharing);
+    // Diizinkan: tanpa banner (notifikasi Android yang menandai).
+    expect(find.textContaining('tidak dibagikan'), findsNothing);
+    gps.add((
+      at: DateTime(2030, 1, 2, 9, 30),
+      lat: -6.19,
+      lng: 106.83,
+      accuracyM: 8,
+      speedKmh: 20,
+      heading: 0,
+    ));
+    await tester.pump();
+    expect(sent, [(first.number, 1)]);
+
+    await tapAction(tester, 'Akhiri trip');
+    await tap(tester, find.byType(CheckboxListTile));
+    await tap(tester, find.widgetWithText(FilledButton, 'Akhiri'));
+    expect(activeTrip.value, isNull);
+    expect(tripTracker.state.value, TrackingState.off);
+    expect(gps.hasListener, isFalse, reason: 'GPS berhenti setelah End');
+  });
+
+  testWidgets('izin lokasi ditolak: trip tetap berjalan + banner, buka '
+      'pengaturan lalu coba lagi', (tester) async {
+    final handle = tester.ensureSemantics();
+    var opened = 0;
+    var permission = LocationPermission.denied;
+    openLocationAppSettings = () async {
+      opened++;
+      permission = LocationPermission.whileInUse; // driver mengizinkan
+      return true;
+    };
+    addTearDown(() => openLocationAppSettings = () async => false);
+    tripTracker = TripTracker(
+      ensurePermission: () async => permission,
+      serviceEnabled: () async => true,
+      positions: () => const Stream.empty(),
+      send: (_, _) async {},
+    );
+    await openFirst(tester);
+    await start(tester);
+    expect(find.byType(ActiveTripScreen), findsOneWidget);
+    expect(
+      activeTrip.value?.trip.number,
+      first.number,
+      reason: 'tidak diblokir',
+    );
+    const msg = 'Lokasi tidak dibagikan ke admin.';
+    expect(find.text(msg), findsOneWidget);
+    final c = tester.widget<Text>(find.text(msg)).style!.color!;
+    expect(contrast(c, StatusTone.warn.background), greaterThanOrEqualTo(4.5));
+    expect(
+      tester.getSemantics(find.text(msg)),
+      isSemantics(label: msg, isLiveRegion: true),
+    );
+    expect(
+      tester.getSize(find.widgetWithText(TextButton, 'Izinkan')).height,
+      greaterThanOrEqualTo(48),
+    );
+    await tap(tester, find.text('Izinkan'));
+    expect(opened, 1);
+    expect(tripTracker.state.value, TrackingState.sharing);
+    expect(find.text(msg), findsNothing);
+    handle.dispose();
   });
 
   testWidgets('alur Start → S08 → Back → banner → End → S10 → Beranda', (
@@ -602,11 +686,12 @@ void main() {
     expect([origin, destination].every(visible), isTrue);
     expect(visible(far), isFalse);
 
-    // Peta tetap bisa digeser (area di atas panel ringkas).
+    // Peta tetap bisa digeser (area di atas panel ringkas; panel bisa
+    // lebih tinggi saat banner lokasi tampil, jadi ukur dari atas panel).
     final center = camera().center;
     final from = Offset(
       400,
-      tester.getTopLeft(find.text('Tujuan saat ini · 1 dari 2')).dy - 100,
+      tester.getTopLeft(find.text('Dalam Perjalanan')).dy - 100,
     );
     await tester.dragFrom(from, const Offset(-120, 0));
     await tester.pumpAndSettle();

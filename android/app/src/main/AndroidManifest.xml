@@ -5,6 +5,17 @@
     <!-- Paket camera menambah izin mikrofon (untuk rekam video); app hanya
          memotret (enableAudio: false), jadi dihapus (disetujui 2026-10-14). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove"/>
+    <!-- Lokasi trip berjalan tiap 5 menit (U25, pemilik project 2026-12-04).
+         Hanya "saat app digunakan": layar mati ditangani foreground service
+         geolocator, tanpa ACCESS_BACKGROUND_LOCATION. README geolocator
+         14.1.2 menyebut plugin mendeklarasikan FOREGROUND_SERVICE_LOCATION,
+         tetapi geolocator_android 5.2.1 tidak (dicek di APK 2026-12-04);
+         tanpa ini service crash di Android 14+. Notifikasi: Android 13+. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="Moover"
         android:name="${applicationName}"

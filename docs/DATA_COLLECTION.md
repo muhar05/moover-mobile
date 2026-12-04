@@ -135,7 +135,7 @@ Lihat [`TRIP_DATA.md`](TRIP_DATA.md) untuk field lengkap. Yang **dikirim** dari 
 | `lat`, `lng`, `accuracy_m` | number | Kirim | |
 | `speed_kmh`, `heading` | number \| null | Kirim | usulan, opsional |
 
-**Belum dibangun.** Kebutuhan dari sisi admin (KAK §5.3.2); interval, mode background, dan baterai: Belum ditentukan. Pengiriman saat offline (antrean): Q-T5.
+**Dibangun di app (Android, 2026-12-04), belum terkirim ke server** (endpoint belum ada; demo hanya mencatat jumlah titik). Keputusan pemilik project: tiap 5 menit selama `on_trip`, juga saat layar mati lewat foreground service; izin ditolak = trip tetap jalan + banner. Gagal kirim diantre di memori. Kontrak: `POST /trips/{number}/positions` (`openapi.json`). iOS: belum.
 
 ## 5. Reimburse (S14–S16, U20–U24)
 

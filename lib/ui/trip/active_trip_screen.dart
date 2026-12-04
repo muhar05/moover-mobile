@@ -342,6 +342,7 @@ class _ActiveTripScreenState extends State<ActiveTripScreen>
                 label: const Text('Lihat detail'),
               ),
             ),
+            const _LocationBanner(),
             currentStop,
           ],
         ),
@@ -1025,4 +1026,70 @@ class _ReportSheetState extends State<_ReportSheet> {
       ),
     );
   }
+}
+
+/// Lokasi tidak dibagikan: trip tetap berjalan (pemilik project 2026-12-04,
+/// Q-T4). Teks warn di latar warn ≥4,5:1 (D6). Saat dibagikan: tidak tampil
+/// (notifikasi tetap Android sudah menandainya).
+class _LocationBanner extends StatelessWidget {
+  const _LocationBanner();
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: tripTracker.state,
+    builder: (context, state, _) {
+      final (message, fix) = switch (state) {
+        TrackingState.denied => ('Lokasi tidak dibagikan ke admin.', 'Izinkan'),
+        TrackingState.serviceOff => (
+          'GPS mati, lokasi tidak dibagikan.',
+          'Nyalakan',
+        ),
+        _ => (null, null),
+      };
+      if (message == null) return const SizedBox.shrink();
+      const tone = StatusTone.warn;
+      // Satu baris ringkas: panel tidak menutup peta (2026-12-04).
+      return Container(
+        padding: const EdgeInsetsDirectional.only(start: MooverSpace.md),
+        decoration: BoxDecoration(
+          color: tone.background,
+          borderRadius: BorderRadius.circular(MooverRadius.md),
+        ),
+        child: Row(
+          spacing: MooverSpace.sm,
+          children: [
+            ExcludeSemantics(
+              child: Icon(
+                LucideIcons.mapPinOff,
+                size: 20,
+                color: tone.foreground,
+              ),
+            ),
+            Expanded(
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  message,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: tone.foreground,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () async {
+                state == TrackingState.denied
+                    ? await openLocationAppSettings()
+                    : await openLocationServiceSettings();
+                await tripTracker.retry();
+              },
+              style: TextButton.styleFrom(foregroundColor: tone.foreground),
+              child: Text(fix!),
+            ),
+          ],
+        ),
+      );
+    },
+  );
 }

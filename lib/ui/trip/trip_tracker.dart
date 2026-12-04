@@ -1,0 +1,183 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:geolocator/geolocator.dart';
+
+/// Posisi saat trip berjalan (U25, KAK §5.3.2). Keputusan pemilik project
+/// 2026-12-04: tiap 5 menit selama on_trip, juga saat layar mati (Android
+/// foreground service + notifikasi tetap, izin "saat app digunakan" saja);
+/// izin ditolak = trip tetap jalan + banner. Kontrak: POST
+/// /trips/{number}/positions (docs/openapi.json).
+///
+/// ponytail: belum ada backend; [send] demo hanya mencatat jumlah titik.
+/// Antrean di memori, hilang bila app ditutup paksa (Q-T5). iOS belum
+/// (Info.plist belum diubah, pemilik project 2026-12-04: Android saja).
+typedef TripPosition = ({
+  DateTime at,
+  double lat,
+  double lng,
+  double? accuracyM,
+  double? speedKmh,
+  double? heading,
+});
+
+/// JSON kontrak `TripPosition`.
+Map<String, Object?> positionJson(TripPosition p) => {
+  'at': p.at.toIso8601String(),
+  'lat': p.lat,
+  'lng': p.lng,
+  'accuracy_m': p.accuracyM,
+  'speed_kmh': p.speedKmh,
+  'heading': p.heading,
+};
+
+/// Status berbagi lokasi untuk banner S08.
+enum TrackingState { off, starting, sharing, denied, serviceOff }
+
+class TripTracker {
+  TripTracker({
+    Future<LocationPermission> Function()? ensurePermission,
+    Future<bool> Function()? serviceEnabled,
+    Stream<TripPosition> Function()? positions,
+    Future<void> Function(String trip, List<TripPosition> batch)? send,
+  }) : _ensurePermission = ensurePermission ?? _requestPermission,
+       _serviceEnabled = serviceEnabled ?? Geolocator.isLocationServiceEnabled,
+       _positions = positions ?? _gpsStream,
+       _send = send ?? _demoSend;
+
+  /// Interval kirim (pemilik project 2026-12-04).
+  static const interval = Duration(minutes: 5);
+
+  final Future<LocationPermission> Function() _ensurePermission;
+  final Future<bool> Function() _serviceEnabled;
+  final Stream<TripPosition> Function() _positions;
+  final Future<void> Function(String, List<TripPosition>) _send;
+
+  final state = ValueNotifier(TrackingState.off);
+  final _queue = <TripPosition>[];
+  StreamSubscription<TripPosition>? _sub;
+  String? _trip;
+  DateTime? _lastSent;
+
+  /// Titik belum terkirim (gagal kirim / sinyal hilang).
+  @visibleForTesting
+  List<TripPosition> get pending => List.unmodifiable(_queue);
+
+  /// Mulai saat Start Trip atau saat trip berjalan dipulihkan.
+  Future<void> start(String trip) async {
+    if (_trip == trip && _sub != null) return;
+    await stop();
+    _trip = trip;
+    state.value = TrackingState.starting;
+    final permission = await _ensurePermission();
+    if (_trip != trip) return; // dihentikan saat menunggu izin
+    if (permission == LocationPermission.denied ||
+        permission == LocationPermission.deniedForever ||
+        permission == LocationPermission.unableToDetermine) {
+      state.value = TrackingState.denied;
+      return;
+    }
+    if (!await _serviceEnabled()) {
+      if (_trip == trip) state.value = TrackingState.serviceOff;
+      return;
+    }
+    if (_trip != trip) return;
+    state.value = TrackingState.sharing;
+    _sub = _positions().listen(
+      (p) => _onPosition(trip, p),
+      onError: (Object e) => debugPrint('GPS trip $trip gagal: $e'),
+    );
+  }
+
+  /// Ulangi setelah driver mengubah izin atau menyalakan GPS.
+  Future<void> retry() async {
+    final trip = _trip;
+    if (trip == null) return;
+    _trip = null;
+    await start(trip);
+  }
+
+  /// Saat End/Cancel Trip atau logout: kirim sisa antrean lalu berhenti.
+  Future<void> stop() async {
+    // Status dan trip diubah sebelum await: titik yang masih datang saat
+    // stream ditutup diabaikan, dan banner langsung tahu sudah berhenti.
+    final trip = _trip;
+    final sub = _sub;
+    _sub = null;
+    _trip = null;
+    _lastSent = null;
+    state.value = TrackingState.off;
+    await sub?.cancel();
+    if (trip != null) await _flush(trip);
+    _queue.clear();
+  }
+
+  void _onPosition(String trip, TripPosition p) {
+    if (_trip != trip) return;
+    final last = _lastSent;
+    // Titik pertama langsung; berikutnya tiap [interval].
+    if (last != null && p.at.difference(last) < interval) return;
+    _lastSent = p.at;
+    _queue.add(p);
+    _flush(trip);
+  }
+
+  Future<void> _flush(String trip) async {
+    if (_queue.isEmpty) return;
+    final batch = List.of(_queue);
+    try {
+      await _send(trip, batch);
+      _queue.removeRange(0, batch.length);
+    } on Object catch (e) {
+      // Tetap di antrean; ikut terkirim bersama titik berikutnya.
+      debugPrint('Posisi trip $trip belum terkirim (${batch.length}): $e');
+    }
+  }
+}
+
+Future<LocationPermission> _requestPermission() async {
+  final now = await Geolocator.checkPermission();
+  return now == LocationPermission.denied
+      ? Geolocator.requestPermission()
+      : now;
+}
+
+/// GPS Android sebagai foreground service: tetap jalan saat layar mati.
+Stream<TripPosition> _gpsStream() =>
+    Geolocator.getPositionStream(
+      locationSettings: AndroidSettings(
+        accuracy: LocationAccuracy.high,
+        intervalDuration: TripTracker.interval,
+        foregroundNotificationConfig: const ForegroundNotificationConfig(
+          notificationTitle: 'Moover membagikan lokasi trip',
+          notificationText: 'Lokasi dikirim tiap 5 menit selama trip berjalan.',
+          notificationChannelName: 'Lokasi trip',
+          setOngoing: true,
+          enableWakeLock: true,
+        ),
+      ),
+    ).map(
+      (p) => (
+        at: p.timestamp,
+        lat: p.latitude,
+        lng: p.longitude,
+        accuracyM: p.accuracy,
+        speedKmh: p.speed < 0 ? null : p.speed * 3.6,
+        heading: p.heading < 0 ? null : p.heading,
+      ),
+    );
+
+/// ponytail: belum ada backend (U25 belum Terverifikasi); ganti dengan POST
+/// /trips/{trip}/positions. Tidak mencatat koordinat ke log.
+Future<void> _demoSend(String trip, List<TripPosition> batch) async =>
+    debugPrint(
+      'Posisi trip $trip: ${batch.length} titik (demo, tidak dikirim)',
+    );
+
+/// Satu tracker untuk app; tes menggantinya dengan GPS/kirim palsu.
+TripTracker tripTracker = TripTracker();
+
+/// Buka pengaturan izin app / GPS (tes menggantinya).
+Future<bool> Function() openLocationAppSettings = Geolocator.openAppSettings;
+Future<bool> Function() openLocationServiceSettings =
+    Geolocator.openLocationSettings;

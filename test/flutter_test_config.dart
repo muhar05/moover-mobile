@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:moover/ui/reimburse/reimburse_store.dart';
 import 'package:moover/ui/trip/trip_detail_screen.dart' show fetchRoute;
 import 'package:moover/ui/trip/trip_store.dart';
+import 'package:moover/ui/trip/trip_tracker.dart';
+import 'package:geolocator/geolocator.dart' show LocationPermission;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// Cache tile flutter_map (singleton, butuh path_provider) dibuat di sini,
@@ -22,5 +24,14 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   setUp(reimburseStore.reset);
   setUp(tripStore.reset);
   setUp(() => fetchRoute = (_) async => null);
+  // Tanpa GPS/izin asli: izin ditolak, tidak ada yang dikirim.
+  setUp(
+    () => tripTracker = TripTracker(
+      ensurePermission: () async => LocationPermission.denied,
+      serviceEnabled: () async => false,
+      positions: () => const Stream.empty(),
+      send: (_, _) async {},
+    ),
+  );
   await testMain();
 }

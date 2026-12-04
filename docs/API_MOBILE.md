@@ -47,6 +47,7 @@ Semua contoh di `openapi.json` diambil dari data dummy app dan dicek otomatis ol
 | POST | `/trips/{number}/stops/{seq}/arrive` | S08 | tiba berurutan |
 | POST | `/trips/{number}/end` | S08 → S10 | `on_trip` → `waiting_feedback` + `feedback_qr` |
 | POST | `/trips/{number}/reports` | S08 | lapor kendala (bukan KAK) |
+| POST | `/trips/{number}/positions` | S08 | posisi GPS tiap 5 menit selama `on_trip`, juga saat layar mati (U25) |
 | GET | `/reimbursements` | S14 | filter `status`, paging |
 | GET | `/reimbursements/summary` | S14 | nominal Diproses/Dibayar, jumlah Ditolak, jumlah per status |
 | POST | `/reimbursements` | S15 | multipart dengan foto nota |
@@ -64,11 +65,22 @@ Reimburse: `submitted` → `approved` → `paid`; `submitted`/`approved` → `re
 
 Absensi: clock-in sekali per hari (`409 ALREADY`); clock-out sebelum clock-in: `409 NOT_CLOCKED_IN`. `completed` bila clock-out ≥ 16.30 (KAK §6.8, sama dengan mock web).
 
+## Posisi saat trip berjalan (U25)
+
+Keputusan pemilik project 2026-12-04:
+
+- Interval **5 menit** selama trip `on_trip`; titik pertama saat Start Trip, terakhir saat End/Cancel.
+- Tetap terkirim saat layar mati lewat **foreground service** Android dengan notifikasi tetap "Moover membagikan lokasi trip". Izin cukup "saat app digunakan" (tanpa `ACCESS_BACKGROUND_LOCATION`).
+- Driver menolak izin: trip **tetap berjalan**, banner peringatan di layar trip; tidak ada posisi terkirim.
+- Gagal kirim (sinyal hilang): titik diantre di memori dan dikirim bersama titik berikutnya (`positions` berisi lebih dari satu). Antrean hilang bila app ditutup paksa.
+- iOS: belum (build iOS belum bisa di Mac pengembang; `Info.plist` belum diubah).
+
+Cara backend menyimpan dan menampilkan posisi di dashboard admin: diputuskan backend.
+
 ## Sengaja belum masuk kontrak
 
 - Ubah profil, foto, kata sandi (Q-B8).
 - Notifikasi dan push token (Q-T2, S22).
-- Kirim posisi live saat trip (U25).
 - Aksi offline: antre atau tolak (Q-T5).
 
 ## Diputuskan backend

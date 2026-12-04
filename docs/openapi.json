@@ -3,7 +3,7 @@
   "info": {
     "title": "Moover Driver API (mobile)",
     "version": "0.1.0-usulan",
-    "description": "**Status: USULAN dari tim mobile (2026-12-03). Belum ada endpoint yang Terverifikasi** (`../moover-mobile-planning/API_CONTRACT.md`). Path, nama field, dan enum boleh diubah backend; mobile akan menyesuaikan.\n\nContoh (`example`) diambil dari data dummy aplikasi (`lib/ui/main_menu/mock_data.dart`, `lib/ui/reimburse/reimburse_store.dart`, `lib/ui/login/login_screen.dart`) dan dicek otomatis oleh `test/openapi_test.dart`. Semua data fiktif.\n\nKonvensi: waktu ISO 8601 dengan offset `+07:00` (UI menampilkan WIB); tanggal `YYYY-MM-DD`; nominal integer Rupiah; koordinat WGS84; berkas lewat `multipart/form-data` (atau presigned URL ke RustFS S3: Perlu konfirmasi, Q-T1). Respons sukses langsung berisi objek (tanpa pembungkus).\n\nTidak termasuk (belum ada di app / belum diputuskan): ubah profil & kata sandi (Q-B8), notifikasi (Q-T2, S22), kirim posisi live saat trip (U25), aksi offline (Q-T5).\n\nDetail data per entitas: `docs/DATA_COLLECTION.md`, `docs/TRIP_DATA.md`, `docs/REIMBURSE_DATA.md`."
+    "description": "**Status: USULAN dari tim mobile (2026-12-03). Belum ada endpoint yang Terverifikasi** (`../moover-mobile-planning/API_CONTRACT.md`). Path, nama field, dan enum boleh diubah backend; mobile akan menyesuaikan.\n\nContoh (`example`) diambil dari data dummy aplikasi (`lib/ui/main_menu/mock_data.dart`, `lib/ui/reimburse/reimburse_store.dart`, `lib/ui/login/login_screen.dart`) dan dicek otomatis oleh `test/openapi_test.dart`. Semua data fiktif.\n\nKonvensi: waktu ISO 8601 dengan offset `+07:00` (UI menampilkan WIB); tanggal `YYYY-MM-DD`; nominal integer Rupiah; koordinat WGS84; berkas lewat `multipart/form-data` (atau presigned URL ke RustFS S3: Perlu konfirmasi, Q-T1). Respons sukses langsung berisi objek (tanpa pembungkus).\n\nTidak termasuk (belum ada di app / belum diputuskan): ubah profil & kata sandi (Q-B8), notifikasi (Q-T2, S22), aksi offline (Q-T5).\n\nDetail data per entitas: `docs/DATA_COLLECTION.md`, `docs/TRIP_DATA.md`, `docs/REIMBURSE_DATA.md`."
   },
   "servers": [
     {
@@ -2526,6 +2526,87 @@
           }
         ]
       }
+    },
+    "/trips/{number}/positions": {
+      "post": {
+        "operationId": "sendTripPositions",
+        "summary": "Kirim posisi saat trip berjalan (S08, U25)",
+        "tags": [
+          "Trip"
+        ],
+        "description": "Hanya saat on_trip. Interval 5 menit (pemilik project 2026-12-04). Titik pertama dikirim saat Start Trip, terakhir saat End/Cancel. Driver menolak izin lokasi: trip tetap berjalan, app tidak mengirim apa pun (Q-T4, pemilik project 2026-12-04). Format penyimpanan/penampilan di dashboard admin: diputuskan backend.",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Nomor trip, mis. TRP-20261009-0001."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TripPositionBatch"
+              },
+              "example": {
+                "positions": [
+                  {
+                    "at": "2026-10-09T09:32:00+07:00",
+                    "lat": -6.1865,
+                    "lng": 106.834,
+                    "accuracy_m": 10,
+                    "speed_kmh": 0,
+                    "heading": null
+                  },
+                  {
+                    "at": "2026-10-09T09:37:00+07:00",
+                    "lat": -6.2011,
+                    "lng": 106.8262,
+                    "accuracy_m": 12,
+                    "speed_kmh": 34.5,
+                    "heading": 190
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Diterima. Tanpa isi; app menghapus titik terkirim dari antrean."
+          },
+          "409": {
+            "description": "Error. Kode: INVALID_TRANSITION (trip tidak on_trip; app berhenti mengirim)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error. Kode: VALIDATION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -3682,6 +3763,71 @@
           },
           "driver": {
             "$ref": "#/components/schemas/Driver"
+          }
+        }
+      },
+      "TripPosition": {
+        "type": "object",
+        "required": [
+          "at",
+          "lat",
+          "lng"
+        ],
+        "description": "Satu titik GPS saat trip berjalan (U25, KAK §5.3.2). Pemilik project 2026-12-04: tiap 5 menit selama on_trip, juga saat layar mati (Android foreground service).",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Waktu titik diambil di HP, bukan waktu terkirim."
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lng": {
+            "type": "number"
+          },
+          "accuracy_m": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "speed_kmh": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "heading": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Derajat 0–360."
+          }
+        },
+        "example": {
+          "at": "2026-10-09T09:37:00+07:00",
+          "lat": -6.2011,
+          "lng": 106.8262,
+          "accuracy_m": 12,
+          "speed_kmh": 34.5,
+          "heading": 190
+        }
+      },
+      "TripPositionBatch": {
+        "type": "object",
+        "required": [
+          "positions"
+        ],
+        "description": "Satu atau lebih titik, urut waktu. Lebih dari satu bila sempat gagal kirim (sinyal hilang); app menyimpan antrean di memori selama trip berjalan.",
+        "properties": {
+          "positions": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/TripPosition"
+            }
           }
         }
       }

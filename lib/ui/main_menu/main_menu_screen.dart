@@ -19,6 +19,7 @@ import '../time_log/time_log_screen.dart';
 import '../trip/new_trip_screen.dart';
 import '../trip/trip_detail_screen.dart';
 import '../trip/trip_store.dart';
+import '../trip/trip_tracker.dart';
 import '../vehicle/vehicle_screen.dart';
 import 'mock_data.dart';
 
@@ -64,6 +65,21 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
     super.initState();
     if (reimburseStore.items == null) reimburseStore.load();
     tripStore.load(); // sekali; memulihkan trip tambahan dan status
+    // Lokasi mengikuti trip berjalan: Start, End, dan pulih dari SQLite.
+    activeTrip.addListener(_track);
+    _track();
+  }
+
+  void _track() => switch (activeTrip.value) {
+    final active? => tripTracker.start(active.trip.number),
+    null => tripTracker.stop(),
+  };
+
+  @override
+  void dispose() {
+    activeTrip.removeListener(_track);
+    tripTracker.stop(); // logout
+    super.dispose();
   }
 
   @override

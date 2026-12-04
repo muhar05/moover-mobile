@@ -184,6 +184,10 @@ class _ActiveTripScreenState extends State<ActiveTripScreen>
                           controller: _map,
                           onTap: focusMap,
                           onRoute: (r) => setState(() => _road = r),
+                          overlay: ValueListenableBuilder(
+                            valueListenable: tripTracker.position,
+                            builder: (context, p, _) => DriverMarkerLayer(p),
+                          ),
                         )
                       // Tanpa titik peta: teks muted di blueTint 5,58:1.
                       : GestureDetector(
@@ -1091,5 +1095,136 @@ class _LocationBanner extends StatelessWidget {
         ),
       );
     },
+  );
+}
+
+/// Posisi driver di peta S08 (pemilik project 2026-12-04): penanda Moover
+/// (lingkaran primary + panah arah, cincin putih) yang meluncur ke titik GPS
+/// baru dan berputar mengikuti arah, bukan melompat. Reduced motion: lompat.
+/// Dekoratif (peta di-ExcludeSemantics).
+class DriverMarkerLayer extends StatefulWidget {
+  const DriverMarkerLayer(this.position, {super.key});
+
+  final TripPosition? position;
+
+  /// Sedikit lebih lama dari [TripTracker.readEvery] (3 dtk): gerak tidak
+  /// berhenti sebelum titik berikutnya tiba.
+  static const glide = Duration(milliseconds: 3200);
+
+  @override
+  State<DriverMarkerLayer> createState() => _DriverMarkerLayerState();
+}
+
+class _DriverMarkerLayerState extends State<DriverMarkerLayer>
+    with SingleTickerProviderStateMixin {
+  late final _move = AnimationController(
+    vsync: this,
+    duration: DriverMarkerLayer.glide,
+  );
+  LatLng? _from, _to;
+  double _fromHeading = 0, _toHeading = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _jumpTo(widget.position);
+  }
+
+  @override
+  void didUpdateWidget(DriverMarkerLayer old) {
+    super.didUpdateWidget(old);
+    final p = widget.position;
+    if (p == old.position) return;
+    if (p == null || _to == null || MediaQuery.disableAnimationsOf(context)) {
+      _jumpTo(p);
+      return;
+    }
+    // Mulai dari posisi yang sedang tampil, bukan titik lama: tanpa sentak.
+    _from = _current;
+    _fromHeading = _currentHeading;
+    _to = LatLng(p.lat, p.lng);
+    _toHeading = _nearestTurn(_fromHeading, p.heading ?? _fromHeading);
+    _move.forward(from: 0);
+  }
+
+  void _jumpTo(TripPosition? p) {
+    _move.value = 1;
+    _to = p == null ? null : LatLng(p.lat, p.lng);
+    _from = _to;
+    _toHeading = _fromHeading = p?.heading ?? _toHeading;
+  }
+
+  double get _t => Curves.easeInOut.transform(_move.value);
+
+  LatLng get _current => LatLng(
+    _from!.latitude + (_to!.latitude - _from!.latitude) * _t,
+    _from!.longitude + (_to!.longitude - _from!.longitude) * _t,
+  );
+
+  double get _currentHeading => _fromHeading + (_toHeading - _fromHeading) * _t;
+
+  @override
+  void dispose() {
+    _move.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_to == null) return const SizedBox.shrink();
+    return AnimatedBuilder(
+      animation: _move,
+      builder: (context, _) => MarkerLayer(
+        markers: [
+          Marker(
+            point: _current,
+            width: 44,
+            height: 44,
+            child: Transform.rotate(
+              angle: _currentHeading * pi / 180,
+              child: const _DriverDot(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Belokan terpendek: 350° → 10° berputar 20°, bukan 340°.
+@visibleForTesting
+double nearestTurn(double from, double to) => _nearestTurn(from, to);
+
+double _nearestTurn(double from, double to) {
+  final delta = ((to - from) % 360 + 540) % 360 - 180;
+  return from + delta;
+}
+
+/// Lingkaran primary + cincin putih + panah putih (7,59:1); bayangan agar
+/// terbaca di atas tile terang/gelap.
+class _DriverDot extends StatelessWidget {
+  const _DriverDot();
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: MooverColors.primary,
+      border: Border.all(color: MooverColors.surface, width: 3),
+      boxShadow: [
+        BoxShadow(
+          color: MooverColors.text.withValues(alpha: 0.3),
+          blurRadius: 8,
+          offset: const Offset(0, 2),
+        ),
+      ],
+    ),
+    child: const Center(
+      child: Icon(
+        LucideIcons.navigation2500,
+        size: 20,
+        color: MooverColors.surface,
+      ),
+    ),
   );
 }

@@ -45,8 +45,12 @@ class TripTracker {
        _positions = positions ?? _gpsStream,
        _send = send ?? _demoSend;
 
-  /// Interval kirim (pemilik project 2026-12-04).
+  /// Interval kirim ke server (pemilik project 2026-12-04).
   static const interval = Duration(minutes: 5);
+
+  /// Baca GPS untuk marker S08 agar bergerak mulus (pemilik project
+  /// 2026-12-04); pengiriman tetap tiap [interval].
+  static const readEvery = Duration(seconds: 3);
 
   final Future<LocationPermission> Function() _ensurePermission;
   final Future<bool> Function() _serviceEnabled;
@@ -54,6 +58,9 @@ class TripTracker {
   final Future<void> Function(String, List<TripPosition>) _send;
 
   final state = ValueNotifier(TrackingState.off);
+
+  /// Posisi terakhir untuk marker S08; null = belum ada / berhenti.
+  final position = ValueNotifier<TripPosition?>(null);
   final _queue = <TripPosition>[];
   StreamSubscription<TripPosition>? _sub;
   String? _trip;
@@ -107,6 +114,7 @@ class TripTracker {
     _trip = null;
     _lastSent = null;
     state.value = TrackingState.off;
+    position.value = null;
     await sub?.cancel();
     if (trip != null) await _flush(trip);
     _queue.clear();
@@ -114,6 +122,7 @@ class TripTracker {
 
   void _onPosition(String trip, TripPosition p) {
     if (_trip != trip) return;
+    position.value = p;
     final last = _lastSent;
     // Titik pertama langsung; berikutnya tiap [interval].
     if (last != null && p.at.difference(last) < interval) return;
@@ -147,7 +156,9 @@ Stream<TripPosition> _gpsStream() =>
     Geolocator.getPositionStream(
       locationSettings: AndroidSettings(
         accuracy: LocationAccuracy.high,
-        intervalDuration: TripTracker.interval,
+        // ponytail: baca tiap 3 dtk untuk marker; kirim tetap 5 mnt.
+        // Lebih boros baterai; naikkan bila uji HP menunjukkan perlu.
+        intervalDuration: TripTracker.readEvery,
         foregroundNotificationConfig: const ForegroundNotificationConfig(
           notificationTitle: 'Moover membagikan lokasi trip',
           notificationText: 'Lokasi dikirim tiap 5 menit selama trip berjalan.',

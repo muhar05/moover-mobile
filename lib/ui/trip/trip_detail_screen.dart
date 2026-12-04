@@ -443,6 +443,7 @@ class RouteMap extends StatefulWidget {
     this.controller,
     this.onTap,
     this.onRoute,
+    this.overlay,
   }) : assert(points.length > 1);
 
   /// Jemput, lalu tujuan. Berubah = key baru (rute dimuat di initState).
@@ -459,6 +460,9 @@ class RouteMap extends StatefulWidget {
 
   /// Rute jalan tiba (S08: total rute di panel).
   final ValueChanged<RoadRoute>? onRoute;
+
+  /// Layer tambahan di atas rute (S08: posisi driver).
+  final Widget? overlay;
 
   @override
   State<RouteMap> createState() => _RouteMapState();
@@ -697,6 +701,7 @@ class _RouteMapState extends State<RouteMap> {
                         ),
                     ],
                   ),
+                  ?widget.overlay,
                   Padding(
                     padding: EdgeInsets.only(bottom: full ? padding.bottom : 0),
                     child: _osmAttribution(context),

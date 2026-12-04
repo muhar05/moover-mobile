@@ -130,6 +130,22 @@ void main() {
     await t.stop();
   });
 
+  test('posisi untuk marker: setiap titik GPS (bukan hanya tiap 5 menit), '
+      'kosong setelah stop', () async {
+    final t = tracker();
+    expect(t.position.value, isNull);
+    await t.start('TRP-1');
+    for (final s in [0, 3, 6]) {
+      gps.add(at(t0.add(Duration(seconds: s)), -6.2 - s / 1000));
+      await pumpEventQueue();
+      expect(t.position.value?.lat, -6.2 - s / 1000, reason: 'detik $s');
+    }
+    expect(sent, hasLength(1), reason: 'kirim tetap tiap 5 menit');
+    expect(TripTracker.readEvery, lessThan(TripTracker.interval));
+    await t.stop();
+    expect(t.position.value, isNull);
+  });
+
   test('JSON = skema TripPosition kontrak', () {
     expect(positionJson(at(t0)), {
       'at': t0.toIso8601String(),

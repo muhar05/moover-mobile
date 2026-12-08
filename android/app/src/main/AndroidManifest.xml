@@ -16,7 +16,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- allowBackup=false: token sesi di flutter_secure_storage (Keystore)
+         tidak bisa dipulihkan ke HP lain; backup Google membuat app crash
+         (InvalidKeyException). Disetujui pemilik project 2026-12-08. -->
     <application
+        android:allowBackup="false"
         android:label="Moover"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

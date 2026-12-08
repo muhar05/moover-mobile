@@ -37,6 +37,7 @@ import 'package:moover/ui/main_menu/mock_data.dart'
         vehicle,
         waitingFeedback;
 
+import '../../fake_api.dart' show fakePassword, fakePn;
 import '../core/design_system_test.dart' show contrast;
 
 const tabs = ['Beranda', 'Trip', 'Reimburse', 'Akun'];
@@ -130,7 +131,7 @@ void main() {
       'Beranda': 'Jadwal hari ini',
       'Trip': 'Riwayat',
       'Reimburse': 'Rp 300.000',
-      'Akun': 'Employee ID $demoEmployeeId',
+      'Akun': 'PN $demoEmployeeId',
     };
     for (final (i, label) in tabs.indexed) {
       await tester.tap(tab(label));
@@ -189,8 +190,8 @@ void main() {
     await tester.pumpWidget(app(home: const LandingScreen()));
     await tester.tap(find.text('Login'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).first, demoEmployeeId);
-    await tester.enterText(find.byType(TextFormField).last, demoPassword);
+    await tester.enterText(find.byType(TextFormField).first, fakePn);
+    await tester.enterText(find.byType(TextFormField).last, fakePassword);
     await tester.tap(find.text('Login'));
     await tester.pumpAndSettle();
     expect(find.byType(MainMenuScreen), findsOneWidget);
@@ -571,7 +572,7 @@ void main() {
     expect(contrast(titleColor, MooverColors.navy), greaterThanOrEqualTo(4.5));
 
     final profile = find.ancestor(
-      of: find.text('Employee ID $demoEmployeeId'),
+      of: find.text('PN $demoEmployeeId'),
       matching: find.byType(Card),
     );
     expect(
@@ -607,7 +608,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Kartu: Employee ID + nomor polisi; email pindah ke S18 (2026-12-01).
-    const id = 'Employee ID $demoEmployeeId';
+    const id = 'PN $demoEmployeeId';
     // Tidak dipotong (dipakai untuk login/support).
     expect(tester.widget<Text>(find.text(id)).maxLines, isNull);
     expect(find.text(demoDriverEmail), findsNothing);
@@ -1936,7 +1937,7 @@ void main() {
     await tester.pumpWidget(app());
     await tester.tap(tab('Akun'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Employee ID $demoEmployeeId'));
+    await tester.tap(find.text('PN $demoEmployeeId'));
     await tester.pumpAndSettle();
     expect(find.byType(ProfileScreen), findsOneWidget);
     expect(find.text(demoEmployeeId), findsOneWidget);

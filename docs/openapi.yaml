@@ -1,0 +1,1878 @@
+openapi: 3.0.3
+info:
+  title: Moover API
+  version: "0.8"
+  description: |
+    Backend dashboard Moover (PT. Siaga Abdi Utama).
+
+    **Login dulu:** `POST /auth/login` (Try it out). Cookie `moover_session` otomatis terpasang di browser ini,
+    lalu endpoint lain bisa dicoba. App mobile memakai header `Authorization: Bearer <token>`.
+
+    Konvensi: JSON camelCase, waktu ISO-8601 `+07:00`, tanggal `YYYY-MM-DD`, uang integer Rupiah.
+    Error selalu berbentuk `ApiError`. List: `?page&pageSize(≤500)&sort=field:asc|desc&search`.
+servers:
+  - url: /api/v1
+security:
+  - cookie: []
+  - bearer: []
+tags:
+  - name: auth
+  - name: master
+  - name: users
+  - name: requests
+  - name: reimbursements
+  - name: payments
+  - name: trips
+  - name: schedules
+  - name: attendance
+  - name: monitoring
+  - name: insights
+  - name: notifications
+  - name: app
+    description: Portal pegawai (Bearer dari /auth/app/login, camelCase, tahap 7b)
+  - name: mobile
+    description: "Aplikasi driver Flutter (Bearer dari /app/auth/login). Kontrak snake_case, waktu +07:00, error MApiError"
+
+paths:
+  /auth/login:
+    post:
+      tags: [auth]
+      security: []
+      summary: Login (set cookie moover_session)
+      description: Lockout 5 gagal / 15 menit per employeeId, limit 10/menit per IP.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [employeeId, password]
+              properties:
+                employeeId: { type: string, example: ADM001 }
+                password: { type: string, format: password }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, properties: { user: { $ref: "#/components/schemas/User" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /auth/app/login:
+    post:
+      tags: [auth]
+      security: []
+      summary: "Login aplikasi driver / portal pegawai (token Bearer di body, tanpa cookie)"
+      description: Hanya role driver/employee (akun dashboard → 403 NO_APP_ACCESS). Lockout & limit sama dengan /auth/login.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [employeeId, password]
+              properties:
+                employeeId: { type: string, example: DRV001 }
+                password: { type: string, format: password }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, properties: { user: { $ref: "#/components/schemas/User" }, token: { type: string }, expiresAt: { type: string, format: date-time } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /app/auth/login:
+    post:
+      tags: [mobile]
+      security: []
+      summary: "Login app driver/pegawai: access token 12 jam + refresh token 30 hari"
+      description: Lockout 5 gagal / 15 menit per PN, limit 10/menit per IP. Akun dashboard → 403 NO_APP_ACCESS.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [employee_id, password]
+              properties:
+                employee_id: { type: string, example: DRV001, description: Personal Number (PN) }
+                password: { type: string, format: password }
+                device: { type: object, description: "diabaikan server (boleh dikirim)", properties: { platform: { type: string }, os_version: { type: string }, app_version: { type: string } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MSession" } } } }
+        "401": { $ref: "#/components/responses/MError" }
+        "403": { $ref: "#/components/responses/MError" }
+        "422": { $ref: "#/components/responses/MError" }
+        "429": { $ref: "#/components/responses/MError" }
+  /app/auth/refresh:
+    post:
+      tags: [mobile]
+      security: []
+      summary: "Tukar refresh token dengan pasangan token baru (rotasi: refresh lama langsung hangus)"
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [refresh_token], properties: { refresh_token: { type: string } } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MSession" } } } }
+        "401": { $ref: "#/components/responses/MError" }
+        "429": { $ref: "#/components/responses/MError" }
+  /app/auth/logout:
+    post:
+      tags: [mobile]
+      security: [{ bearer: [] }]
+      summary: Akhiri sesi (access + refresh)
+      responses:
+        "204": { description: OK }
+  /app/me:
+    get:
+      tags: [mobile]
+      security: [{ bearer: [] }]
+      summary: Profil driver/pegawai (hanya baca)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MProfile" } } } }
+        "401": { $ref: "#/components/responses/MError" }
+        "403": { $ref: "#/components/responses/MError" }
+  /app/me/vehicle:
+    get:
+      tags: [mobile]
+      security: [{ bearer: [] }]
+      summary: Kendaraan default driver
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MVehicle" } } } }
+        "403": { $ref: "#/components/responses/MError" }
+        "404": { $ref: "#/components/responses/MError" }
+  /app/me/summary/today:
+    get:
+      tags: [mobile]
+      security: [{ bearer: [] }]
+      summary: "Ringkasan Beranda hari ini (selesai = End Trip; batal tidak dihitung)"
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MTodaySummary" } } } }
+        "403": { $ref: "#/components/responses/MError" }
+  /app/reference:
+    get:
+      tags: [mobile]
+      security: [{ bearer: [] }]
+      summary: Jam operasional, target trip harian, alasan batal, kategori laporan, kategori reimburse
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MReference" } } } }
+  /app/attendance/today:
+    get:
+      tags: [mobile]
+      security: [{ bearer: [] }]
+      summary: Absensi hari ini (null = belum)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MAttendanceDay" } } } }
+        "403": { $ref: "#/components/responses/MError" }
+  /app/attendance:
+    get:
+      tags: [mobile]
+      security: [{ bearer: [] }]
+      summary: Riwayat absensi, terbaru dulu
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [completed, incomplete] } }
+        - { $ref: "#/components/parameters/from" }
+        - { $ref: "#/components/parameters/to" }
+        - { $ref: "#/components/parameters/page" }
+        - { $ref: "#/components/parameters/mPageSize" }
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/MPage" }, { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/MAttendanceDay" } } } }] } } }
+        "400": { $ref: "#/components/responses/MError" }
+        "403": { $ref: "#/components/responses/MError" }
+  /app/attendance/clock-in:
+    post:
+      tags: [mobile]
+      security: [{ bearer: [] }]
+      summary: "Clock-in (selfie wajib JPG/PNG ≤1 MB). Waktu = jam server"
+      requestBody: { $ref: "#/components/requestBodies/Punch" }
+      responses:
+        "201": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MAttendanceDay" } } } }
+        "403": { $ref: "#/components/responses/MError" }
+        "409": { $ref: "#/components/responses/MError" }
+        "413": { $ref: "#/components/responses/MError" }
+        "422": { $ref: "#/components/responses/MError" }
+        "503": { $ref: "#/components/responses/MError" }
+  /app/attendance/clock-out:
+    post:
+      tags: [mobile]
+      security: [{ bearer: [] }]
+      summary: "Clock-out (≥ jam tutup operasional → completed). Ditolak bila masih ada trip berjalan"
+      requestBody: { $ref: "#/components/requestBodies/Punch" }
+      responses:
+        "201": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MAttendanceDay" } } } }
+        "403": { $ref: "#/components/responses/MError" }
+        "409": { $ref: "#/components/responses/MError" }
+        "413": { $ref: "#/components/responses/MError" }
+        "422": { $ref: "#/components/responses/MError" }
+        "503": { $ref: "#/components/responses/MError" }
+  /app/trips/today:
+    get:
+      tags: [mobile]
+      security: [{ bearer: [] }]
+      summary: "Trip hari ini urut jam jemput (termasuk Tipe A + trip on_trip dari hari sebelumnya)"
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/MTrip" } } } } }
+        "403": { $ref: "#/components/responses/MError" }
+  /app/trips:
+    get:
+      tags: [app]
+      security: [{ bearer: [] }]
+      summary: "Pegawai: trip yang ditumpangi (camelCase, ?date, ?from&to, ?status). Driver: riwayat format mobile"
+      description: |
+        **Driver** (app mobile, snake_case): riwayat trip selesai/batal terbaru dulu. Query `q` (nomor/asal/tujuan),
+        `status` (waiting_feedback|completed|canceled), `from`, `to` (YYYY-MM-DD), `page`, `page_size` (≤100). Respons `MTripList`.
+        **Pegawai**: format lama `PageTrip`.
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { oneOf: [{ $ref: "#/components/schemas/PageTrip" }, { $ref: "#/components/schemas/MTripList" }] } } } }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [mobile]
+      security: [{ bearer: [] }]
+      summary: "Driver membuat trip Tipe A (mulai sekarang, status scheduled). Wajib sudah clock-in"
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/MNewTrip" } } }
+      responses:
+        "201": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MTrip" } } } }
+        "403": { $ref: "#/components/responses/MError" }
+        "409": { $ref: "#/components/responses/MError" }
+        "422": { $ref: "#/components/responses/MError" }
+  /app/trips/{number}:
+    get:
+      tags: [mobile]
+      security: [{ bearer: [] }]
+      summary: Detail trip (termasuk laporan kendala)
+      parameters: [{ $ref: "#/components/parameters/number" }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MTrip" } } } }
+        "403": { $ref: "#/components/responses/MError" }
+        "404": { $ref: "#/components/responses/MError" }
+  /app/trips/{number}/start:
+    post:
+      tags: [mobile]
+      security: [{ bearer: [] }]
+      summary: "scheduled → on_trip. Wajib clock-in, satu trip berjalan sekaligus (request Tipe B ikut On Trip)"
+      parameters: [{ $ref: "#/components/parameters/number" }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MTrip" } } } }
+        "403": { $ref: "#/components/responses/MError" }
+        "404": { $ref: "#/components/responses/MError" }
+        "409": { $ref: "#/components/responses/MError" }
+  /app/trips/{number}/end:
+    post:
+      tags: [mobile]
+      security: [{ bearer: [] }]
+      summary: "on_trip → waiting_feedback. Tujuan yang belum ditandai tiba ikut tiba; feedback_qr terisi"
+      parameters: [{ $ref: "#/components/parameters/number" }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MTrip" } } } }
+        "403": { $ref: "#/components/responses/MError" }
+        "404": { $ref: "#/components/responses/MError" }
+        "409": { $ref: "#/components/responses/MError" }
+  /app/trips/{number}/cancel:
+    post:
+      tags: [mobile]
+      security: [{ bearer: [] }]
+      summary: "scheduled → canceled. Alasan wajib (pilihan dari /app/reference cancel_reasons atau teks)"
+      parameters: [{ $ref: "#/components/parameters/number" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { type: string, maxLength: 500 } } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MTrip" } } } }
+        "403": { $ref: "#/components/responses/MError" }
+        "404": { $ref: "#/components/responses/MError" }
+        "409": { $ref: "#/components/responses/MError" }
+        "422": { $ref: "#/components/responses/MError" }
+  /app/trips/{number}/stops:
+    post:
+      tags: [mobile]
+      security: [{ bearer: [] }]
+      summary: Tambah tujuan di akhir daftar (hanya saat on_trip)
+      parameters: [{ $ref: "#/components/parameters/number" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [name, coords], properties: { name: { type: string, maxLength: 200 }, address: { type: string, nullable: true, maxLength: 200 }, coords: { $ref: "#/components/schemas/MCoords" } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MTrip" } } } }
+        "403": { $ref: "#/components/responses/MError" }
+        "404": { $ref: "#/components/responses/MError" }
+        "409": { $ref: "#/components/responses/MError" }
+        "422": { $ref: "#/components/responses/MError" }
+  /app/trips/{number}/stops/{seq}/arrive:
+    post:
+      tags: [mobile]
+      security: [{ bearer: [] }]
+      summary: "Tandai tiba, berurutan (seq = tujuan pertama yang belum tiba, 0-based)"
+      parameters: [{ $ref: "#/components/parameters/number" }, { name: seq, in: path, required: true, schema: { type: integer, minimum: 0 } }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MTrip" } } } }
+        "403": { $ref: "#/components/responses/MError" }
+        "404": { $ref: "#/components/responses/MError" }
+        "409": { $ref: "#/components/responses/MError" }
+  /app/trips/{number}/reports:
+    post:
+      tags: [mobile]
+      security: [{ bearer: [] }]
+      summary: "Lapor kendala saat on_trip (admin dapat notifikasi; reassign_requested hanya permintaan)"
+      parameters: [{ $ref: "#/components/parameters/number" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [category, note], properties: { category: { type: string, description: "salah satu report_categories" }, note: { type: string, maxLength: 500 }, reassign_requested: { type: boolean }, reported_at: { type: string, format: date-time, description: "waktu di HP; default jam server" } } }
+      responses:
+        "201": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MTripReport" } } } }
+        "403": { $ref: "#/components/responses/MError" }
+        "404": { $ref: "#/components/responses/MError" }
+        "409": { $ref: "#/components/responses/MError" }
+        "422": { $ref: "#/components/responses/MError" }
+  /app/trips/{number}/positions:
+    post:
+      tags: [mobile]
+      security: [{ bearer: [] }]
+      summary: "Batch titik GPS (1-500). Idempoten per (trip, at). Diterima saat on_trip + 15 menit setelah End"
+      description: accuracy_m, speed_kmh, heading boleh dikirim; belum disimpan.
+      parameters: [{ $ref: "#/components/parameters/number" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [positions]
+              properties:
+                positions:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items: { type: object, required: [at, lat, lng], properties: { at: { type: string, format: date-time }, lat: { type: number }, lng: { type: number }, accuracy_m: { type: number, nullable: true }, speed_kmh: { type: number, nullable: true }, heading: { type: number, nullable: true } } }
+      responses:
+        "202": { description: Diterima (tanpa isi) }
+        "403": { $ref: "#/components/responses/MError" }
+        "404": { $ref: "#/components/responses/MError" }
+        "409": { $ref: "#/components/responses/MError" }
+        "422": { $ref: "#/components/responses/MError" }
+  /app/trips/{id}/feedback:
+    post:
+      tags: [app]
+      security: [{ bearer: [] }]
+      summary: "Penumpang memberi rating 1-5 (feedback pertama: Incomplete → Completed)"
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [rating], properties: { rating: { type: integer, minimum: 1, maximum: 5 }, comment: { type: string, maxLength: 500 } } }
+      responses:
+        "201": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/TripRow" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /app/requests:
+    get:
+      tags: [app]
+      security: [{ bearer: [] }]
+      summary: "Request transport milik pegawai (?status)"
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/PageRequest" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [app]
+      security: [{ bearer: [] }]
+      summary: "Pegawai mengajukan request transport (min. 30 menit dari sekarang)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [pickupAt, pickup, destinations, passengerCount, purpose], properties: { pickupAt: { type: string, format: date-time }, pickup: { $ref: "#/components/schemas/Place" }, destinations: { type: array, maxItems: 10, items: { $ref: "#/components/schemas/Place" } }, passengerCount: { type: integer, minimum: 1, maximum: 50 }, purpose: { type: string, maxLength: 500 }, note: { type: string, maxLength: 500 } } }
+      responses:
+        "201": { $ref: "#/components/responses/Request" }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /app/requests/{id}:
+    get:
+      tags: [app]
+      security: [{ bearer: [] }]
+      summary: "Detail request milik pegawai"
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses:
+        "200": { $ref: "#/components/responses/Request" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /app/requests/{id}/cancel:
+    post:
+      tags: [app]
+      security: [{ bearer: [] }]
+      summary: "Pegawai membatalkan request (Submitted/Approved/Assigned; trip Upcoming ikut batal)"
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { note: { type: string, maxLength: 500 } } }
+      responses:
+        "200": { $ref: "#/components/responses/Request" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /app/geo/search:
+    get:
+      tags: [mobile]
+      security: [{ bearer: [] }]
+      summary: "Cari tempat (proxy Nominatim, Indonesia, maks 8 hasil, cache 24 jam)"
+      description: "Limit 30 request/menit per user; upstream publik maks 1 request/detik (antre ≤4 dtk, lalu 503)."
+      parameters: [{ name: q, in: query, required: true, schema: { type: string, minLength: 3, maxLength: 120 } }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/MPlace" } } } } }
+        "403": { $ref: "#/components/responses/MError" }
+        "422": { $ref: "#/components/responses/MError" }
+        "429": { $ref: "#/components/responses/MError" }
+        "503": { $ref: "#/components/responses/MError" }
+  /app/geo/reverse:
+    get:
+      tags: [mobile]
+      security: [{ bearer: [] }]
+      summary: "Nama tempat dari titik (proxy Nominatim). 404 = app menampilkan \"Titik lat, lng\""
+      parameters:
+        - { name: lat, in: query, required: true, schema: { type: number } }
+        - { name: lng, in: query, required: true, schema: { type: number } }
+      responses:
+        "200": { description: "OK (coords = titik yang dikirim)", content: { application/json: { schema: { $ref: "#/components/schemas/MPlace" } } } }
+        "403": { $ref: "#/components/responses/MError" }
+        "404": { $ref: "#/components/responses/MError" }
+        "422": { $ref: "#/components/responses/MError" }
+        "429": { $ref: "#/components/responses/MError" }
+        "503": { $ref: "#/components/responses/MError" }
+  /app/geo/route:
+    post:
+      tags: [mobile]
+      security: [{ bearer: [] }]
+      summary: "Rute jalan (proxy OSRM, 2-25 titik). 404/503 = app menggambar garis lurus"
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [points], properties: { points: { type: array, minItems: 2, maxItems: 25, items: { $ref: "#/components/schemas/MCoords" } } } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MRoute" } } } }
+        "403": { $ref: "#/components/responses/MError" }
+        "404": { $ref: "#/components/responses/MError" }
+        "422": { $ref: "#/components/responses/MError" }
+        "429": { $ref: "#/components/responses/MError" }
+        "503": { $ref: "#/components/responses/MError" }
+  /app/support:
+    get:
+      tags: [mobile]
+      security: [{ bearer: [] }]
+      summary: "FAQ + kontak Bantuan (kontak dari env SUPPORT_*; kosong = tidak ditampilkan)"
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MSupport" } } } }
+        "403": { $ref: "#/components/responses/MError" }
+  /app/reimbursements:
+    get:
+      tags: [mobile]
+      security: [{ bearer: [] }]
+      summary: "Reimburse milik driver, terbaru dulu (expense_date turun)"
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [submitted, approved, rejected, paid] } }
+        - { $ref: "#/components/parameters/page" }
+        - { $ref: "#/components/parameters/mPageSize" }
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/MPage" }, { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/MReimbursementSummary" } } } }] } } }
+        "400": { $ref: "#/components/responses/MError" }
+        "403": { $ref: "#/components/responses/MError" }
+    post:
+      tags: [mobile]
+      security: [{ bearer: [] }]
+      summary: "Ajukan reimburse (foto nota 1-5 file JPG/PNG/PDF ≤1 MB, field receipt_photo boleh diulang)"
+      requestBody: { $ref: "#/components/requestBodies/MReimbursementForm" }
+      responses:
+        "201": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MReimbursementSummary" } } } }
+        "403": { $ref: "#/components/responses/MError" }
+        "413": { $ref: "#/components/responses/MError" }
+        "422": { $ref: "#/components/responses/MError" }
+        "503": { $ref: "#/components/responses/MError" }
+  /app/reimbursements/summary:
+    get:
+      tags: [mobile]
+      security: [{ bearer: [] }]
+      summary: "Ringkasan tab Reimburse (diproses = submitted + approved)"
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MReimbursementTotals" } } } }
+        "403": { $ref: "#/components/responses/MError" }
+  /app/reimbursements/{id}:
+    get:
+      tags: [mobile]
+      security: [{ bearer: [] }]
+      summary: Detail reimburse (nota, timeline, catatan penolakan, transfer)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string }, description: "id (RMB-xxxx) atau nomor reimburse" }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MReimbursement" } } } }
+        "403": { $ref: "#/components/responses/MError" }
+        "404": { $ref: "#/components/responses/MError" }
+  /app/reimbursements/{id}/resubmit:
+    post:
+      tags: [mobile]
+      security: [{ bearer: [] }]
+      summary: "Ajukan ulang (hanya rejected). Isi form diperbarui; receipt_photo opsional (kosong = nota lama)"
+      parameters: [{ name: id, in: path, required: true, schema: { type: string }, description: "id (RMB-xxxx) atau nomor reimburse" }]
+      requestBody: { $ref: "#/components/requestBodies/MReimbursementFormResubmit" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MReimbursement" } } } }
+        "403": { $ref: "#/components/responses/MError" }
+        "404": { $ref: "#/components/responses/MError" }
+        "409": { $ref: "#/components/responses/MError" }
+        "413": { $ref: "#/components/responses/MError" }
+        "422": { $ref: "#/components/responses/MError" }
+        "503": { $ref: "#/components/responses/MError" }
+  /auth/logout:
+    post:
+      tags: [auth]
+      summary: Logout (hapus sesi)
+      responses:
+        "204": { description: OK }
+  /me:
+    get:
+      tags: [auth]
+      summary: User yang sedang login
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/User" } } } }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /divisions:
+    get:
+      tags: [master]
+      summary: Semua divisi
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Division" } } } } }
+  /reimburse-categories:
+    get:
+      tags: [master]
+      summary: Semua kategori reimburse
+      parameters: [{ $ref: "#/components/parameters/search" }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/ReimburseCategory" } } } } }
+    post:
+      tags: [master]
+      summary: Tambah kategori
+      requestBody: { $ref: "#/components/requestBodies/ReimburseCategory" }
+      responses: { "201": { $ref: "#/components/responses/ReimburseCategory" }, "409": { $ref: "#/components/responses/Error" }, "422": { $ref: "#/components/responses/Error" } }
+  /reimburse-categories/{id}:
+    put:
+      tags: [master]
+      summary: Ubah kategori
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      requestBody: { $ref: "#/components/requestBodies/ReimburseCategory" }
+      responses: { "200": { $ref: "#/components/responses/ReimburseCategory" }, "404": { $ref: "#/components/responses/Error" }, "422": { $ref: "#/components/responses/Error" } }
+  /reimburse-categories/{id}/active:
+    patch: { $ref: "#/components/x-active" }
+
+  /employees:
+    get:
+      tags: [master]
+      summary: List pegawai
+      parameters:
+        - { $ref: "#/components/parameters/page" }
+        - { $ref: "#/components/parameters/pageSize" }
+        - { $ref: "#/components/parameters/search" }
+        - { $ref: "#/components/parameters/isActive" }
+        - { name: divisionId, in: query, schema: { type: string } }
+        - { name: sort, in: query, schema: { type: string, example: "name:asc" }, description: "name, employeeId, divisionId, email, isActive" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/PageEmployee" } } } }
+    post:
+      tags: [master]
+      summary: Tambah pegawai
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Employee" } } } }
+      responses: { "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Employee" } } } }, "409": { $ref: "#/components/responses/Error" }, "422": { $ref: "#/components/responses/Error" } }
+  /employees/{id}:
+    put:
+      tags: [master]
+      summary: Ubah pegawai
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Employee" } } } }
+      responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Employee" } } } }, "404": { $ref: "#/components/responses/Error" }, "422": { $ref: "#/components/responses/Error" } }
+  /employees/{id}/active:
+    patch: { $ref: "#/components/x-active" }
+
+  /vehicles/options:
+    get:
+      tags: [master]
+      summary: Kendaraan aktif untuk dropdown (id, label)
+      responses:
+        "200": { $ref: "#/components/responses/Options" }
+  /drivers/options:
+    get:
+      tags: [master]
+      summary: Driver aktif untuk dropdown (id, label)
+      responses:
+        "200": { $ref: "#/components/responses/Options" }
+  /vehicles:
+    get:
+      tags: [master]
+      summary: List kendaraan
+      parameters:
+        - { $ref: "#/components/parameters/page" }
+        - { $ref: "#/components/parameters/pageSize" }
+        - { $ref: "#/components/parameters/search" }
+        - { $ref: "#/components/parameters/isActive" }
+        - { name: type, in: query, schema: { type: string } }
+        - { name: sort, in: query, schema: { type: string }, description: "plateNumber, brand, type, capacity, year, isActive" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/PageVehicle" } } } }
+    post:
+      tags: [master]
+      summary: Tambah kendaraan
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Vehicle" } } } }
+      responses: { "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Vehicle" } } } }, "409": { $ref: "#/components/responses/Error" }, "422": { $ref: "#/components/responses/Error" } }
+  /vehicles/{id}:
+    put:
+      tags: [master]
+      summary: Ubah kendaraan
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Vehicle" } } } }
+      responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Vehicle" } } } }, "404": { $ref: "#/components/responses/Error" }, "422": { $ref: "#/components/responses/Error" } }
+  /vehicles/{id}/active:
+    patch: { $ref: "#/components/x-active" }
+
+  /drivers:
+    get:
+      tags: [master]
+      summary: List driver
+      description: bankAccountNumber di-mask untuk role tanpa izin tulis master.
+      parameters:
+        - { $ref: "#/components/parameters/page" }
+        - { $ref: "#/components/parameters/pageSize" }
+        - { $ref: "#/components/parameters/search" }
+        - { $ref: "#/components/parameters/isActive" }
+        - { name: sort, in: query, schema: { type: string }, description: "name, employeeId, phone, licenseExpiry, joinedAt, isActive" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/PageDriver" } } } }
+    post:
+      tags: [master]
+      summary: Tambah driver
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Driver" } } } }
+      responses: { "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Driver" } } } }, "409": { $ref: "#/components/responses/Error" }, "422": { $ref: "#/components/responses/Error" } }
+  /drivers/{id}:
+    get:
+      tags: [master]
+      summary: Detail driver
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Driver" } } } }, "404": { $ref: "#/components/responses/Error" } }
+    put:
+      tags: [master]
+      summary: Ubah driver
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Driver" } } } }
+      responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Driver" } } } }, "404": { $ref: "#/components/responses/Error" }, "422": { $ref: "#/components/responses/Error" } }
+  /drivers/{id}/active:
+    patch: { $ref: "#/components/x-active" }
+
+  /users:
+    get:
+      tags: [users]
+      summary: List user dashboard (admin)
+      parameters:
+        - { $ref: "#/components/parameters/page" }
+        - { $ref: "#/components/parameters/pageSize" }
+        - { $ref: "#/components/parameters/search" }
+        - { $ref: "#/components/parameters/isActive" }
+        - { name: role, in: query, schema: { $ref: "#/components/schemas/Role" } }
+        - { name: sort, in: query, schema: { type: string }, description: "employeeId, name, role, isActive, lastLoginAt" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/PageUser" } } } }
+    post:
+      tags: [users]
+      summary: Tambah user (password awal acak, pakai reset-password)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/User" } } } }
+      responses: { "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/User" } } } }, "409": { $ref: "#/components/responses/Error" }, "422": { $ref: "#/components/responses/Error" } }
+  /users/{id}:
+    put:
+      tags: [users]
+      summary: Ubah user (tidak bisa ubah role sendiri)
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/User" } } } }
+      responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/User" } } } }, "404": { $ref: "#/components/responses/Error" }, "422": { $ref: "#/components/responses/Error" } }
+  /users/{id}/active:
+    patch: { $ref: "#/components/x-active" }
+  /users/{id}/reset-password:
+    post:
+      tags: [users]
+      summary: Reset password (dikembalikan sekali, semua sesi user dicabut)
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { password: { type: string } } } } } }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /requests:
+    get:
+      tags: [requests]
+      summary: List request transport (GA/admin)
+      parameters:
+        - { $ref: "#/components/parameters/page" }
+        - { $ref: "#/components/parameters/pageSize" }
+        - { $ref: "#/components/parameters/search" }
+        - { $ref: "#/components/parameters/from" }
+        - { $ref: "#/components/parameters/to" }
+        - { name: status, in: query, schema: { type: string }, description: "satu atau beberapa status dipisah koma, mis. Submitted,Approved,Assigned (nilai RequestStatus)" }
+        - { name: divisionId, in: query, schema: { type: string } }
+        - { name: pickupFrom, in: query, schema: { type: string, format: date }, description: "pickupAt ≥ 00:00 WIB tanggal ini" }
+        - { name: sort, in: query, schema: { type: string }, description: "requestNumber, requesterName, pickupAt, passengerCount, status, createdAt, destinations" }
+      responses:
+        "200": { description: "OK (list tanpa timeline, lihat GET /requests/{id})", content: { application/json: { schema: { $ref: "#/components/schemas/PageRequest" } } } }
+        "400": { $ref: "#/components/responses/Error" }
+  /requests/recap:
+    get:
+      tags: [requests]
+      summary: Rekap request
+      parameters:
+        - { name: groupBy, in: query, schema: { type: string, enum: [division, month, week], default: division } }
+        - { $ref: "#/components/parameters/from" }
+        - { $ref: "#/components/parameters/to" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total: { type: integer }
+                  avgResponseMinutes: { type: integer, nullable: true }
+                  rows:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        key: { type: string }
+                        total: { type: integer }
+                        rejected: { type: integer }
+                        canceled: { type: integer }
+                        done: { type: integer }
+                        avgResponseMinutes: { type: integer, nullable: true }
+  /requests/{id}:
+    get:
+      tags: [requests]
+      summary: Detail request (+ trip bila sudah assign)
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses: { "200": { $ref: "#/components/responses/Request" }, "404": { $ref: "#/components/responses/Error" } }
+  /requests/{id}/assignment-options:
+    get:
+      tags: [requests]
+      summary: Kandidat driver & kendaraan + alasan tidak eligible
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  durationMinutes: { type: integer }
+                  drivers:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        driver: { $ref: "#/components/schemas/Driver" }
+                        eligible: { type: boolean }
+                        reasons: { type: array, items: { type: string } }
+                        notClockedIn: { type: boolean }
+                        tripsThatDay: { type: integer }
+                  vehicles:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        vehicle: { $ref: "#/components/schemas/Vehicle" }
+                        eligible: { type: boolean }
+                        reasons: { type: array, items: { type: string } }
+  /requests/{id}/approve:
+    post:
+      tags: [requests]
+      summary: Approve (GA)
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      requestBody: { $ref: "#/components/requestBodies/Note" }
+      responses: { "200": { $ref: "#/components/responses/Request" }, "403": { $ref: "#/components/responses/Error" }, "409": { $ref: "#/components/responses/Error" } }
+  /requests/{id}/reject:
+    post:
+      tags: [requests]
+      summary: Reject (GA, note wajib)
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      requestBody: { $ref: "#/components/requestBodies/Note" }
+      responses: { "200": { $ref: "#/components/responses/Request" }, "409": { $ref: "#/components/responses/Error" }, "422": { $ref: "#/components/responses/Error" } }
+  /requests/{id}/assign:
+    post:
+      tags: [requests]
+      summary: Assign driver + kendaraan (membuat Trip tipe B)
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      requestBody: { $ref: "#/components/requestBodies/Assign" }
+      responses: { "200": { $ref: "#/components/responses/RequestTrip" }, "409": { $ref: "#/components/responses/Error" }, "422": { $ref: "#/components/responses/Error" } }
+  /requests/{id}/reassign:
+    post:
+      tags: [requests]
+      summary: Ganti driver/kendaraan (reason wajib, field kosong = tetap)
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      requestBody: { $ref: "#/components/requestBodies/Assign" }
+      responses: { "200": { $ref: "#/components/responses/RequestTrip" }, "409": { $ref: "#/components/responses/Error" }, "422": { $ref: "#/components/responses/Error" } }
+
+  /reimbursements/summary:
+    get:
+      tags: [reimbursements]
+      summary: Jumlah & total nominal untuk filter yang sama dengan GET /reimbursements (tanpa page/sort)
+      parameters:
+        - { $ref: "#/components/parameters/search" }
+        - { $ref: "#/components/parameters/from" }
+        - { $ref: "#/components/parameters/to" }
+        - { name: status, in: query, schema: { type: string, enum: [Submitted, Approved, Rejected, Paid] } }
+        - { name: driverId, in: query, schema: { type: string } }
+        - { name: categoryId, in: query, schema: { type: string } }
+      responses:
+        "200": { $ref: "#/components/responses/Summary" }
+  /payments/summary:
+    get:
+      tags: [payments]
+      summary: Jumlah & total nominal antrian bayar (filter sama dengan GET /payments)
+      parameters: [{ $ref: "#/components/parameters/search" }]
+      responses:
+        "200": { $ref: "#/components/responses/Summary" }
+  /reimbursements:
+    get:
+      tags: [reimbursements]
+      summary: List reimburse
+      parameters:
+        - { $ref: "#/components/parameters/page" }
+        - { $ref: "#/components/parameters/pageSize" }
+        - { $ref: "#/components/parameters/search" }
+        - { $ref: "#/components/parameters/from" }
+        - { $ref: "#/components/parameters/to" }
+        - { name: status, in: query, schema: { type: string, enum: [Submitted, Approved, Rejected, Paid] } }
+        - { name: driverId, in: query, schema: { type: string } }
+        - { name: categoryId, in: query, schema: { type: string } }
+        - { $ref: "#/components/parameters/rmbSort" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/PageReimburse" } } } }
+  /reimbursements/recap:
+    get:
+      tags: [reimbursements]
+      summary: Rekap reimburse
+      parameters:
+        - { name: groupBy, in: query, schema: { type: string, enum: [category, driver, month], default: category } }
+        - { name: status, in: query, description: "satu status atau beberapa dipisah koma (Submitted,Approved,Paid)", schema: { type: string } }
+        - { $ref: "#/components/parameters/from" }
+        - { $ref: "#/components/parameters/to" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  totalCount: { type: integer }
+                  totalAmount: { type: integer }
+                  rows: { type: array, items: { type: object, properties: { key: { type: string }, count: { type: integer }, amount: { type: integer }, paid: { type: integer } } } }
+  /reimbursements/{id}:
+    get:
+      tags: [reimbursements]
+      summary: Detail reimburse (+ trip)
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses: { "200": { $ref: "#/components/responses/Reimburse" }, "404": { $ref: "#/components/responses/Error" } }
+  /reimbursements/{id}/approve:
+    post:
+      tags: [reimbursements]
+      summary: Approve (HC)
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      requestBody: { $ref: "#/components/requestBodies/Note" }
+      responses: { "200": { $ref: "#/components/responses/Reimburse" }, "409": { $ref: "#/components/responses/Error" } }
+  /reimbursements/{id}/reject:
+    post:
+      tags: [reimbursements]
+      summary: Reject (HC, note wajib)
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      requestBody: { $ref: "#/components/requestBodies/Note" }
+      responses: { "200": { $ref: "#/components/responses/Reimburse" }, "409": { $ref: "#/components/responses/Error" }, "422": { $ref: "#/components/responses/Error" } }
+  /reimbursements/{id}/pay:
+    post:
+      tags: [payments]
+      summary: Bayar (Finance) + upload bukti transfer
+      description: transferredAmount harus sama persis dengan amount (422). File JPG/PNG/PDF ≤ 1 MB, dicek dari isi file. S3 belum dikonfigurasi → 503.
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [transferDate, transferredAmount, proofFile]
+              properties:
+                transferDate: { type: string, format: date }
+                transferredAmount: { type: integer }
+                proofFile: { type: string, format: binary }
+      responses:
+        "200": { $ref: "#/components/responses/Reimburse" }
+        "409": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /payments:
+    get:
+      tags: [payments]
+      summary: Antrian Finance (status Approved)
+      parameters:
+        - { $ref: "#/components/parameters/page" }
+        - { $ref: "#/components/parameters/pageSize" }
+        - { $ref: "#/components/parameters/search" }
+        - { $ref: "#/components/parameters/rmbSort" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/PageReimburse" } } } }
+  /payments/report:
+    get:
+      tags: [payments]
+      summary: Laporan pembayaran (Paid, filter tanggal transfer, tanpa pagination)
+      parameters:
+        - { $ref: "#/components/parameters/from" }
+        - { $ref: "#/components/parameters/to" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Reimburse" } } } } }
+
+  /trips:
+    get:
+      tags: [trips]
+      summary: List trip (GA hanya melihat Tipe B)
+      parameters:
+        - { $ref: "#/components/parameters/page" }
+        - { $ref: "#/components/parameters/pageSize" }
+        - { $ref: "#/components/parameters/search" }
+        - { $ref: "#/components/parameters/from" }
+        - { $ref: "#/components/parameters/to" }
+        - { name: status, in: query, schema: { type: string, enum: [Upcoming, On Trip, Incomplete, Completed, Canceled] } }
+        - { name: type, in: query, schema: { type: string, enum: [A, B] } }
+        - { name: source, in: query, schema: { type: string, enum: [admin_schedule, ga_request, driver_extra] } }
+        - { name: driverId, in: query, schema: { type: string } }
+        - { name: requestId, in: query, schema: { type: string } }
+        - { name: sort, in: query, schema: { type: string }, description: "tripNumber, type, driverName, plateNumber, scheduledAt, status, createdAt (default scheduledAt:desc)" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/PageTrip" } } } }
+        "400": { $ref: "#/components/responses/Error" }
+  /trips/{id}/positions:
+    get:
+      tags: [trips]
+      summary: Titik GPS trip urut waktu; ?after = hanya titik setelah waktu itu (untuk ditambahkan ke rute yang sudah dimuat)
+      parameters:
+        - { $ref: "#/components/parameters/id" }
+        - { name: after, in: query, schema: { type: string, format: date-time }, description: "RFC3339; tanpa after = semua titik" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { type: object, properties: { lat: { type: number }, lng: { type: number }, at: { type: string, format: date-time } } } } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /schedules/calendar:
+    get:
+      tags: [schedules]
+      summary: Trip Tipe A untuk kalender (field minimal), rentang maks 31 hari
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: string }
+                    tripNumber: { type: string }
+                    scheduledAt: { type: string, format: date-time }
+                    estimatedArrivalAt: { type: string, format: date-time }
+                    status: { type: string, enum: [Upcoming, On Trip, Incomplete, Completed, Canceled] }
+                    driverName: { type: string }
+                    plateNumber: { type: string }
+                    destination: { type: string, description: "tujuan terakhir" }
+        "400": { $ref: "#/components/responses/Error" }
+  /trips/active:
+    get:
+      tags: [trips]
+      summary: Trip On Trip + posisi GPS terakhir, progress, kendaraan, penumpang (peta monitoring)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  allOf:
+                    - $ref: "#/components/schemas/TripRow"
+                    - type: object
+                      properties:
+                        position: { $ref: "#/components/schemas/Position" }
+                        pointCount: { type: integer, description: "jumlah titik GPS yang sudah masuk" }
+                        vehicle: { $ref: "#/components/schemas/Vehicle" }
+                        passengers: { type: array, items: { type: object, properties: { id: { type: string }, name: { type: string }, photoUrl: { type: string } } } }
+  /trips/{id}:
+    get:
+      tags: [trips]
+      summary: Detail trip + driver (rekening di-mask), kendaraan, penumpang, feedback, titik GPS
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/TripRow"
+                  - type: object
+                    properties:
+                      driver: { $ref: "#/components/schemas/Driver" }
+                      vehicle: { $ref: "#/components/schemas/Vehicle" }
+                      passengers: { type: array, items: { $ref: "#/components/schemas/Employee" } }
+                      feedback: { type: array, items: { $ref: "#/components/schemas/Feedback" } }
+                      positions: { type: array, items: { type: object, properties: { lat: { type: number }, lng: { type: number }, at: { type: string, format: date-time } } } }
+                      position: { $ref: "#/components/schemas/Position" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /schedules/options:
+    get:
+      tags: [schedules]
+      summary: Kandidat driver & kendaraan untuk jadwal Tipe A + alasan tidak eligible
+      parameters:
+        - { name: scheduledAt, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: estimatedDurationMinutes, in: query, required: true, schema: { type: integer, minimum: 1 } }
+        - { name: passengerCount, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: ignoreTripId, in: query, schema: { type: string }, description: "id jadwal yang sedang diedit" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { drivers: { type: array, items: { type: object } }, vehicles: { type: array, items: { type: object } } } } } } }
+        "400": { $ref: "#/components/responses/Error" }
+  /schedules:
+    post:
+      tags: [schedules]
+      summary: Buat jadwal Trip Tipe A (admin)
+      requestBody: { $ref: "#/components/requestBodies/Schedule" }
+      responses:
+        "201": { $ref: "#/components/responses/Trip" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /schedules/{id}:
+    put:
+      tags: [schedules]
+      summary: Ubah jadwal (hanya Upcoming, Tipe A)
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      requestBody: { $ref: "#/components/requestBodies/Schedule" }
+      responses:
+        "200": { $ref: "#/components/responses/Trip" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [schedules]
+      summary: Batalkan jadwal (soft, status Canceled, reason wajib, notifikasi admin)
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { type: string, maxLength: 500 } } } } } }
+      responses:
+        "200": { $ref: "#/components/responses/Trip" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /attendance:
+    get:
+      tags: [attendance]
+      summary: List absensi driver
+      parameters:
+        - { $ref: "#/components/parameters/page" }
+        - { $ref: "#/components/parameters/pageSize" }
+        - { $ref: "#/components/parameters/search" }
+        - { $ref: "#/components/parameters/from" }
+        - { $ref: "#/components/parameters/to" }
+        - { name: date, in: query, schema: { type: string, format: date } }
+        - { name: driverId, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string, enum: [Completed, Incomplete] } }
+        - { name: verified, in: query, schema: { type: string, enum: ["true", "false"] } }
+        - { name: sort, in: query, schema: { type: string }, description: "date, driverName, clockInAt, clockOutAt, workMinutes, status, verifiedAt (default date:desc)" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/PageAttendance" } } } }
+  /attendance/{id}/verify:
+    patch:
+      tags: [attendance]
+      summary: Verifikasi absensi (admin)
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      requestBody: { $ref: "#/components/requestBodies/Note" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Attendance" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /monitoring/drivers/counts:
+    get:
+      tags: [monitoring]
+      summary: Jumlah driver aktif per status live hari ini
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { off: { type: integer }, available: { type: integer }, on_trip: { type: integer } } } } } }
+  /monitoring/drivers:
+    get:
+      tags: [monitoring]
+      summary: Status live driver hari ini (off / available / on_trip) + counts
+      parameters:
+        - { $ref: "#/components/parameters/page" }
+        - { $ref: "#/components/parameters/pageSize" }
+        - { $ref: "#/components/parameters/search" }
+        - { name: status, in: query, schema: { type: string, enum: [off, available, on_trip] } }
+        - { name: sort, in: query, schema: { type: string }, description: "name, employeeId, status, clockInAt, clockOutAt, tripsToday" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id: { type: string }
+                            name: { type: string }
+                            employeeId: { type: string }
+                            phone: { type: string }
+                            status: { type: string, enum: [off, available, on_trip] }
+                            clockInAt: { type: string, format: date-time }
+                            clockOutAt: { type: string, format: date-time }
+                            tripsToday: { type: integer }
+                            activeTrip: { type: object, properties: { id: { type: string }, tripNumber: { type: string }, destination: { type: string } } }
+
+  /dashboard/admin/overview:
+    get:
+      tags: [insights]
+      summary: "Beranda admin: hitungan driver & trip hari ini, antrian assign"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  drivers: { type: object, properties: { total: { type: integer }, present: { type: integer }, absent: { type: integer }, off: { type: integer }, available: { type: integer }, on_trip: { type: integer } } }
+                  tripStatus: { type: object, additionalProperties: { type: integer } }
+                  tripsToday: { type: integer }
+                  extraToday: { type: integer }
+                  canceledToday: { type: integer }
+                  awaitingAssignment: { type: integer }
+        "403": { $ref: "#/components/responses/Error" }
+  /dashboard/admin/trip-chart:
+    get:
+      tags: [insights]
+      summary: Trip per hari (A, B, batal) N hari terakhir
+      parameters: [{ $ref: "#/components/parameters/days" }]
+      responses:
+        "200": { description: "OK (default 14 hari)", content: { application/json: { schema: { type: array, items: { type: object, properties: { date: { type: string, format: date }, A: { type: integer }, B: { type: integer }, canceled: { type: integer } } } } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /dashboard/admin/leaderboard:
+    get:
+      tags: [insights]
+      summary: 5 skor KPI tertinggi & terendah bulan berjalan (cache 60 detik)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { top: { type: array, items: { $ref: "#/components/schemas/PerformanceRow" } }, lowest: { type: array, items: { $ref: "#/components/schemas/PerformanceRow" } } } } } } }
+        "403": { $ref: "#/components/responses/Error" }
+  /dashboard/admin/top-vehicles:
+    get:
+      tags: [insights]
+      summary: 5 kendaraan dengan trip terbanyak N hari terakhir
+      parameters: [{ $ref: "#/components/parameters/days" }]
+      responses:
+        "200": { description: "OK (default 30 hari)", content: { application/json: { schema: { type: array, items: { allOf: [{ $ref: "#/components/schemas/Vehicle" }, { type: object, properties: { trips: { type: integer } } }] } } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /dashboard/ga/overview:
+    get:
+      tags: [insights]
+      summary: "Beranda GA: request Submitted/Approved, trip B hari ini, driver tersedia"
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { submitted: { type: integer }, approved: { type: integer }, scheduledToday: { type: integer }, availableDrivers: { type: integer }, totalDrivers: { type: integer } } } } } }
+        "403": { $ref: "#/components/responses/Error" }
+  /dashboard/ga/request-chart:
+    get:
+      tags: [insights]
+      summary: Request masuk per hari N hari terakhir
+      parameters: [{ $ref: "#/components/parameters/days" }]
+      responses:
+        "200": { description: "OK (default 7 hari)", content: { application/json: { schema: { type: array, items: { type: object, properties: { date: { type: string, format: date }, count: { type: integer } } } } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /dashboard/hc/overview:
+    get:
+      tags: [insights]
+      summary: "Beranda HC: reimburse Submitted & disetujui bulan ini"
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { submittedCount: { type: integer }, submittedAmount: { type: integer }, approvedMonthCount: { type: integer }, approvedMonthAmount: { type: integer } } } } } }
+        "403": { $ref: "#/components/responses/Error" }
+  /dashboard/finance/overview:
+    get:
+      tags: [insights]
+      summary: "Beranda Finance: antrian bayar & dibayar bulan ini"
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { queueCount: { type: integer }, queueAmount: { type: integer }, paidMonthCount: { type: integer }, paidMonthAmount: { type: integer } } } } } }
+        "403": { $ref: "#/components/responses/Error" }
+  /nav-badges:
+    get:
+      tags: [insights]
+      summary: Angka badge sidebar sesuai izin role (request Submitted, reimburse Submitted, antrian bayar)
+      responses:
+        "200": { description: "OK (key hanya ada bila role berhak)", content: { application/json: { schema: { type: object, properties: { requests: { type: integer }, reimburse: { type: integer }, payments: { type: integer } } } } } }
+  /performance:
+    get:
+      tags: [insights]
+      summary: KPI driver per periode (default awal bulan s.d. hari ini)
+      parameters:
+        - { $ref: "#/components/parameters/page" }
+        - { $ref: "#/components/parameters/pageSize" }
+        - { $ref: "#/components/parameters/search" }
+        - { $ref: "#/components/parameters/from" }
+        - { $ref: "#/components/parameters/to" }
+        - { name: sort, in: query, schema: { type: string }, description: "score (default desc), name, employeeId, attendancePunctuality, attendanceCompleteness, tripVolume, cancelDiscipline, onTimeArrival, rating, feedbackCompleteness; null selalu di akhir" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - { type: object, properties: { from: { type: string, format: date }, to: { type: string, format: date }, items: { type: array, items: { $ref: "#/components/schemas/PerformanceRow" } } } }
+        "400": { $ref: "#/components/responses/Error" }
+  /performance/{id}:
+    get:
+      tags: [insights]
+      summary: Detail KPI satu driver + tren mingguan + feedback (default 8 minggu)
+      parameters:
+        - { $ref: "#/components/parameters/id" }
+        - { $ref: "#/components/parameters/from" }
+        - { $ref: "#/components/parameters/to" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  driver: { $ref: "#/components/schemas/Driver" }
+                  from: { type: string, format: date }
+                  to: { type: string, format: date }
+                  kpi: { $ref: "#/components/schemas/Kpi" }
+                  weeks: { type: array, items: { type: object, properties: { week: { type: string, format: date }, kpi: { $ref: "#/components/schemas/Kpi" } } } }
+                  feedback: { type: array, items: { $ref: "#/components/schemas/Feedback" } }
+        "404": { $ref: "#/components/responses/Error" }
+  /reports/performance:
+    get:
+      tags: [insights]
+      summary: Laporan KPI semua driver aktif (tanpa pagination, urut skor)
+      parameters:
+        - { $ref: "#/components/parameters/from" }
+        - { $ref: "#/components/parameters/to" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/PerformanceRow" } } } } }
+  /audit-logs:
+    get:
+      tags: [insights]
+      summary: Audit log (admin)
+      parameters:
+        - { $ref: "#/components/parameters/page" }
+        - { $ref: "#/components/parameters/pageSize" }
+        - { $ref: "#/components/parameters/search" }
+        - { $ref: "#/components/parameters/from" }
+        - { $ref: "#/components/parameters/to" }
+        - { name: entity, in: query, schema: { type: string } }
+        - { name: actorId, in: query, schema: { type: string } }
+        - { name: action, in: query, schema: { type: string } }
+        - { name: sort, in: query, schema: { type: string }, description: "at (default desc), actorName, entity, action" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id: { type: string }
+                            at: { type: string, format: date-time }
+                            actorId: { type: string }
+                            actorRole: { type: string }
+                            actorName: { type: string }
+                            entity: { type: string }
+                            entityId: { type: string }
+                            action: { type: string }
+                            before: { type: object }
+                            after: { type: object }
+                            summary: { type: string }
+  /notifications:
+    get:
+      tags: [notifications]
+      summary: Notifikasi milik user login
+      parameters:
+        - { $ref: "#/components/parameters/page" }
+        - { $ref: "#/components/parameters/pageSize" }
+        - { name: unreadOnly, in: query, schema: { type: string, enum: ["true", "false"] } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/Notification" } } } }
+  /notifications/unread-count:
+    get:
+      tags: [notifications]
+      summary: Jumlah notifikasi belum dibaca
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: integer } } } }
+  /notifications/{id}/read:
+    patch:
+      tags: [notifications]
+      summary: Tandai satu notifikasi dibaca
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Notification" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+  /notifications/read-all:
+    post:
+      tags: [notifications]
+      summary: Tandai semua notifikasi dibaca
+      responses:
+        "204": { description: No Content }
+
+components:
+  securitySchemes:
+    cookie: { type: apiKey, in: cookie, name: moover_session }
+    bearer: { type: http, scheme: bearer }
+
+  x-active:
+    tags: [master]
+    summary: Aktif/nonaktifkan (soft delete)
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    requestBody: { required: true, content: { application/json: { schema: { type: object, required: [isActive], properties: { isActive: { type: boolean } } } } } }
+    responses: { "200": { description: OK }, "404": { $ref: "#/components/responses/Error" }, "422": { $ref: "#/components/responses/Error" } }
+
+  parameters:
+    id: { name: id, in: path, required: true, schema: { type: string } }
+    number: { name: number, in: path, required: true, schema: { type: string, example: TRP-202612-0001 }, description: Nomor trip }
+    mPageSize: { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+    page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+    pageSize: { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 20 } }
+    search: { name: search, in: query, schema: { type: string } }
+    isActive: { name: isActive, in: query, schema: { type: string, enum: ["true", "false"] } }
+    from: { name: from, in: query, schema: { type: string, format: date } }
+    to: { name: to, in: query, schema: { type: string, format: date } }
+    days: { name: days, in: query, schema: { type: integer, minimum: 1, maximum: 90 } }
+    rmbSort: { name: sort, in: query, schema: { type: string }, description: "reimburseNumber, driverName, categoryName, expenseDate, amount, status, submittedAt, approvedAt, updatedAt" }
+
+  requestBodies:
+    MReimbursementForm:
+      required: true
+      content:
+        multipart/form-data:
+          schema: { type: object, required: [expense_date, category, amount, description, receipt_photo], properties: { expense_date: { type: string, format: date }, category: { type: string, description: "kode dari /app/reference reimbursement_categories" }, amount: { type: integer, minimum: 1, maximum: 9999999999 }, description: { type: string, maxLength: 200 }, trip_number: { type: string }, receipt_photo: { type: array, maxItems: 5, items: { type: string, format: binary } } } }
+    MReimbursementFormResubmit:
+      required: true
+      content:
+        multipart/form-data:
+          schema: { type: object, required: [expense_date, category, amount, description], properties: { expense_date: { type: string, format: date }, category: { type: string, description: "kode dari /app/reference reimbursement_categories" }, amount: { type: integer, minimum: 1, maximum: 9999999999 }, description: { type: string, maxLength: 200 }, trip_number: { type: string }, receipt_photo: { type: array, maxItems: 5, items: { type: string, format: binary } } } }
+    Punch:
+      required: true
+      content:
+        multipart/form-data:
+          schema: { type: object, required: [photo], properties: { photo: { type: string, format: binary }, lat: { type: number }, lng: { type: number }, at: { type: string, format: date-time, description: "diabaikan, server memakai jam server" }, accuracy_m: { type: number, description: belum disimpan } } }
+    Note: { content: { application/json: { schema: { type: object, properties: { note: { type: string, maxLength: 500 } } } } } }
+    Assign:
+      required: true
+      content:
+        application/json:
+          schema: { type: object, properties: { driverId: { type: string }, vehicleId: { type: string }, reason: { type: string, maxLength: 500 } } }
+    Schedule:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [driverId, vehicleId, scheduledAt, estimatedDurationMinutes, pickup, destinations]
+            properties:
+              driverId: { type: string }
+              vehicleId: { type: string }
+              scheduledAt: { type: string, format: date-time }
+              estimatedDurationMinutes: { type: integer, minimum: 15, maximum: 600 }
+              passengerEmployeeIds: { type: array, items: { type: string } }
+              passengerNote: { type: string, maxLength: 500 }
+              pickup: { $ref: "#/components/schemas/Place" }
+              destinations: { type: array, minItems: 1, items: { $ref: "#/components/schemas/Place" } }
+    ReimburseCategory: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ReimburseCategory" } } } }
+
+  responses:
+    Error:
+      description: ApiError
+      content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } }
+    MError:
+      description: MApiError (semua path /app/... milik app mobile)
+      content: { application/json: { schema: { $ref: "#/components/schemas/MApiError" } } }
+    Request: { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Request" } } } }
+    RequestTrip:
+      description: OK
+      content: { application/json: { schema: { type: object, properties: { request: { $ref: "#/components/schemas/Request" }, trip: { $ref: "#/components/schemas/Trip" } } } } }
+    Trip: { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Trip" } } } }
+    Reimburse: { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Reimburse" } } } }
+    ReimburseCategory: { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ReimburseCategory" } } } }
+    Summary: { description: OK, content: { application/json: { schema: { type: object, properties: { count: { type: integer }, totalAmount: { type: integer } } } } } }
+    Options: { description: "OK (hanya baris aktif)", content: { application/json: { schema: { type: array, items: { type: object, properties: { id: { type: string }, label: { type: string } } } } } } }
+
+  schemas:
+    # ---- app mobile (snake_case, waktu +07:00) ----
+    MApiError:
+      type: object
+      required: [status, code, message]
+      properties:
+        status: { type: integer }
+        code: { type: string, example: VALIDATION, description: "UNAUTHENTICATED, INVALID_CREDENTIALS, INACTIVE, NO_APP_ACCESS, FORBIDDEN, VALIDATION, INVALID_TRANSITION, ALREADY, NOT_CLOCKED_IN, NO_VEHICLE, FILE_TOO_LARGE, INVALID_FILE, NOT_FOUND, CONFLICT, TOO_MANY_ATTEMPTS, TOO_MANY_REQUESTS, TIMEOUT, UNAVAILABLE, INTERNAL" }
+        message: { type: string, description: "Bahasa Indonesia, siap tampil" }
+        field_errors: { type: array, items: { type: object, required: [field, message], properties: { field: { type: string }, message: { type: string } } } }
+        request_id: { type: string }
+    MSession:
+      type: object
+      required: [access_token, refresh_token, expires_at, driver]
+      properties:
+        access_token: { type: string, description: "header Authorization: Bearer, berlaku 12 jam" }
+        refresh_token: { type: string, description: "30 hari, sekali pakai" }
+        expires_at: { type: string, format: date-time, description: kedaluwarsa access_token }
+        driver: { $ref: "#/components/schemas/MProfile" }
+    MProfile:
+      type: object
+      required: [id, employee_id, name, email, photo_url, phone, role]
+      properties:
+        id: { type: string }
+        employee_id: { type: string, description: Personal Number (PN) }
+        name: { type: string }
+        email: { type: string }
+        photo_url: { type: string, nullable: true, description: "null = avatar inisial" }
+        phone: { type: string, nullable: true }
+        role: { type: string, enum: [driver, employee] }
+    MVehicle:
+      type: object
+      properties: { id: { type: string }, model: { type: string }, plate_number: { type: string }, capacity: { type: integer }, photo_url: { type: string, nullable: true } }
+    MTodaySummary:
+      type: object
+      properties:
+        trips_done: { type: integer }
+        trips_total: { type: integer }
+        daily_trip_target: { type: integer }
+        passengers: { type: integer }
+        distance_m: { type: integer, description: "estimasi panjang rute jalan trip selesai, bukan jarak GPS" }
+        work_minutes: { type: integer, nullable: true, description: "null = belum clock-in" }
+    MReference:
+      type: object
+      properties:
+        operating_hours: { type: object, properties: { start: { type: string, example: "08:00" }, end: { type: string, example: "17:00" } } }
+        daily_trip_target: { type: integer }
+        cancel_reasons: { type: array, items: { type: string } }
+        report_categories: { type: array, items: { type: string } }
+        reimbursement_categories: { type: array, items: { type: object, properties: { code: { type: string }, label: { type: string } } } }
+    MPunch:
+      type: object
+      properties:
+        at: { type: string, format: date-time }
+        photo_url: { type: string, description: "presigned 15 menit" }
+        location: { type: object, nullable: true, properties: { lat: { type: number }, lng: { type: number }, accuracy_m: { type: number, nullable: true } } }
+    MAttendanceDay:
+      type: object
+      required: [date, clock_in, clock_out]
+      properties:
+        date: { type: string, format: date }
+        clock_in: { allOf: [{ $ref: "#/components/schemas/MPunch" }], nullable: true }
+        clock_out: { allOf: [{ $ref: "#/components/schemas/MPunch" }], nullable: true }
+        status: { type: string, enum: [completed, incomplete], description: riwayat saja }
+        work_minutes: { type: integer, description: riwayat saja }
+    MPage: { type: object, properties: { page: { type: integer }, page_size: { type: integer }, total: { type: integer } } }
+    MCoords: { type: object, required: [lat, lng], properties: { lat: { type: number }, lng: { type: number } } }
+    MTripStop:
+      type: object
+      properties:
+        seq: { type: integer, description: "0 = tujuan awal" }
+        name: { type: string }
+        address: { type: string, nullable: true }
+        coords: { allOf: [{ $ref: "#/components/schemas/MCoords" }], nullable: true }
+        arrived_at: { type: string, format: date-time, nullable: true }
+    MTripReport:
+      type: object
+      properties:
+        id: { type: string }
+        category: { type: string }
+        note: { type: string }
+        reassign_requested: { type: boolean }
+        reported_at: { type: string, format: date-time }
+        follow_up_status: { type: string, nullable: true }
+    MTrip:
+      type: object
+      properties:
+        number: { type: string }
+        type: { type: string, nullable: true, enum: [A, B, null], description: "A = dibuat driver, B = request pegawai, null = jadwal admin" }
+        request_number: { type: string, nullable: true }
+        scheduled_at: { type: string, format: date-time }
+        origin: { type: string }
+        origin_coords: { allOf: [{ $ref: "#/components/schemas/MCoords" }], nullable: true }
+        destination: { type: string, description: "tujuan awal (stops[0])" }
+        destination_address: { type: string, nullable: true }
+        destination_coords: { allOf: [{ $ref: "#/components/schemas/MCoords" }], nullable: true }
+        stops: { type: array, items: { $ref: "#/components/schemas/MTripStop" } }
+        passengers: { type: array, items: { type: object, properties: { name: { type: string }, division: { type: string } } } }
+        status: { type: string, enum: [scheduled, on_trip, waiting_feedback, completed, canceled] }
+        started_at: { type: string, format: date-time, nullable: true }
+        ended_at: { type: string, format: date-time, nullable: true }
+        cancel_reason: { type: string, nullable: true }
+        feedback: { type: object, nullable: true, properties: { rating: { type: integer }, comment: { type: string, nullable: true }, submitted_at: { type: string, format: date-time } } }
+        feedback_qr: { type: string, nullable: true, description: "isi QR feedback (sementara = nomor trip)" }
+        reports: { type: array, items: { $ref: "#/components/schemas/MTripReport" }, description: detail saja }
+    MReimbursementSummary:
+      type: object
+      properties:
+        id: { type: string }
+        number: { type: string, example: RMB-202612-0001 }
+        expense_date: { type: string, format: date }
+        category: { type: string, description: "kode kategori" }
+        category_label: { type: string }
+        amount: { type: integer }
+        status: { type: string, enum: [submitted, approved, rejected, paid] }
+    MReimbursement:
+      allOf:
+        - { $ref: "#/components/schemas/MReimbursementSummary" }
+        - type: object
+          properties:
+            description: { type: string }
+            trip_number: { type: string, nullable: true }
+            receipt_photo_url: { type: string, description: "nota pertama (presigned 15 menit)" }
+            receipt_photo_urls: { type: array, items: { type: string }, description: semua nota }
+            rejection_note: { type: string, nullable: true, description: catatan penolakan terakhir }
+            transfer: { type: object, nullable: true, properties: { transfer_date: { type: string, format: date }, transfer_amount: { type: integer }, proof_url: { type: string }, proof_mime: { type: string } } }
+            timeline: { type: array, items: { type: object, properties: { status: { type: string, enum: [submitted, approved, rejected, paid] }, at: { type: string, format: date-time }, actor_name: { type: string }, actor_role: { type: string, enum: [driver, approver, finance] }, note: { type: string, nullable: true } } } }
+    MReimbursementTotals:
+      type: object
+      properties:
+        processing_amount: { type: integer }
+        processing_count: { type: integer }
+        paid_amount: { type: integer }
+        paid_count: { type: integer }
+        rejected_count: { type: integer }
+        count_by_status: { type: object, properties: { submitted: { type: integer }, approved: { type: integer }, rejected: { type: integer }, paid: { type: integer } } }
+    MPlace:
+      type: object
+      properties: { name: { type: string }, address: { type: string, nullable: true }, coords: { $ref: "#/components/schemas/MCoords" } }
+    MRoute:
+      type: object
+      properties: { line: { type: array, items: { $ref: "#/components/schemas/MCoords" } }, distance_m: { type: number }, duration_s: { type: number } }
+    MSupport:
+      type: object
+      properties:
+        faqs: { type: array, items: { type: object, properties: { question: { type: string }, answer: { type: string } } } }
+        contacts: { type: array, items: { type: object, properties: { type: { type: string, enum: [whatsapp, email, phone] }, label: { type: string }, value: { type: string } } } }
+    MTripList: { allOf: [{ $ref: "#/components/schemas/MPage" }, { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/MTrip" } } } }] }
+    MNewTrip:
+      type: object
+      required: [passengers, origin, origin_coords, destination, destination_coords]
+      properties:
+        passengers: { type: array, minItems: 1, items: { type: object, required: [name], properties: { name: { type: string, maxLength: 100 }, division: { type: string, maxLength: 100 } } } }
+        origin: { type: string, maxLength: 200 }
+        origin_coords: { $ref: "#/components/schemas/MCoords" }
+        destination: { type: string, maxLength: 200 }
+        destination_coords: { $ref: "#/components/schemas/MCoords" }
+        destination_address: { type: string, nullable: true, maxLength: 200 }
+    ApiError:
+      type: object
+      properties:
+        status: { type: integer }
+        code: { type: string, example: VALIDATION_ERROR }
+        message: { type: string }
+        fieldErrors: { type: object, additionalProperties: { type: string } }
+        requestId: { type: string, description: "sama dengan header X-Request-ID; cocokkan dengan log server" }
+      description: "Code umum: BAD_REQUEST, VALIDATION_ERROR, UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, CONFLICT, METHOD_NOT_ALLOWED, TOO_MANY_REQUESTS, TIMEOUT (503, request > 15 dtk / upload > 30 dtk), UNAVAILABLE, INTERNAL"
+    Role: { type: string, enum: [admin, ga, hc_head, finance, driver, employee] }
+    RequestStatus: { type: string, enum: [Submitted, Approved, Rejected, Canceled, Assigned, On Trip, Done] }
+    Division: { type: object, properties: { id: { type: string }, name: { type: string } } }
+    User:
+      type: object
+      required: [employeeId, name, email, role, divisionId]
+      properties:
+        id: { type: string, readOnly: true }
+        employeeId: { type: string }
+        name: { type: string }
+        email: { type: string }
+        role: { $ref: "#/components/schemas/Role" }
+        divisionId: { type: string }
+        isActive: { type: boolean, readOnly: true }
+        lastLoginAt: { type: string, format: date-time, readOnly: true }
+    Employee:
+      type: object
+      required: [employeeId, name, divisionId, position]
+      properties:
+        id: { type: string, readOnly: true }
+        employeeId: { type: string }
+        name: { type: string }
+        divisionId: { type: string }
+        position: { type: string }
+        isIntern: { type: boolean }
+        phone: { type: string }
+        email: { type: string }
+        isActive: { type: boolean, readOnly: true }
+        photoUrl: { type: string }
+    Vehicle:
+      type: object
+      required: [plateNumber, brand, model, type, capacity]
+      properties:
+        id: { type: string, readOnly: true }
+        plateNumber: { type: string }
+        brand: { type: string }
+        model: { type: string }
+        type: { type: string }
+        capacity: { type: integer }
+        color: { type: string }
+        year: { type: integer }
+        isActive: { type: boolean, readOnly: true }
+    Driver:
+      type: object
+      required: [employeeId, name, phone, licenseNumber, licenseExpiry]
+      properties:
+        id: { type: string, readOnly: true }
+        employeeId: { type: string }
+        name: { type: string }
+        phone: { type: string }
+        photoUrl: { type: string }
+        licenseNumber: { type: string }
+        licenseExpiry: { type: string, format: date }
+        bankName: { type: string }
+        bankAccountNumber: { type: string, description: "di-mask (••••1234) untuk role tanpa izin" }
+        bankAccountName: { type: string }
+        defaultVehicleId: { type: string }
+        isActive: { type: boolean, readOnly: true }
+        joinedAt: { type: string, format: date }
+    ReimburseCategory:
+      type: object
+      required: [name]
+      properties:
+        id: { type: string, readOnly: true }
+        name: { type: string }
+        maxAmount: { type: integer, nullable: true }
+        isActive: { type: boolean, readOnly: true }
+    Place:
+      type: object
+      properties: { name: { type: string }, address: { type: string }, lat: { type: number }, lng: { type: number } }
+    TimelineEntry:
+      type: object
+      properties:
+        id: { type: string }
+        at: { type: string, format: date-time }
+        actorId: { type: string }
+        actorRole: { type: string }
+        actorName: { type: string }
+        action: { type: string }
+        fromStatus: { type: string }
+        toStatus: { type: string }
+        note: { type: string }
+        attachmentUrl: { type: string, description: "presigned URL, berlaku 15 menit" }
+    Trip:
+      type: object
+      properties:
+        id: { type: string }
+        tripNumber: { type: string, example: TRP-20261010-0001 }
+        type: { type: string, enum: [A, B] }
+        source: { type: string }
+        requestId: { type: string }
+        driverId: { type: string }
+        vehicleId: { type: string }
+        passengerEmployeeIds: { type: array, items: { type: string } }
+        passengerNote: { type: string }
+        pickup: { $ref: "#/components/schemas/Place" }
+        destinations:
+          type: array
+          items:
+            allOf:
+              - $ref: "#/components/schemas/Place"
+              - { type: object, properties: { seq: { type: integer }, arrivedAt: { type: string, format: date-time }, isAddedDuringTrip: { type: boolean } } }
+        scheduledAt: { type: string, format: date-time }
+        estimatedDurationMinutes: { type: integer }
+        estimatedArrivalAt: { type: string, format: date-time }
+        startedAt: { type: string, format: date-time }
+        endedAt: { type: string, format: date-time }
+        status: { type: string, enum: [Upcoming, On Trip, Incomplete, Completed, Canceled] }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+    Request:
+      type: object
+      properties:
+        id: { type: string }
+        requestNumber: { type: string }
+        requesterEmployeeId: { type: string }
+        requesterName: { type: string }
+        divisionId: { type: string }
+        divisionName: { type: string }
+        pickupAt: { type: string, format: date-time }
+        pickup: { $ref: "#/components/schemas/Place" }
+        destinations: { type: array, items: { $ref: "#/components/schemas/Place" } }
+        passengerCount: { type: integer }
+        purpose: { type: string }
+        note: { type: string }
+        status: { $ref: "#/components/schemas/RequestStatus" }
+        assignedDriverId: { type: string }
+        assignedVehicleId: { type: string }
+        tripId: { type: string }
+        timeline: { type: array, items: { $ref: "#/components/schemas/TimelineEntry" } }
+        trip: { $ref: "#/components/schemas/Trip" }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    Reimburse:
+      type: object
+      properties:
+        id: { type: string }
+        reimburseNumber: { type: string }
+        driverId: { type: string }
+        driverName: { type: string }
+        expenseDate: { type: string, format: date }
+        categoryId: { type: string }
+        categoryName: { type: string }
+        amount: { type: integer }
+        description: { type: string }
+        tripId: { type: string }
+        receiptUrls: { type: array, items: { type: string } }
+        status: { type: string, enum: [Submitted, Approved, Rejected, Paid] }
+        bankName: { type: string }
+        bankAccountNumber: { type: string, description: "utuh untuk finance/admin, selain itu di-mask" }
+        bankAccountName: { type: string }
+        approvedAt: { type: string, format: date-time }
+        payment:
+          type: object
+          description: hanya ada bila Paid
+          properties:
+            transferDate: { type: string, format: date }
+            transferredAmount: { type: integer }
+            proofUrl: { type: string, description: "presigned URL, berlaku 15 menit" }
+            proofFileName: { type: string }
+            paidBy: { type: string }
+        timeline: { type: array, items: { $ref: "#/components/schemas/TimelineEntry" } }
+        trip: { $ref: "#/components/schemas/Trip" }
+        submittedAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    TripRow:
+      allOf:
+        - $ref: "#/components/schemas/Trip"
+        - type: object
+          properties:
+            driverName: { type: string }
+            plateNumber: { type: string }
+            requestNumber: { type: string }
+            cancelReason: { type: string }
+            canceledBy: { type: string }
+            canceledByName: { type: string }
+            canceledAt: { type: string, format: date-time }
+    PageTrip: { allOf: [{ $ref: "#/components/schemas/Page" }, { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/TripRow" } } } }] }
+    Position:
+      type: object
+      description: "titik GPS terakhir yang diterima"
+      properties: { lat: { type: number }, lng: { type: number }, progress: { type: number, minimum: 0, maximum: 1 } }
+    Attendance:
+      type: object
+      properties:
+        id: { type: string }
+        driverId: { type: string }
+        driverName: { type: string }
+        date: { type: string, format: date }
+        clockInAt: { type: string, format: date-time }
+        clockInPhotoUrl: { type: string }
+        clockInLat: { type: number }
+        clockInLng: { type: number }
+        clockOutAt: { type: string, format: date-time }
+        clockOutPhotoUrl: { type: string }
+        clockOutLat: { type: number }
+        clockOutLng: { type: number }
+        status: { type: string, enum: [Completed, Incomplete] }
+        workMinutes: { type: integer }
+        verifiedBy: { type: string }
+        verifiedAt: { type: string, format: date-time }
+        verificationNote: { type: string }
+    PageAttendance: { allOf: [{ $ref: "#/components/schemas/Page" }, { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/Attendance" } } } }] }
+    Feedback:
+      type: object
+      properties:
+        id: { type: string }
+        tripId: { type: string }
+        tripNumber: { type: string }
+        employeeId: { type: string }
+        employeeName: { type: string }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: string }
+        submittedAt: { type: string, format: date-time }
+    Kpi:
+      type: object
+      description: >-
+        KPI driver metode SAW teroptimasi (C1..C7, normalisasi target ideal, bobot 0,15/0,10/0,15/0,15/0,20/0,15/0,10).
+        Nilai kriteria 0-100 (rating 1-5), null bila tidak ada data (bernilai 0 di skor).
+      properties:
+        attendancePunctuality: { type: number, nullable: true, description: "C1 ketepatan kehadiran (%)" }
+        attendanceCompleteness: { type: number, nullable: true, description: "C2 kelengkapan kehadiran (%)" }
+        tripVolume: { type: number, nullable: true, description: "C3 kontribusi volume trip: min(selesai / target, 1) (%)" }
+        cancelDiscipline: { type: number, nullable: true, description: "C4 disiplin tanpa batal sepihak: max(0, 1 - 2 × batal driver / trip efektif) (%)" }
+        onTimeArrival: { type: number, nullable: true, description: "C5 ketepatan tiba, toleransi max(10 mnt, 20% durasi) (%)" }
+        rating: { type: number, nullable: true, description: "C6 rata-rata rating (1-5)" }
+        feedbackCompleteness: { type: number, nullable: true, description: "C7 kelengkapan feedback (%)" }
+        score: { type: number, nullable: true, description: "Skor SAW 0-100" }
+        eligible: { type: boolean, description: "Memenuhi syarat dinilai (>= 10 hari efektif & >= 5 trip efektif)" }
+        category: { type: string, enum: [Sangat Baik, Baik, Cukup, Cukup (Capped), Perlu Pembinaan, Belum Dapat Dinilai] }
+        driverCancelRate: { type: number, nullable: true, description: "% batal sepihak driver; > 10% kategori maksimal Cukup (Capped)" }
+        counts: { type: object }
+    PerformanceRow:
+      allOf:
+        - $ref: "#/components/schemas/Kpi"
+        - { type: object, properties: { driverId: { type: string }, name: { type: string }, employeeId: { type: string } } }
+    Notification:
+      type: object
+      properties:
+        id: { type: string }
+        userId: { type: string }
+        title: { type: string }
+        body: { type: string }
+        link: { type: string }
+        isRead: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    Page:
+      type: object
+      properties: { page: { type: integer }, pageSize: { type: integer }, total: { type: integer } }
+    PageEmployee: { allOf: [{ $ref: "#/components/schemas/Page" }, { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/Employee" } } } }] }
+    PageVehicle: { allOf: [{ $ref: "#/components/schemas/Page" }, { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/Vehicle" } } } }] }
+    PageDriver: { allOf: [{ $ref: "#/components/schemas/Page" }, { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/Driver" } } } }] }
+    PageUser: { allOf: [{ $ref: "#/components/schemas/Page" }, { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/User" } } } }] }
+    PageRequest: { allOf: [{ $ref: "#/components/schemas/Page" }, { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/Request" } } } }] }
+    PageReimburse:
+      allOf:
+        - $ref: "#/components/schemas/Page"
+        - { type: object, properties: { items: { type: array, description: "tanpa timeline & receiptUrls (detail saja)", items: { $ref: "#/components/schemas/Reimburse" } } } }

@@ -22,15 +22,13 @@ Widget app({double textScale = 1}) => MaterialApp(
 );
 
 void main() {
-  testWidgets('S18 hanya baca: nama, Employee ID, email; tanpa edit', (
-    tester,
-  ) async {
+  testWidgets('S18 hanya baca: nama, PN, email; tanpa edit', (tester) async {
     final handle = tester.ensureSemantics();
     await tester.pumpWidget(app());
     expect(find.text('Informasi profil'), findsOneWidget); // judul
     for (final (label, value) in [
       ('Nama', 'nama uji coba'),
-      ('Employee ID', 'UJI-42'),
+      ('Personal Number (PN)', 'UJI-42'),
       ('Email', 'uji.nama.panjang.sekali@contoh.example'),
     ]) {
       expect(
@@ -54,6 +52,18 @@ void main() {
       greaterThanOrEqualTo(4.5),
     );
     handle.dispose();
+  });
+
+  testWidgets('email kosong dari server: "Belum diisi" (2026-12-08)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: mooverTheme(),
+        home: const ProfileScreen(name: 'A B', employeeId: 'P1', email: ''),
+      ),
+    );
+    expect(find.text('Belum diisi'), findsOneWidget);
   });
 
   testWidgets('MooverAvatar: spasi ganda tidak error, dekoratif', (

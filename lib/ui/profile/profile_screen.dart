@@ -53,8 +53,9 @@ class ProfileScreen extends StatelessWidget {
               children: [
                 for (final (i, (label, value)) in [
                   ('Nama', name),
-                  ('Employee ID', employeeId),
-                  ('Email', email),
+                  ('Personal Number (PN)', employeeId),
+                  // Email bisa kosong dari server (2026-12-08).
+                  ('Email', email.isEmpty ? 'Belum diisi' : email),
                 ].indexed) ...[
                   if (i > 0) const Divider(height: 1),
                   MergeSemantics(

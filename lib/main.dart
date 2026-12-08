@@ -23,7 +23,7 @@ class MainApp extends StatelessWidget {
     return MaterialApp(
       title: 'Moover',
       theme: mooverTheme(),
-      // ponytail: belum cek sesi (tunggu kontrak sesi); selalu Landing.
+      // Splash memulihkan sesi tersimpan (2026-12-08).
       home: const SplashScreen(),
     );
   }

@@ -7,10 +7,10 @@ typedef _Menu = (IconData icon, String title, String subtitle);
 
 void _openProfile(BuildContext context) => Navigator.of(context).push(
   MaterialPageRoute<void>(
-    builder: (_) => const ProfileScreen(
-      name: demoDriverName,
-      employeeId: demoEmployeeId,
-      email: demoDriverEmail,
+    builder: (_) => ProfileScreen(
+      name: driverName(),
+      employeeId: driverPn(),
+      email: driverEmail(),
     ),
   ),
 );
@@ -131,7 +131,9 @@ class _AccountTab extends StatelessWidget {
       ),
     );
     if (ok != true || !context.mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(
+    final nav = Navigator.of(context);
+    await session.logout(); // hapus sesi tersimpan + POST /app/auth/logout
+    nav.pushAndRemoveUntil(
       MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
       (_) => false,
     );
@@ -159,8 +161,8 @@ class _AccountTab extends StatelessWidget {
                   child: Row(
                     spacing: 14,
                     children: [
-                      const MooverAvatar(
-                        name: demoDriverName,
+                      MooverAvatar(
+                        name: driverName(),
                         size: 64,
                         ring: 3,
                         border: MooverColors.surface,
@@ -171,7 +173,7 @@ class _AccountTab extends StatelessWidget {
                           spacing: 3,
                           children: [
                             Text(
-                              demoDriverName,
+                              driverName(),
                               style: textTheme.titleMedium?.copyWith(
                                 fontSize: 17,
                                 fontWeight: FontWeight.w800,
@@ -180,7 +182,7 @@ class _AccountTab extends StatelessWidget {
                             // Employee ID (login, support) menggantikan
                             // email; email di S18 (2026-12-01).
                             Text(
-                              'Employee ID $demoEmployeeId',
+                              'PN ${driverPn()}',
                               // Tanpa batas baris: di teks 200% ID tetap
                               // terbaca utuh (dipakai untuk login/support).
                               style: textTheme.bodyMedium?.copyWith(

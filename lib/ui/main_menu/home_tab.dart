@@ -54,7 +54,7 @@ class _HomeTabState extends State<_HomeTab> {
                           ),
                         ),
                         Text(
-                          demoDriverName,
+                          driverName(),
                           style: textTheme.titleLarge?.copyWith(
                             color: MooverColors.surface,
                             fontWeight: FontWeight.w800,

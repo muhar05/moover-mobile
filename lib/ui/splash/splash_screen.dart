@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../core/themes/theme.dart';
 import '../core/widgets/widgets.dart';
 import '../landing/landing_screen.dart';
+import '../login/session.dart';
+import '../main_menu/main_menu_screen.dart';
 
 /// Gradient Splash: ink → navy → blue500 (V2.1, 2026-10-10).
 const splashGradient = LinearGradient(
@@ -13,6 +15,8 @@ const splashGradient = LinearGradient(
 );
 
 /// S00 Splash ±1,2 dtk lalu Landing; reduced motion tanpa animasi/jeda.
+/// Pemilik project 2026-12-08: sesi tersimpan dipulihkan selama animasi;
+/// ada sesi = langsung Main Menu, tanpa Landing/Login.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -31,6 +35,7 @@ class _SplashScreenState extends State<SplashScreen>
     curve: const Interval(0, 0.5, curve: Curves.easeOutCubic),
   );
   bool _left = false;
+  late final _restored = session.restore();
 
   @override
   void initState() {
@@ -48,13 +53,17 @@ class _SplashScreenState extends State<SplashScreen>
     });
   }
 
-  void _goToLanding() {
+  Future<void> _goToLanding() async {
     if (_left || !mounted) return;
     _left = true;
+    await _restored; // biasanya selesai sebelum animasi (baca Keystore)
+    if (!mounted) return;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final loggedIn = session.driver != null;
     Navigator.of(context).pushReplacement(
       PageRouteBuilder<void>(
-        pageBuilder: (_, _, _) => const LandingScreen(),
+        pageBuilder: (_, _, _) =>
+            loggedIn ? const MainMenuScreen() : const LandingScreen(),
         transitionsBuilder: (_, animation, _, child) =>
             FadeTransition(opacity: animation, child: child),
         transitionDuration: reduceMotion

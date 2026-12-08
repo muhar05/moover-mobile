@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -5,14 +6,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:moover/ui/core/themes/theme.dart';
 import 'package:moover/ui/core/widgets/widgets.dart';
 import 'package:moover/ui/login/login_screen.dart';
+import 'package:moover/ui/login/session.dart';
 import 'package:moover/ui/main_menu/main_menu_screen.dart';
+
+import '../../fake_api.dart';
 
 double contrast(Color a, Color b) {
   final la = a.computeLuminance(), lb = b.computeLuminance();
   return (max(la, lb) + 0.05) / (min(la, lb) + 0.05);
 }
 
-const wrongCredentials = 'Employee ID atau kata sandi salah.';
+const wrongCredentials = 'Personal Number (PN) atau password salah.';
 
 Widget app({double textScale = 1}) => MaterialApp(
   theme: mooverTheme(),
@@ -31,42 +35,129 @@ void main() {
     await tester.pumpWidget(app());
     await tester.tap(find.text('Login'));
     await tester.pump();
-    expect(find.text('Employee ID wajib diisi.'), findsOneWidget);
+    expect(find.text('Personal Number (PN) wajib diisi.'), findsOneWidget);
     expect(find.text('Kata sandi wajib diisi.'), findsOneWidget);
     expect(find.text(wrongCredentials), findsNothing);
 
     await tester.enterText(find.byType(TextFormField).first, 'DRV001');
     await tester.pump();
-    expect(find.text('Employee ID wajib diisi.'), findsNothing);
+    expect(find.text('Personal Number (PN) wajib diisi.'), findsNothing);
     expect(find.text('Kata sandi wajib diisi.'), findsOneWidget);
   });
 
-  testWidgets('kredensial salah: pesan error, tetap di Login', (tester) async {
+  late FakeApi api;
+  late MemoryStore store;
+  setUp(() {
+    api = FakeApi();
+    store = MemoryStore();
+    session = Session(http: api.call, store: store.store);
+  });
+
+  Future<void> login(WidgetTester tester, String pn, String pw) async {
+    await tester.enterText(find.byType(TextFormField).first, pn);
+    await tester.enterText(find.byType(TextFormField).last, pw);
+    await tester.tap(find.text('Login'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('kredensial salah: pesan server (401), tetap di Login', (
+    tester,
+  ) async {
     await tester.pumpWidget(app());
-    for (final (id, pw) in [
-      ('DRV001', 'rahasia'),
-      (demoEmployeeId, 'salah'),
-      ('DRV001', demoPassword),
-    ]) {
-      await tester.enterText(find.byType(TextFormField).first, id);
-      await tester.enterText(find.byType(TextFormField).last, pw);
-      await tester.tap(find.text('Login'));
-      await tester.pumpAndSettle();
-      expect(find.text(wrongCredentials), findsOneWidget, reason: '$id/$pw');
+    for (final (pn, pw) in [(fakePn, 'salah'), ('DRV999', fakePassword)]) {
+      await login(tester, pn, pw);
+      expect(find.text(wrongCredentials), findsOneWidget, reason: '$pn/$pw');
       expect(find.byType(LoginScreen), findsOneWidget);
       expect(find.byType(MainMenuScreen), findsNothing);
     }
+    expect(store.value, isNull, reason: 'tidak ada sesi tersimpan');
   });
 
-  testWidgets('kredensial demo benar: masuk ke Main Menu', (tester) async {
+  testWidgets('PN + sandi benar: POST /app/auth/login, sesi tersimpan, ke '
+      'Main Menu', (tester) async {
     await tester.pumpWidget(app());
-    // Spasi di Employee ID diabaikan (trim), sama dengan validator.
-    await tester.enterText(find.byType(TextFormField).first, ' DEMO001 ');
-    await tester.enterText(find.byType(TextFormField).last, demoPassword);
-    await tester.tap(find.text('Login'));
-    await tester.pumpAndSettle();
+    // Spasi di PN diabaikan (trim), sama dengan validator.
+    await login(tester, ' $fakePn ', fakePassword);
     expect(find.byType(MainMenuScreen), findsOneWidget);
     expect(find.byType(LoginScreen), findsNothing);
+    final (method, path, json, token) = api.calls.first;
+    expect((method, path, token), ('POST', '/app/auth/login', null));
+    expect(json, {'employee_id': fakePn, 'password': fakePassword});
+    expect(session.driver?.employeeId, fakePn);
+    expect(store.value, contains('"refresh_token":"segar-1"'));
+    // Kata sandi tidak ikut disimpan.
+    expect(store.value, isNot(contains(fakePassword)));
+  });
+
+  testWidgets('akun bukan driver ditolak (pemilik project 2026-12-08)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app());
+    await login(tester, fakeEmployeePn, fakePassword);
+    expect(
+      find.text('Akun ini bukan akun driver. Masuk dengan akun driver.'),
+      findsOneWidget,
+    );
+    expect(find.byType(MainMenuScreen), findsNothing);
+    expect(session.driver, isNull);
+    expect(store.value, isNull);
+    // Token pegawai langsung diakhiri di server.
+    expect(api.calls.map((c) => c.$2), contains('/app/auth/logout'));
+  });
+
+  testWidgets('validasi server (422): pesan di bawah isian', (tester) async {
+    api.overrides['/app/auth/login'] = (_) =>
+        err(422, 'VALIDATION', 'Data tidak valid.', [
+          {'field': 'employee_id', 'message': 'Format PN tidak valid'},
+        ]);
+    await tester.pumpWidget(app());
+    await login(tester, 'x', fakePassword);
+    expect(find.text('Format PN tidak valid'), findsOneWidget);
+    expect(find.text('Data tidak valid.'), findsNothing);
+  });
+
+  testWidgets('offline: pesan koneksi, tetap di Login', (tester) async {
+    api.offline = true;
+    await tester.pumpWidget(app());
+    await login(tester, fakePn, fakePassword);
+    expect(
+      find.text('Tidak dapat terhubung. Periksa koneksi internet.'),
+      findsOneWidget,
+    );
+    expect(find.byType(MainMenuScreen), findsNothing);
+  });
+
+  testWidgets('saat memproses: tombol busy, isian terkunci, sekali kirim', (
+    tester,
+  ) async {
+    final gate = Completer<void>();
+    api.overrides['/app/auth/login'] = (_) => (status: 200, body: null);
+    session = Session(
+      http: (m, u, {json, token}) async {
+        await gate.future;
+        return api.call(m, u, json: json, token: token);
+      },
+      store: store.store,
+    );
+    api.overrides.clear();
+    await tester.pumpWidget(app());
+    await tester.enterText(find.byType(TextFormField).first, fakePn);
+    await tester.enterText(find.byType(TextFormField).last, fakePassword);
+    await tester.tap(find.text('Login'));
+    await tester.pump();
+    expect(
+      tester.widget<PrimaryButton>(find.byType(PrimaryButton)).busy,
+      isTrue,
+    );
+    expect(
+      tester.widget<TextField>(find.byType(TextField).first).enabled,
+      isFalse,
+    );
+    await tester.tap(find.byType(PrimaryButton), warnIfMissed: false);
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(api.calls.where((c) => c.$2 == '/app/auth/login'), hasLength(1));
+    expect(find.byType(MainMenuScreen), findsOneWidget);
   });
 
   testWidgets('kata sandi bisa ditampilkan dan disembunyikan', (tester) async {
@@ -108,7 +199,7 @@ void main() {
     const bg = MooverColors.surface;
     Future<void> check(String state) async {
       await tester.pumpAndSettle();
-      for (final label in ['Employee ID', 'Kata sandi']) {
+      for (final label in ['Personal Number (PN)', 'Kata sandi']) {
         final fg = tester
             .widget<RichText>(
               find.descendant(
@@ -129,28 +220,19 @@ void main() {
 
     await check('normal');
     await tester.tap(find.byType(TextFormField).first);
-    await check('fokus (Employee ID), normal (Kata sandi)');
+    await check('fokus (PN), normal (Kata sandi)');
     await tester.enterText(find.byType(TextFormField).first, 'DRV001');
     await tester.tap(find.byType(TextFormField).last);
-    await check('mengambang tanpa fokus (Employee ID), fokus (Kata sandi)');
+    await check('mengambang tanpa fokus (PN), fokus (Kata sandi)');
     await tester.enterText(find.byType(TextFormField).first, '');
     await tester.tap(find.text('Login'));
     await check('error');
   });
 
-  testWidgets('dev: "Isi akun demo" mengisi kedua field (non-release)', (
-    tester,
-  ) async {
+  testWidgets('"Isi akun demo" dihapus: kredensial asli tidak di kode '
+      '(2026-12-08)', (tester) async {
     await tester.pumpWidget(app());
-    String text(int i) =>
-        tester.widget<TextField>(find.byType(TextField).at(i)).controller!.text;
-    expect((text(0), text(1)), ('', ''));
-    await tester.tap(find.text('Isi akun demo'));
-    await tester.pump();
-    expect((text(0), text(1)), (demoEmployeeId, demoPassword));
-    await tester.tap(find.text('Login'));
-    await tester.pumpAndSettle();
-    expect(find.byType(MainMenuScreen), findsOneWidget);
+    expect(find.text('Isi akun demo'), findsNothing);
   });
 
   testWidgets('V2.1: header navy, watermark, judul, Login di footer', (

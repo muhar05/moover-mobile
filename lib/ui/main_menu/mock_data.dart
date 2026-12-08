@@ -3,6 +3,8 @@ import 'package:latlong2/latlong.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../core/themes/theme.dart';
+import '../login/login_screen.dart' show demoDriverName, demoEmployeeId;
+import '../login/session.dart';
 import '../trip/trip_store.dart';
 
 // MOCK/DEMO, bukan data server. Label §4.7, tone Lampiran A.2, format D4.
@@ -333,6 +335,12 @@ final supportContacts = <SupportContact>[
 
 // Email fiktif (pemilik project 2026-10-10), domain .example RFC 2606.
 const demoDriverEmail = 'driver.demo@moover.example';
+
+/// Identitas driver dari sesi login API (2026-12-08); cadangan demo bila
+/// belum ada sesi (tes, data layar lain masih dummy).
+String driverName() => session.driver?.name ?? demoDriverName;
+String driverPn() => session.driver?.employeeId ?? demoEmployeeId;
+String driverEmail() => session.driver?.email ?? demoDriverEmail;
 
 // ponytail: rute mock dipecah di sini; hapus saat asal/tujuan terpisah.
 List<String> _routeParts(Trip t) {

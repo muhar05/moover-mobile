@@ -50,9 +50,9 @@ Untuk perubahan berikut, `r`/`R` **tidak cukup**: tekan `q` lalu jalankan `flutt
 - **VS Code:** jalankan lewat *Run → Start Debugging* (F5). Hot reload otomatis tiap kali file disimpan, aktif secara default (`dart.flutterHotReloadOnSave`).
 - **Android Studio:** *Run* (Shift+F10). Hot reload saat simpan diatur di *Settings → Languages & Frameworks → Flutter → Perform hot reload on save*.
 
-## 3. Login demo
+## 3. Login
 
-Employee ID `DEMO001`, kata sandi `demo1234` (lihat `lib/ui/login/login_screen.dart`).
+Login lewat API backend (`https://moover-api.dinulfatahryan.my.id/api/v1`, 2026-12-08). Pakai akun driver uji dari tim backend; kredensial **tidak** ditulis di repo. Server lain: `flutter run --dart-define=MOOVER_API=https://.../api/v1`.
 
 ## 4. Command `adb` yang sering dipakai
 
@@ -112,6 +112,7 @@ flutter run -d <id-hp> --profile   # cek kelancaran animasi/scroll
 | Clock-in/out (S04) | preview kamera depan **memenuhi kotak biru**, oval cyan di tengahnya (bukan aplikasi kamera bawaan), tidak gepeng/terbalik; teks dan tombol jepret terbaca di atas preview, mirror wajar; tombol jepret → foto; Ulangi membuka kamera lagi; app ke latar belakang lalu kembali → preview hidup lagi; izin kamera ditolak → pesan galat muncul, bisa coba lagi; foto tampil di Bukti kehadiran (S05); tombol "Simulasi tanpa kamera" **tidak ada** di build release |
 | Atribusi peta (2026-12-04) | S07/S08/S11/S09: "© OpenStreetMap" kecil di pojok kanan bawah saat peta dibuka; setelah 5 dtk atau saat peta digeser → jadi tombol ⓘ; ketuk ⓘ → label muncul lagi; ketuk label → browser membuka openstreetmap.org/copyright |
 | Marker posisi driver S08 (2026-12-04) | **mobil biru tampak atas** muncul di posisi HP setelah Mulai trip; saat berjalan/berkendara marker **meluncur mulus** (tidak melompat) dan panah berputar mengikuti arah; belok tajam tidak berputar sejauh 360°; *Hapus animasi* aktif → marker lompat; GPS mati/izin ditolak → marker tidak tampil; baterai selama trip 1 jam (GPS dibaca tiap 3 dtk) |
+| Login API (2026-12-08) | PN + sandi benar → Beranda menampilkan nama dari server; sandi salah → "Personal Number (PN) atau password salah."; mode pesawat → "Tidak dapat terhubung…"; tombol Login berputar saat memproses; tutup paksa lalu buka → langsung Beranda (sesi tersimpan); Keluar → Login, buka ulang → Landing; akun pegawai → ditolak |
 | Lokasi trip (U25, 2026-12-04) | Mulai trip → dialog izin lokasi Android → "Saat app digunakan"; notifikasi tetap "Moover membagikan lokasi trip" muncul, tidak bisa digeser; layar dikunci 10+ menit → `adb logcat -s flutter` mencatat "Posisi trip TRP-…: 1 titik (demo)" tiap ±5 menit; Akhiri/Batalkan trip → notifikasi hilang; izin ditolak → trip tetap jalan, banner kuning "Lokasi tidak dibagikan ke admin." + **Izinkan** → pengaturan app → izinkan → kembali → banner hilang; GPS dimatikan → banner "GPS mati…" + **Nyalakan**; Android 13+: izin notifikasi; tutup paksa saat trip berjalan lalu buka → pelacakan mulai lagi; koordinat **tidak** muncul di log |
 | Navigasi bawah (2026-11-29) | tab aktif: kotak biru selebar area ketuk, ikon + label putih; isi tab terlihat di balik navigasi saat digulir (tanpa pita latar polos di bawah); isi paling bawah tiap tab tetap bisa digulir sampai di atas navigasi; banner "Trip berjalan" tidak menutupi isi; snackbar tidak tertutup navigasi |
 | Tombol Clock-in di navigasi | tombol bulat biru di tengah navigasi bawah, menonjol di atas bar, tampil di semua tab; ketuk tombol atau label → S04; setelah clock-in jadi **Clock-out**; setelah clock-out abu-abu, tidak bisa diketuk; tidak tertutup gesture bar; TalkBack membaca "Clock-in, tombol" |

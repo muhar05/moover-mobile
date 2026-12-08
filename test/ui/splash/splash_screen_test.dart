@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -5,7 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:moover/ui/core/themes/theme.dart';
 import 'package:moover/ui/core/widgets/widgets.dart';
 import 'package:moover/ui/landing/landing_screen.dart';
+import 'package:moover/ui/login/session.dart';
+import 'package:moover/ui/main_menu/main_menu_screen.dart';
 import 'package:moover/ui/splash/splash_screen.dart';
+
+import '../../fake_api.dart';
 
 class NavCount extends NavigatorObserver {
   int replaces = 0;
@@ -111,6 +116,19 @@ void main() {
       expect(nav.replaces, 1);
     },
   );
+
+  testWidgets('sesi tersimpan (2026-12-08): langsung Main Menu, tanpa '
+      'Landing/Login', (tester) async {
+    final store = MemoryStore()..value = jsonEncode(fakeSessionJson());
+    session = Session(http: FakeApi().call, store: store.store);
+    final nav = NavCount();
+    await tester.pumpWidget(app(nav, reduceMotion: true));
+    await tester.pumpAndSettle();
+    expect(find.byType(MainMenuScreen), findsOneWidget);
+    expect(find.byType(LandingScreen), findsNothing);
+    expect(find.text('Driver Uji'), findsWidgets);
+    expect(nav.replaces, 1);
+  });
 
   testWidgets('reduced motion: tanpa animasi, tanpa jeda, navigasi sekali', (
     tester,

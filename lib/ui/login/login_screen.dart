@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -6,16 +5,17 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../core/themes/theme.dart';
 import '../core/widgets/widgets.dart';
 import '../main_menu/main_menu_screen.dart';
+import 'session.dart';
 
-// MOCK/DEMO: kredensial hardcode, bukan autentikasi.
-// ponytail: hapus saat login AP (API_CONTRACT U1) Terverifikasi.
+// MOCK/DEMO: identitas cadangan layar lain sebelum endpoint profil dipakai
+// (dipakai bila belum ada sesi, mis. tes). Login sudah lewat API.
 const demoEmployeeId = 'DEMO001';
-const demoPassword = 'demo1234';
 const demoDriverName = 'Driver Demo';
 
-/// S02 Login (§6.3, Usulan aktif; V2.1 pemilik project 2026-10-10). Akun
-/// dari admin (KAK §5.1.1); tanpa Register, lupa sandi (Q-B8 Perlu
-/// konfirmasi). Tepi input Slate, bukan #D5DCE7 (gagal 3:1, D9).
+/// S02 Login (§6.3; V2.1 pemilik project 2026-10-10). Pemilik project
+/// 2026-12-08: login lewat API (POST /app/auth/login), label "Personal
+/// Number (PN)" mengikuti server, akun selain driver ditolak, sesi disimpan.
+/// Akun dari admin (KAK §5.1.1); lupa sandi Q-B8. Tepi input Slate (D9).
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -28,7 +28,11 @@ class _LoginScreenState extends State<LoginScreen> {
   final _employeeId = TextEditingController();
   final _password = TextEditingController();
   bool _obscure = true;
+  bool _busy = false;
   String? _message;
+
+  /// Pesan per isian dari server (422 field_errors).
+  Map<String, String> _fieldErrors = const {};
 
   @override
   void dispose() {
@@ -37,26 +41,31 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _submit() {
-    setState(() => _message = null);
+  Future<void> _submit() async {
+    if (_busy) return;
+    setState(() {
+      _message = null;
+      _fieldErrors = const {};
+    });
     if (!_formKey.currentState!.validate()) return;
-    // MOCK/DEMO. ponytail: ganti dengan login sungguhan saat U1 Terverifikasi.
-    if (_employeeId.text.trim() != demoEmployeeId ||
-        _password.text != demoPassword) {
-      setState(() => _message = 'Employee ID atau kata sandi salah.');
+    setState(() => _busy = true);
+    try {
+      await session.login(_employeeId.text, _password.text);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _fieldErrors = e.fieldErrors;
+        _message = e.fieldErrors.isEmpty ? e.message : null;
+      });
+      _formKey.currentState!.validate(); // tampilkan pesan server per isian
       return;
     }
+    if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute<void>(builder: (_) => const MainMenuScreen()),
       (_) => false,
     );
-  }
-
-  /// MOCK/DEMO debug/profile (pemilik project 2026-10-10). ponytail: hapus.
-  void _fillDemo() {
-    _employeeId.text = demoEmployeeId;
-    _password.text = demoPassword;
-    setState(() => _message = null);
   }
 
   @override
@@ -226,7 +235,11 @@ class _LoginScreenState extends State<LoginScreen> {
                 MooverSpace.screen,
                 0,
               ),
-              child: PrimaryButton(label: 'Login', onPressed: _submit),
+              child: PrimaryButton(
+                label: 'Login',
+                onPressed: _submit,
+                busy: _busy,
+              ),
             ),
           ),
         ),
@@ -268,11 +281,12 @@ class _LoginScreenState extends State<LoginScreen> {
           spacing: MooverSpace.lg,
           children: [
             field(
-              'Employee ID',
+              'Personal Number (PN)',
               TextFormField(
                 controller: _employeeId,
+                enabled: !_busy,
                 decoration: InputDecoration(
-                  hintText: 'ID dari perusahaan Anda',
+                  hintText: 'PN dari perusahaan Anda',
                   prefixIcon: const Icon(LucideIcons.idCard),
                   errorStyle: errorStyle,
                 ),
@@ -281,14 +295,15 @@ class _LoginScreenState extends State<LoginScreen> {
                 textInputAction: TextInputAction.next,
                 autofillHints: const [AutofillHints.username],
                 validator: (v) => (v == null || v.trim().isEmpty)
-                    ? 'Employee ID wajib diisi.'
-                    : null,
+                    ? 'Personal Number (PN) wajib diisi.'
+                    : _fieldErrors['employee_id'],
               ),
             ),
             field(
               'Kata sandi',
               TextFormField(
                 controller: _password,
+                enabled: !_busy,
                 decoration: InputDecoration(
                   hintText: 'Kata sandi Anda',
                   prefixIcon: const Icon(LucideIcons.lock),
@@ -307,8 +322,9 @@ class _LoginScreenState extends State<LoginScreen> {
                 textInputAction: TextInputAction.done,
                 autofillHints: const [AutofillHints.password],
                 onFieldSubmitted: (_) => _submit(),
-                validator: (v) =>
-                    (v == null || v.isEmpty) ? 'Kata sandi wajib diisi.' : null,
+                validator: (v) => (v == null || v.isEmpty)
+                    ? 'Kata sandi wajib diisi.'
+                    : _fieldErrors['password'],
               ),
             ),
             if (_message != null)
@@ -319,12 +335,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   style: errorStyle?.copyWith(fontSize: 14),
                 ),
               ),
-            if (!kReleaseMode)
-              OutlinedButton.icon(
-                onPressed: _fillDemo,
-                icon: const Icon(LucideIcons.zap),
-                label: const Text('Isi akun demo'),
-              ),
+            // "Isi akun demo" dihapus: kredensial asli tidak di kode
+            // (login API, pemilik project 2026-12-08).
           ],
         ),
       ),

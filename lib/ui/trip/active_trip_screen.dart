@@ -15,7 +15,7 @@ class ActiveTripScreen extends StatefulWidget {
 }
 
 class _ActiveTripScreenState extends State<ActiveTripScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final _map = MapController();
 
   /// Detail naik/turun dari dasar layar seperti sheet, tanpa pudar
@@ -34,8 +34,24 @@ class _ActiveTripScreenState extends State<ActiveTripScreen>
 
   ActiveTrip get active => widget.active;
 
+  // GPS cepat (marker mulus) hanya saat S08 tampil dan app di depan;
+  // ditutup/latar belakang/layar mati = tiap 5 mnt (hemat baterai,
+  // pemilik project 2026-12-17).
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    tripTracker.watch(true);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) =>
+      tripTracker.watch(state == AppLifecycleState.resumed);
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    tripTracker.watch(false);
     _slide.dispose();
     _map.dispose();
     super.dispose();

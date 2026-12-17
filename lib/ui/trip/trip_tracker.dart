@@ -38,7 +38,7 @@ class TripTracker {
   TripTracker({
     Future<LocationPermission> Function()? ensurePermission,
     Future<bool> Function()? serviceEnabled,
-    Stream<TripPosition> Function()? positions,
+    Stream<TripPosition> Function(Duration every)? positions,
     Future<void> Function(String trip, List<TripPosition> batch)? send,
   }) : _ensurePermission = ensurePermission ?? _requestPermission,
        _serviceEnabled = serviceEnabled ?? Geolocator.isLocationServiceEnabled,
@@ -49,12 +49,14 @@ class TripTracker {
   static const interval = Duration(minutes: 5);
 
   /// Baca GPS untuk marker S08 agar bergerak mulus (pemilik project
-  /// 2026-12-04); pengiriman tetap tiap [interval].
+  /// 2026-12-04), hanya saat layar trip tampil di depan (hemat baterai,
+  /// 2026-12-17); selain itu cukup tiap [interval]. Kirim tetap tiap
+  /// [interval].
   static const readEvery = Duration(seconds: 3);
 
   final Future<LocationPermission> Function() _ensurePermission;
   final Future<bool> Function() _serviceEnabled;
-  final Stream<TripPosition> Function() _positions;
+  final Stream<TripPosition> Function(Duration every) _positions;
   final Future<void> Function(String, List<TripPosition>) _send;
 
   final state = ValueNotifier(TrackingState.off);
@@ -65,6 +67,12 @@ class TripTracker {
   StreamSubscription<TripPosition>? _sub;
   String? _trip;
   DateTime? _lastSent;
+
+  /// Layar trip (S08) tampil dan app di depan: baca tiap [readEvery].
+  bool _watching = false;
+
+  /// Interval baca GPS saat ini.
+  Duration get readInterval => _watching ? readEvery : interval;
 
   /// Titik belum terkirim (gagal kirim / sinyal hilang).
   @visibleForTesting
@@ -90,10 +98,26 @@ class TripTracker {
     }
     if (_trip != trip) return;
     state.value = TrackingState.sharing;
-    _sub = _positions().listen(
+    _listen(trip);
+  }
+
+  void _listen(String trip) {
+    _sub = _positions(readInterval).listen(
       (p) => _onPosition(trip, p),
       onError: (Object e) => debugPrint('GPS trip $trip gagal: $e'),
     );
+  }
+
+  /// S08 terbuka & app di depan = true; ditutup / layar mati = false.
+  /// GPS dibuka ulang dengan interval baru tanpa jeda (stream baru dulu,
+  /// yang lama ditutup sesudahnya); antrean & jadwal kirim tetap.
+  void watch(bool on) {
+    if (_watching == on) return;
+    _watching = on;
+    final trip = _trip, old = _sub;
+    if (trip == null || old == null) return; // berlaku saat start
+    _listen(trip);
+    old.cancel();
   }
 
   /// Ulangi setelah driver mengubah izin atau menyalakan GPS.
@@ -152,13 +176,11 @@ Future<LocationPermission> _requestPermission() async {
 }
 
 /// GPS Android sebagai foreground service: tetap jalan saat layar mati.
-Stream<TripPosition> _gpsStream() =>
+Stream<TripPosition> _gpsStream(Duration every) =>
     Geolocator.getPositionStream(
       locationSettings: AndroidSettings(
         accuracy: LocationAccuracy.high,
-        // ponytail: baca tiap 3 dtk untuk marker; kirim tetap 5 mnt.
-        // Lebih boros baterai; naikkan bila uji HP menunjukkan perlu.
-        intervalDuration: TripTracker.readEvery,
+        intervalDuration: every,
         foregroundNotificationConfig: const ForegroundNotificationConfig(
           notificationTitle: 'Moover membagikan lokasi trip',
           notificationText: 'Lokasi dikirim tiap 5 menit selama trip berjalan.',

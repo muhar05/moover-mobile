@@ -22,7 +22,7 @@ void main() {
   TripTracker tracker() => TripTracker(
     ensurePermission: () async => permission,
     serviceEnabled: () async => serviceOn,
-    positions: () => gps.stream,
+    positions: (_) => gps.stream,
     send: (trip, batch) async {
       if (failSend) throw Exception('offline');
       sent.add((trip, List.of(batch)));
@@ -144,6 +144,59 @@ void main() {
     expect(TripTracker.readEvery, lessThan(TripTracker.interval));
     await t.stop();
     expect(t.position.value, isNull);
+  });
+
+  test('hemat baterai (2026-12-17): 5 mnt di latar, 3 dtk saat S08 dilihat; '
+      'ganti tanpa jeda, jadwal kirim tetap', () async {
+    final asked = <Duration>[];
+    final t = TripTracker(
+      ensurePermission: () async => permission,
+      serviceEnabled: () async => serviceOn,
+      positions: (every) {
+        asked.add(every);
+        return gps.stream;
+      },
+      send: (trip, batch) async => sent.add((trip, List.of(batch))),
+    );
+    await t.start('TRP-1');
+    expect(asked, [TripTracker.interval], reason: 'bawaan: tiap 5 menit');
+    gps.add(at(t0));
+    await pumpEventQueue();
+    t.watch(true);
+    expect(asked.last, TripTracker.readEvery);
+    expect(t.readInterval, const Duration(seconds: 3));
+    t.watch(true); // tidak membuka ulang bila tidak berubah
+    expect(asked, hasLength(2));
+    // Titik setelah ganti interval tetap diterima (tanpa jeda).
+    gps.add(at(t0.add(const Duration(seconds: 3)), -6.25));
+    await pumpEventQueue();
+    expect(t.position.value?.lat, -6.25);
+    expect(sent, hasLength(1), reason: 'kirim tetap tiap 5 menit');
+    t.watch(false);
+    expect(asked.last, TripTracker.interval);
+    gps.add(at(t0.add(const Duration(minutes: 5))));
+    await pumpEventQueue();
+    expect(sent, hasLength(2));
+    await t.stop();
+    expect(gps.hasListener, isFalse);
+  });
+
+  test('watch sebelum start: interval berlaku saat trip dimulai', () async {
+    final asked = <Duration>[];
+    final t = TripTracker(
+      ensurePermission: () async => permission,
+      serviceEnabled: () async => serviceOn,
+      positions: (every) {
+        asked.add(every);
+        return gps.stream;
+      },
+      send: (_, _) async {},
+    );
+    t.watch(true);
+    expect(asked, isEmpty);
+    await t.start('TRP-1');
+    expect(asked, [TripTracker.readEvery]);
+    await t.stop();
   });
 
   test('JSON = skema TripPosition kontrak', () {

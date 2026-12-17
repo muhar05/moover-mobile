@@ -18,7 +18,7 @@ Pemilik project 2026-12-08: dipasang **bertahap**, mulai dari login. Endpoint la
 | Referensi | `GET /app/reference` | dummy |
 | Absensi | `/app/attendance/*` | dummy |
 | Trip | `/app/trips/*` | dummy (SQLite demo) |
-| Posisi GPS | `POST /app/trips/{number}/positions` | dikumpulkan, belum dikirim |
+| Posisi GPS | `POST /app/trips/{number}/positions` | dikumpulkan, belum dikirim. GPS dibaca tiap 3 dtk hanya saat layar trip tampil, selebihnya tiap 5 mnt (2026-12-17) |
 | Peta | `/app/geo/search`, `/app/geo/reverse`, `/app/geo/route` | **Terpasang** (2026-12-17); app tidak lagi memanggil Nominatim/OSRM publik |
 | Reimburse | `/app/reimbursements/*` | dummy (SQLite demo) |
 | Bantuan | `GET /app/support` | dummy |

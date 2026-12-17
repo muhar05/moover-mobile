@@ -168,7 +168,7 @@ void main() {
     tripTracker = TripTracker(
       ensurePermission: () async => LocationPermission.whileInUse,
       serviceEnabled: () async => true,
-      positions: () => gps.stream,
+      positions: (_) => gps.stream,
       send: (trip, batch) async => sent.add((trip, batch.length)),
     );
     await openFirst(tester);
@@ -196,6 +196,43 @@ void main() {
     expect(gps.hasListener, isFalse, reason: 'GPS berhenti setelah End');
   });
 
+  testWidgets('hemat baterai (2026-12-17): S08 terbuka = GPS cepat; Back / '
+      'app ke latar = tiap 5 mnt', (tester) async {
+    final asked = <Duration>[];
+    final gps = StreamController<TripPosition>.broadcast();
+    addTearDown(gps.close);
+    tripTracker = TripTracker(
+      ensurePermission: () async => LocationPermission.whileInUse,
+      serviceEnabled: () async => true,
+      positions: (every) {
+        asked.add(every);
+        return gps.stream;
+      },
+      send: (_, _) async {},
+    );
+    await openFirst(tester);
+    await start(tester);
+    expect(find.byType(ActiveTripScreen), findsOneWidget);
+    expect(tripTracker.readInterval, TripTracker.readEvery);
+    expect(asked.last, TripTracker.readEvery);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    expect(asked.last, TripTracker.interval, reason: 'layar mati / latar');
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(asked.last, TripTracker.readEvery);
+
+    await tap(tester, find.byTooltip('Kembali ke Beranda'));
+    expect(find.byType(ActiveTripScreen), findsNothing);
+    expect(asked.last, TripTracker.interval, reason: 'S08 ditutup');
+    expect(
+      tripTracker.state.value,
+      TrackingState.sharing,
+      reason: 'tetap kirim',
+    );
+  });
+
   testWidgets('izin lokasi ditolak: trip tetap berjalan + banner, buka '
       'pengaturan lalu coba lagi', (tester) async {
     final handle = tester.ensureSemantics();
@@ -210,7 +247,7 @@ void main() {
     tripTracker = TripTracker(
       ensurePermission: () async => permission,
       serviceEnabled: () async => true,
-      positions: () => const Stream.empty(),
+      positions: (_) => const Stream.empty(),
       send: (_, _) async {},
     );
     await openFirst(tester);

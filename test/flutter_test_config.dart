@@ -34,7 +34,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
     () => tripTracker = TripTracker(
       ensurePermission: () async => LocationPermission.denied,
       serviceEnabled: () async => false,
-      positions: () => const Stream.empty(),
+      positions: (_) => const Stream.empty(),
       send: (_, _) async {},
     ),
   );

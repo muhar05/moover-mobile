@@ -12,11 +12,15 @@ class ProfileScreen extends StatelessWidget {
     required this.name,
     required this.employeeId,
     required this.email,
+    this.phone,
   });
 
   final String name;
   final String employeeId;
   final String email;
+
+  /// Dari /app/me (2026-12-17); null = baris tidak ditampilkan.
+  final String? phone;
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +60,7 @@ class ProfileScreen extends StatelessWidget {
                   ('Personal Number (PN)', employeeId),
                   // Email bisa kosong dari server (2026-12-08).
                   ('Email', email.isEmpty ? 'Belum diisi' : email),
+                  if (phone case final p? when p.isNotEmpty) ('Nomor HP', p),
                 ].indexed) ...[
                   if (i > 0) const Divider(height: 1),
                   MergeSemantics(

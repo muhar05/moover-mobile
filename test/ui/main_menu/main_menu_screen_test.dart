@@ -11,7 +11,9 @@ import 'package:moover/ui/core/themes/theme.dart';
 import 'package:moover/ui/core/widgets/widgets.dart';
 import 'package:moover/ui/faq/faq_screen.dart';
 import 'package:moover/ui/landing/landing_screen.dart';
+import 'package:moover/ui/login/app_data.dart';
 import 'package:moover/ui/login/login_screen.dart';
+import 'package:moover/ui/login/session.dart';
 import 'package:moover/ui/main_menu/main_menu_screen.dart';
 import 'package:moover/ui/profile/profile_screen.dart';
 import 'package:moover/ui/reimburse/reimburse_form_screen.dart';
@@ -37,7 +39,7 @@ import 'package:moover/ui/main_menu/mock_data.dart'
         vehicle,
         waitingFeedback;
 
-import '../../fake_api.dart' show fakePassword, fakePn;
+import '../../fake_api.dart';
 import '../core/design_system_test.dart' show contrast;
 
 const tabs = ['Beranda', 'Trip', 'Reimburse', 'Akun'];
@@ -1929,6 +1931,73 @@ void main() {
     expect(find.byType(SupportScreen), findsOneWidget);
     expect(find.text(supportContacts.first.value), findsOneWidget);
     expect(find.text('Hubungi support belum tersedia.'), findsNothing);
+  });
+
+  testWidgets('setelah login (2026-12-17): Beranda, Akun, Kendaraan, FAQ, '
+      'support, profil memakai data API', (tester) async {
+    final api = FakeApi();
+    session = Session(http: api.call, store: MemoryStore().store);
+    await tester.runAsync(() => session.login(fakePn, fakePassword));
+    appData = AppData();
+    addTearDown(() => appData = AppData());
+    await tester.pumpWidget(app());
+    // Main Menu memuat data sendiri saat dibuka (ada sesi).
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.runAsync(() => appData.load());
+    await tester.pumpAndSettle();
+    // Beranda: jam operasional + target dari /app/reference.
+    expect(find.text('Jam operasional 08.00–17.00'), findsOneWidget);
+    expect(find.text('0/2 trip'), findsOneWidget);
+    expect(find.text('Driver Uji'), findsWidgets); // nama dari sesi
+
+    // Data server berubah lalu dimuat ulang: layar ikut tanpa dibuka ulang.
+    api.overrides['/app/reference'] = (_) =>
+        (status: 200, body: {...fakeReferenceJson, 'daily_trip_target': 5});
+    await tester.runAsync(() => appData.load());
+    await tester.pump();
+    expect(find.text('0/5 trip'), findsOneWidget);
+
+    await tester.tap(tab('Akun'));
+    await tester.pumpAndSettle();
+    expect(find.text('B 1111 UJI'), findsOneWidget); // nopol dari API
+    expect(find.text('PN $fakePn'), findsOneWidget);
+
+    await tester.tap(find.text('Kendaraan').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Mobil Uji Zenix'), findsOneWidget);
+    expect(find.text('7 kursi'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Bantuan & FAQ').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bantuan & FAQ').last);
+    await tester.pumpAndSettle();
+    expect(find.byType(FaqScreen), findsOneWidget);
+    expect(find.text('Pertanyaan uji?'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Hubungi support').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hubungi support').last);
+    await tester.pumpAndSettle();
+    expect(find.byType(SupportScreen), findsOneWidget);
+    expect(
+      find.text('Kontak support belum tersedia. Hubungi admin kantor.'),
+      findsOneWidget,
+    );
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    final card = find.text('PN $fakePn', skipOffstage: false);
+    await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfileScreen), findsOneWidget);
+    expect(find.text('081200000000'), findsOneWidget); // Nomor HP
+    expect(find.text('Belum diisi'), findsOneWidget); // email kosong
   });
 
   testWidgets('Akun → kartu profil membuka S18 (email di sana)', (

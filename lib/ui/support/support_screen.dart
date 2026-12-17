@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/themes/theme.dart';
+import '../core/widgets/widgets.dart';
 import '../main_menu/mock_data.dart';
 
 /// Buka [Uri] di app bawaan; false = gagal. Diganti di tes. Dipakai S21
@@ -49,79 +50,91 @@ class SupportScreen extends StatelessWidget {
           MooverSpace.xl + MediaQuery.paddingOf(context).bottom,
         ),
         children: [
-          Text(
-            'Pilih cara menghubungi tim support.',
-            style: textTheme.bodyMedium?.copyWith(
-              color: MooverColors.textMuted,
+          // Kontak kosong dari server (diatur admin, 2026-12-17).
+          if (contacts.isEmpty)
+            const EmptyView(
+              icon: LucideIcons.headset,
+              message: 'Kontak support belum tersedia. Hubungi admin kantor.',
+            )
+          else ...[
+            Text(
+              'Pilih cara menghubungi tim support.',
+              style: textTheme.bodyMedium?.copyWith(
+                color: MooverColors.textMuted,
+              ),
             ),
-          ),
-          const SizedBox(height: MooverSpace.md),
-          Card(
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (i, c) in contacts.indexed) ...[
-                  if (i > 0) const Divider(height: 1),
-                  MergeSemantics(
-                    child: Semantics(
-                      button: true,
-                      child: InkWell(
-                        onTap: () => _open(context, c),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: MooverSpace.lg,
-                            vertical: 14, // sama dengan baris menu Akun
-                          ),
-                          child: Row(
-                            spacing: 14, // sama dengan baris menu Akun
-                            children: [
-                              Container(
-                                width: 40,
-                                height: 40,
-                                decoration: BoxDecoration(
-                                  color: tone.background,
-                                  borderRadius: BorderRadius.circular(
-                                    MooverRadius.sm,
+            const SizedBox(height: MooverSpace.md),
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, c) in contacts.indexed) ...[
+                    if (i > 0) const Divider(height: 1),
+                    MergeSemantics(
+                      child: Semantics(
+                        button: true,
+                        child: InkWell(
+                          onTap: () => _open(context, c),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: MooverSpace.lg,
+                              vertical: 14, // sama dengan baris menu Akun
+                            ),
+                            child: Row(
+                              spacing: 14, // sama dengan baris menu Akun
+                              children: [
+                                Container(
+                                  width: 40,
+                                  height: 40,
+                                  decoration: BoxDecoration(
+                                    color: tone.background,
+                                    borderRadius: BorderRadius.circular(
+                                      MooverRadius.sm,
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    c.icon,
+                                    size: 20,
+                                    color: tone.foreground,
                                   ),
                                 ),
-                                child: Icon(
-                                  c.icon,
-                                  size: 20,
-                                  color: tone.foreground,
-                                ),
-                              ),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  spacing: 1,
-                                  children: [
-                                    Text(c.label, style: textTheme.titleSmall),
-                                    Text(
-                                      c.value,
-                                      style: textTheme.bodyMedium?.copyWith(
-                                        color: MooverColors.textMuted,
-                                        fontFeatures: tabularFigures,
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    spacing: 1,
+                                    children: [
+                                      Text(
+                                        c.label,
+                                        style: textTheme.titleSmall,
                                       ),
-                                    ),
-                                  ],
+                                      Text(
+                                        c.value,
+                                        style: textTheme.bodyMedium?.copyWith(
+                                          color: MooverColors.textMuted,
+                                          fontFeatures: tabularFigures,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              const Icon(
-                                LucideIcons.externalLink,
-                                size: 18,
-                                color: MooverColors.textMuted,
-                              ),
-                            ],
+                                const Icon(
+                                  LucideIcons.externalLink,
+                                  size: 18,
+                                  color: MooverColors.textMuted,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );

@@ -11,6 +11,7 @@ import '../core/widgets/spread.dart';
 import '../core/widgets/widgets.dart';
 import '../faq/faq_screen.dart';
 import '../login/login_screen.dart';
+import '../login/app_data.dart';
 import '../login/session.dart';
 import '../profile/profile_screen.dart';
 import '../reimburse/reimburse_detail_screen.dart';
@@ -66,6 +67,9 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
     super.initState();
     if (reimburseStore.items == null) reimburseStore.load();
     tripStore.load(); // sekali; memulihkan trip tambahan dan status
+    // Profil, kendaraan, referensi, bantuan dari API (2026-12-17). Tanpa
+    // sesi (tes/demo): nilai demo.
+    if (session.driver != null) appData.load();
     // Lokasi mengikuti trip berjalan: Start, End, dan pulih dari SQLite.
     activeTrip.addListener(_track);
     _track();
@@ -92,11 +96,12 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
       extendBody: true,
       body: IndexedStack(
         index: _index,
-        children: const [
-          _HomeTab(),
-          _TripTab(),
-          _ReimburseTab(),
-          _AccountTab(),
+        children: [
+          const _HomeTab(),
+          const _TripTab(),
+          const _ReimburseTab(),
+          // Akun ikut data API (kendaraan, kontak, FAQ).
+          ListenableBuilder(listenable: appData, builder: _account),
         ],
       ),
       bottomNavigationBar: Column(
@@ -135,6 +140,10 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
     );
   }
 }
+
+// Bukan const: instance baru tiap data API berubah agar Akun dibangun ulang.
+// ignore: prefer_const_constructors
+Widget _account(BuildContext context, Widget? _) => _AccountTab();
 
 /// Banner trip berjalan (UD1) ke S08. Putih 14,9:1, sky 9,54:1.
 class _ActiveTripBanner extends StatelessWidget {

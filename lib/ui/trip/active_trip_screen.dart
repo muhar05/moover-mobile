@@ -818,11 +818,10 @@ class _TripInfo extends StatelessWidget {
               'Durasi',
               elapsed.isNegative ? '–' : formatDuration(elapsed),
             ),
-            _infoRow(
-              context,
-              'Kendaraan',
-              '${vehicle.model} · ${vehicle.plate}',
-            ),
+            _infoRow(context, 'Kendaraan', switch (appData.myVehicle) {
+              final v? => '${v.model} · ${v.plate}',
+              null => '–',
+            }),
           ],
         ),
       ),
@@ -981,7 +980,7 @@ class _ReportSheetState extends State<_ReportSheet> {
             onChanged: (c) => setState(() => _category = c),
             child: Column(
               children: [
-                for (final c in reportCategories)
+                for (final c in appData.reportCategoryList)
                   RadioListTile<String>(
                     value: c,
                     title: Text(c),

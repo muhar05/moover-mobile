@@ -11,6 +11,7 @@ void _openProfile(BuildContext context) => Navigator.of(context).push(
       name: driverName(),
       employeeId: driverPn(),
       email: driverEmail(),
+      phone: appData.phone,
     ),
   ),
 );
@@ -134,6 +135,7 @@ class _AccountTab extends StatelessWidget {
     final nav = Navigator.of(context);
     await session.logout(); // hapus sesi tersimpan + POST /app/auth/logout
     clearRouteCache(); // akun berikutnya tidak memakai cache akun ini
+    appData.clear();
     nav.pushAndRemoveUntil(
       MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
       (_) => false,
@@ -206,8 +208,11 @@ class _AccountTab extends StatelessWidget {
                                 shape: const StadiumBorder(),
                               ),
                               child: Text(
-                                vehicle.plate,
-                                semanticsLabel: 'Nomor polisi ${vehicle.plate}',
+                                appData.myVehicle?.plate ?? 'Tanpa kendaraan',
+                                semanticsLabel: switch (appData.myVehicle) {
+                                  final v? => 'Nomor polisi ${v.plate}',
+                                  null => 'Tanpa kendaraan',
+                                },
                                 style: textTheme.labelMedium?.copyWith(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w800,
@@ -347,18 +352,18 @@ class _MenuGroup extends StatelessWidget {
                         'Kendaraan' => () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
                             builder: (_) =>
-                                const VehicleScreen(vehicle: vehicle),
+                                VehicleScreen(vehicle: appData.myVehicle),
                           ),
                         ),
                         'Bantuan & FAQ' => () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
-                            builder: (_) => const FaqScreen(faqs: faqs),
+                            builder: (_) => FaqScreen(faqs: appData.faqList),
                           ),
                         ),
                         'Hubungi support' => () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
                             builder: (_) =>
-                                SupportScreen(contacts: supportContacts),
+                                SupportScreen(contacts: appData.contactList),
                           ),
                         ),
                         _ => () => _notYet(context, label),

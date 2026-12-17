@@ -12,16 +12,16 @@ Pemilik project 2026-12-08: dipasang **bertahap**, mulai dari login. Endpoint la
 | Refresh token | `POST /app/auth/refresh` | **Terpasang** (otomatis saat kedaluwarsa / 401) |
 | Logout | `POST /app/auth/logout` | **Terpasang** |
 | Sesi tersimpan | — | **Terpasang** (`flutter_secure_storage`, dipulihkan di Splash) |
-| Profil | `GET /app/me` | data dari respons login (nama, PN, email) |
-| Kendaraan | `GET /app/me/vehicle` | dummy |
+| Profil | `GET /app/me` | **Terpasang** (2026-12-17): nama/PN/email dari sesi, nomor HP di S18 |
+| Kendaraan | `GET /app/me/vehicle` | **Terpasang** (2026-12-17): S19, kartu Akun, info S08; 404 = "Tanpa kendaraan"; foto masih placeholder |
 | Ringkasan Beranda | `GET /app/me/summary/today` | dummy |
-| Referensi | `GET /app/reference` | dummy |
+| Referensi | `GET /app/reference` | **Terpasang** (2026-12-17): jam operasional (Beranda, S04), target trip harian, alasan batal (S07), kategori laporan (S08). Kategori reimburse belum (form masih 4 kategori tetap) |
 | Absensi | `/app/attendance/*` | dummy |
 | Trip | `/app/trips/*` | dummy (SQLite demo) |
 | Posisi GPS | `POST /app/trips/{number}/positions` | dikumpulkan, belum dikirim. GPS dibaca tiap 3 dtk hanya saat layar trip tampil, selebihnya tiap 5 mnt (2026-12-17) |
 | Peta | `/app/geo/search`, `/app/geo/reverse`, `/app/geo/route` | **Terpasang** (2026-12-17); app tidak lagi memanggil Nominatim/OSRM publik |
 | Reimburse | `/app/reimbursements/*` | dummy (SQLite demo) |
-| Bantuan | `GET /app/support` | dummy |
+| Bantuan | `GET /app/support` | **Terpasang** (2026-12-17): FAQ S20; kontak S21 (kosong = "Kontak support belum tersedia") |
 
 ## Login
 
@@ -52,6 +52,12 @@ Pemilik project 2026-12-08: dipasang **bertahap**, mulai dari login. Endpoint la
 Semua memakai token sesi (`Session.authed`, refresh otomatis saat 401). Tile peta tetap dari OpenStreetMap (cache bawaan flutter_map).
 
 **Cache rute di app (2026-12-17):** rute disimpan di memori per urutan titik (maks. 50, yang paling lama tidak dibuka dibuang). Buka ulang peta trip yang sama atau hitung jarak Beranda tidak memanggil server lagi; permintaan bersamaan dipakai bersama; gagal/null tidak disimpan. Dikosongkan saat logout. Hilang saat app ditutup.
+
+## Profil, kendaraan, referensi, bantuan (`lib/ui/login/app_data.dart`)
+
+Dimuat sekali saat Main Menu dibuka dengan sesi (login atau sesi pulih), keempatnya paralel; satu gagal tidak menggagalkan lainnya. Gagal/offline/belum dimuat = nilai demo agar layar tetap jalan. Dikosongkan saat logout. Beranda dan tab Akun memperbarui diri saat data tiba.
+
+Belum ikut server: status Lengkap/Tidak Lengkap Time Log masih memakai batas 16.30 (bersama data absensi dummy, dipindah saat `/app/attendance` dipasang).
 
 ## Perbedaan data server vs dummy (untuk tahap berikutnya)
 

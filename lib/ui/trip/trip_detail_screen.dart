@@ -10,6 +10,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../core/themes/theme.dart';
 import '../core/widgets/spread.dart';
 import '../core/widgets/widgets.dart';
+import '../login/app_data.dart';
 import '../login/session.dart';
 import '../main_menu/main_menu_screen.dart' show formatDate;
 import '../main_menu/mock_data.dart';
@@ -298,7 +299,7 @@ class _CancelSheetState extends State<_CancelSheet> {
             onChanged: (r) => setState(() => _reason = r),
             child: Column(
               children: [
-                for (final r in cancelReasons)
+                for (final r in appData.cancelReasonList)
                   RadioListTile<String>(
                     value: r,
                     title: Text(r),

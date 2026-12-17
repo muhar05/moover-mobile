@@ -86,6 +86,7 @@ class _HomeTabState extends State<_HomeTab> {
               clockOut,
               extraTrips,
               tripStatus,
+              appData, // jam operasional + target dari API
             ]),
             builder: (context, _) {
               final inAt = clockIn.value?.at;
@@ -102,9 +103,10 @@ class _HomeTabState extends State<_HomeTab> {
                     ? 'Belum clock-in hari ini.'
                     : 'Clock-in ${formatHm(inAt)} WIB',
                 clockedIn: inAt != null,
-                operatingHours: 'Jam operasional 07.30–16.30', // KAK §5.1.2.
-                progress: done / dailyTripTarget,
-                progressLabel: '$done/$dailyTripTarget trip',
+                // Dari /app/reference (2026-12-17); demo 07.30–16.30, 30.
+                operatingHours: 'Jam operasional ${appData.operatingHours}',
+                progress: done / appData.tripTarget,
+                progressLabel: '$done/${appData.tripTarget} trip',
                 // Tombol Clock-in/out pindah ke tengah navigasi (pemilik
                 // project 2026-11-29).
               );

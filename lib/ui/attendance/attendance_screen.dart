@@ -12,6 +12,7 @@ import '../core/widgets/spread.dart';
 import '../core/widgets/widgets.dart';
 import '../main_menu/main_menu_screen.dart' show formatClock, formatDate;
 import '../main_menu/mock_data.dart' show Punch;
+import '../login/app_data.dart';
 import '../time_log/time_log_screen.dart' show shiftEnd;
 
 /// S04 Absensi: clock-in/out foto + lokasi + waktu (KAK §5.1.2, §6.1).
@@ -541,7 +542,8 @@ class _Sheet extends StatelessWidget {
                 children: [
                   Text('Jam operasional', style: muted),
                   Text(
-                    '07.30–16.30', // KAK §5.1.2
+                    // Dari /app/reference (2026-12-17); demo 07.30–16.30.
+                    appData.operatingHours,
                     style: strong?.copyWith(fontFeatures: tabularFigures),
                   ),
                 ],

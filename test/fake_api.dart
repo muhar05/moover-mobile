@@ -40,6 +40,32 @@ ApiResponse err(int status, String code, String message, [List? fields]) => (
   },
 );
 
+// Bentuk = respons server asli 2026-12-17 (nilai fiktif).
+const fakeVehicleJson = {
+  'id': 'VH-001',
+  'model': 'Mobil Uji Zenix',
+  'plate_number': 'B 1111 UJI',
+  'capacity': 7,
+  'photo_url': null,
+};
+
+const fakeReferenceJson = {
+  'operating_hours': {'start': '08:00', 'end': '17:00'},
+  'daily_trip_target': 2,
+  'cancel_reasons': ['Alasan uji A', 'Alasan uji B'],
+  'report_categories': ['Kategori uji 1', 'Kategori uji 2'],
+  'reimbursement_categories': [
+    {'code': 'CAT-TOL', 'label': 'Tol'},
+  ],
+};
+
+const fakeSupportJson = {
+  'faqs': [
+    {'question': 'Pertanyaan uji?', 'answer': 'Jawaban uji.'},
+  ],
+  'contacts': <Object?>[],
+};
+
 /// Catatan panggilan: (method, path, json, token).
 typedef Call = (String, String, Object?, String?);
 
@@ -96,6 +122,14 @@ class FakeApi {
         );
       case '/app/auth/logout':
         return (status: 204, body: null);
+      case '/app/me':
+        return (status: 200, body: fakeDriverJson());
+      case '/app/me/vehicle':
+        return (status: 200, body: fakeVehicleJson);
+      case '/app/reference':
+        return (status: 200, body: fakeReferenceJson);
+      case '/app/support':
+        return (status: 200, body: fakeSupportJson);
     }
     return err(404, 'NOT_FOUND', 'Tidak ditemukan.');
   }

@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
 import 'dart:math' show cos, pi, sin;
 
 import 'package:flutter/material.dart';
@@ -12,6 +10,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../core/themes/theme.dart';
 import '../core/widgets/spread.dart';
 import '../core/widgets/widgets.dart';
+import '../login/session.dart';
 import '../main_menu/main_menu_screen.dart' show formatDate;
 import '../main_menu/mock_data.dart';
 import '../support/support_screen.dart' show openExternal;
@@ -474,38 +473,81 @@ class RouteMap extends StatefulWidget {
 typedef RoadRoute = ({List<LatLng> line, num meters, num seconds});
 
 /// Rute jalan melewati semua titik; null = tidak ada. Tes menggantinya.
-/// ponytail: OSRM publik hanya demo; ganti rute lewat backend (Q-T6).
+/// API Moover POST /app/geo/route (proxy OSRM di server, 2–25 titik,
+/// 2026-12-17); 404/503 = null → app menggambar garis lurus. Lewat
+/// [cachedRoute]: titik yang sama tidak diminta ulang.
 @visibleForTesting
-Future<RoadRoute?> Function(List<LatLng>) fetchRoute = _osrm;
+Future<RoadRoute?> Function(List<LatLng>) fetchRoute = (points) =>
+    cachedRoute(points, _routeFromServer);
 
-Future<RoadRoute?> _osrm(List<LatLng> points) async => routeFromOsrm(
-  await getJson(
-    Uri.https(
-      'router.project-osrm.org',
-      '/route/v1/driving/'
-          '${points.map((p) => '${p.longitude},${p.latitude}').join(';')}',
-      {'overview': 'full', 'geometries': 'geojson'},
-    ),
-  ),
-);
-
-/// Rute pertama dari respons OSRM (GeoJSON: [lng, lat]); lainnya null.
+/// Cache rute di memori per urutan titik (2026-12-17): buka ulang peta trip
+/// yang sama atau hitung jarak Beranda tidak meminta rute lagi. Permintaan
+/// yang sedang berjalan dipakai bersama. Gagal/null tidak disimpan (dicoba
+/// lagi berikutnya). ponytail: memori saja, hilang saat app ditutup; maks.
+/// [_routeCacheMax] rute (yang paling lama dibuang).
 @visibleForTesting
-RoadRoute? routeFromOsrm(Object? json) => switch (json) {
+Future<RoadRoute?> cachedRoute(
+  List<LatLng> points,
+  Future<RoadRoute?> Function(List<LatLng>) load,
+) {
+  final key = points.map((p) => '${p.latitude},${p.longitude}').join(';');
+  final hit = _routeCache.remove(key);
+  if (hit != null) return _routeCache[key] = hit; // jadi terbaru
+  final pending = load(points);
+  _routeCache[key] = pending;
+  if (_routeCache.length > _routeCacheMax) {
+    _routeCache.remove(_routeCache.keys.first);
+  }
+  pending.then(
+    (r) {
+      if (r == null) _routeCache.remove(key);
+    },
+    onError: (Object _) {
+      _routeCache.remove(key);
+    },
+  );
+  return pending;
+}
+
+const _routeCacheMax = 50;
+final _routeCache = <String, Future<RoadRoute?>>{};
+
+/// Kosongkan cache rute (tes; logout agar akun lain tidak berbagi).
+void clearRouteCache() => _routeCache.clear();
+
+Future<RoadRoute?> _routeFromServer(List<LatLng> points) async {
+  if (points.length < 2) return null;
+  try {
+    return routeFromApi(
+      await session.authed(
+        'POST',
+        '/app/geo/route',
+        json: {
+          'points': [
+            for (final p in points.take(25))
+              {'lat': p.latitude, 'lng': p.longitude},
+          ],
+        },
+      ),
+    );
+  } on ApiException catch (e) {
+    if (e.status == 404 || e.status == 503) return null;
+    rethrow;
+  }
+}
+
+/// `MRoute` dari server; bentuk lain = null.
+@visibleForTesting
+RoadRoute? routeFromApi(Object? json) => switch (json) {
   {
-    'routes': [
-      {
-        'geometry': {'coordinates': final List<Object?> coords},
-        'distance': final num meters,
-        'duration': final num seconds,
-      },
-      ...,
-    ],
+    'line': final List<Object?> line,
+    'distance_m': final num meters,
+    'duration_s': final num seconds,
   } =>
     (
       line: [
-        for (final c in coords)
-          if (c case [final num lng, final num lat, ...])
+        for (final c in line)
+          if (c case {'lat': final num lat, 'lng': final num lng})
             LatLng(lat.toDouble(), lng.toDouble()),
       ],
       meters: meters,
@@ -547,19 +589,6 @@ Future<num?> roadMeters(Iterable<Trip> trips) async {
     return null; // offline / timeout
   }
   return total;
-}
-
-/// GET JSON (Nominatim, OSRM); bukan 200 → null.
-Future<Object?> getJson(Uri uri) async {
-  final client = HttpClient()
-    ..userAgent = 'Moover/1.0 (com.siagaabdiutama.moover)';
-  try {
-    final response = await (await client.getUrl(uri)).close();
-    if (response.statusCode != 200) return null;
-    return jsonDecode(await response.transform(utf8.decoder).join());
-  } finally {
-    client.close();
-  }
 }
 
 class _RouteMapState extends State<RouteMap> {

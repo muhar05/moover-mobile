@@ -245,6 +245,14 @@ void main() {
       of: find.byType(LocationPickerScreen),
       matching: find.byType(TextField),
     );
+    // Kurang dari 3 huruf: pesan di app, tanpa memanggil server (batas
+    // server 3–120, 2026-12-17).
+    await tester.enterText(search, 'ab');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(find.text('Ketik minimal 3 huruf.'), findsOneWidget);
+    expect(queries, isEmpty);
+
     await tester.enterText(search, 'kosong');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
@@ -303,20 +311,32 @@ void main() {
     expect(find.text('Pilih titik ini'), findsOneWidget);
   });
 
-  test('respons Nominatim /search: lat/lon teks → titik; rusak dilewati', () {
+  test('respons /app/geo/search (MPlace[]): nama + coords; rusak '
+      'dilewati', () {
     expect(
-      placesFromNominatim([
+      placesFromApi([
         {
-          'lat': '-6.2',
-          'lon': '106.8',
-          'display_name': 'Plaza, Jl. A, Kel. B, Kota C, Indonesia',
+          'name': 'Hotel Bidakara Jakarta',
+          'address': 'Jl. Jenderal Gatot Subroto 71-73, Jakarta Selatan',
+          'coords': {'lat': -6.2418, 'lng': 106.8414},
         },
-        {'lat': 'x', 'lon': '106.8', 'display_name': 'rusak'},
-        {'lat': '-6.2'},
+        {
+          'name': 'rusak',
+          'coords': {'lat': 'x'},
+        },
+        {
+          'coords': {'lat': -6.2, 'lng': 106.8},
+        },
       ]),
-      [(point: const LatLng(-6.2, 106.8), name: 'Plaza, Jl. A, Kel. B')],
+      [
+        (
+          point: const LatLng(-6.2418, 106.8414),
+          name: 'Hotel Bidakara Jakarta',
+        ),
+      ],
     );
-    expect(placesFromNominatim({'error': 'x'}), isEmpty);
+    expect(placesFromApi(<Object?>[]), isEmpty);
+    expect(placesFromApi({'code': 'VALIDATION'}), isEmpty);
   });
 
   testWidgets('tersimpan di SQLite: trip dan status pulih setelah app dibuka '
@@ -415,27 +435,23 @@ void main() {
     );
   });
 
-  test('respons OSRM: geometri [lng, lat] + jarak + durasi; galat → null', () {
-    final route = routeFromOsrm({
-      'code': 'Ok',
-      'routes': [
-        {
-          'geometry': {
-            'coordinates': [
-              [106.8, -6.2],
-              [106.9, -6.3],
-            ],
-          },
-          'distance': 12437.5,
-          'duration': 1490.2,
-        },
-        {'geometry': <String, Object?>{}},
+  test('respons /app/geo/route (MRoute): line + jarak + durasi; lain → '
+      'null', () {
+    final route = routeFromApi({
+      'line': [
+        {'lat': -6.18649, 'lng': 106.834101},
+        {'lat': -6.2607, 'lng': 106.8105},
       ],
+      'distance_m': 11136.9,
+      'duration_s': 746.2,
     })!;
-    expect(route.line, [const LatLng(-6.2, 106.8), const LatLng(-6.3, 106.9)]);
-    expect((route.meters, route.seconds), (12437.5, 1490.2));
-    expect(routeFromOsrm({'code': 'NoRoute', 'routes': <Object?>[]}), isNull);
-    expect(routeFromOsrm(null), isNull);
+    expect(route.line, [
+      const LatLng(-6.18649, 106.834101),
+      const LatLng(-6.2607, 106.8105),
+    ]);
+    expect((route.meters, route.seconds), (11136.9, 746.2));
+    expect(routeFromApi({'status': 404, 'code': 'NOT_FOUND'}), isNull);
+    expect(routeFromApi(null), isNull);
   });
 
   test('ringkasan estimasi D4: menit dibulatkan ke atas, km koma', () {

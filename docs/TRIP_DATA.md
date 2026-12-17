@@ -27,7 +27,7 @@ Penamaan nilai enum di API: **Perlu konfirmasi**. Mobile dapat memetakan nilai a
 | `origin` | string | ya | lokasi jemput. Untuk Tipe A tidak disebut KAK: **Perlu konfirmasi** (diisi driver atau dari GPS) |
 | `destination` | string | ya | tujuan awal |
 | `destination_address` | string \| null | tidak | alamat lengkap (S06). Tipe A: diketik driver manual di S11, opsional (permintaan pemilik project 2026-10-14). Demo: kolom `trip.destination_address` |
-| `origin_coords`, `destination_coords` | `{lat, lng}` | ya untuk Tipe A (usulan) | untuk peta S07/S08. S11 memilih titik di peta (keputusan pemilik project 2026-10-14); `origin`/`destination` diisi otomatis dari titik (reverse geocoding), tidak diketik, agar nama dan titik tidak berbeda (koreksi 2026-10-14). Demo: Nominatim publik; tidak ditemukan/offline = koordinat. Jadwal tanpa koordinat: peta tidak ditampilkan |
+| `origin_coords`, `destination_coords` | `{lat, lng}` | ya untuk Tipe A (usulan) | untuk peta S07/S08. S11 memilih titik di peta (keputusan pemilik project 2026-10-14); `origin`/`destination` diisi otomatis dari titik (reverse geocoding), tidak diketik, agar nama dan titik tidak berbeda (koreksi 2026-10-14). Nama dari `GET /app/geo/reverse` (2026-12-17); tidak ditemukan/offline = koordinat. Jadwal tanpa koordinat: peta tidak ditampilkan |
 | `stops` | array of `{name, address?, coords?, arrived_at?}` | ya (usulan) | daftar tujuan berurutan, indeks 0 = `destination`. Driver menambah tujuan saat trip berjalan seperti "add stops" Google Maps (keputusan pemilik project 2026-10-14, Q-B4) dan menandai tiba berurutan (KAK §6.1 langkah 4); tujuan terakhir tiba saat End Trip. Driver tidak menghapus/mengubah tujuan: keputusan ada di pemesan dan alurnya lewat approval (keputusan pemilik project 2026-10-14, belum diimplementasikan). `address` diketik manual, opsional. Bentuk mirip `TripDestination` web (`arrivedAt`). Demo: tabel `trip_stop (trip_number, seq, name, address, lat, lng, arrived_at)` |
 | `passengers` | array of `{name, division}` | ya | KAK §5.1.6. Demo: satu penumpang. Teks bebas atau pilih karyawan (ID): **Perlu konfirmasi** (K5) |
 | `status` | enum | ya | §1 |
@@ -59,9 +59,9 @@ Error per field (mis. `{"field": "destination", "message": "..."}`) dibutuhkan u
 - Q-B1: definisi "Available" dan siapa yang boleh membuat Add New Trip. Demo: hanya setelah clock-in.
 - K5: format input penumpang (teks bebas atau daftar karyawan), jumlah penumpang per trip.
 - Lokasi jemput Tipe A: diisi driver, dari GPS (terkait Q-T4), atau tidak ada.
-- Rute jalan (garis peta S07/S08/S11) untuk produksi: lewat backend (Q-T6). Demo memanggil OSRM publik langsung dari HP; gagal/offline = garis lurus.
-- Pencarian tempat (search bar S11) untuk produksi: lewat backend; demo memanggil Nominatim publik `/search` (tanpa autocomplete, sesuai kebijakannya).
-- Reverse geocoding untuk produksi: lewat backend (demo memanggil Nominatim publik langsung dari HP; kebijakannya maks. 1 permintaan/detik, tidak untuk produksi).
+- Rute jalan (garis peta S07/S08/S11): lewat backend `POST /app/geo/route` (2026-12-17); gagal/offline = garis lurus.
+- Pencarian tempat (search bar S11): lewat backend `GET /app/geo/search` (2026-12-17), tanpa autocomplete.
+- Reverse geocoding: lewat backend `GET /app/geo/reverse` (2026-12-17).
 - Q-B4 lanjutan: perubahan tujuan (hapus/urut ulang) diajukan pemesan; alur approval-nya **Belum ditentukan**. Driver tidak bisa mengubah tujuan (keputusan pemilik project 2026-10-14). End Trip wajib menunggu semua tujuan antara ditandai tiba? Demo: End menandai sisa tujuan tiba.
 - Panjang maksimum alamat manual: 200 karakter (keputusan pemilik project 2026-10-14, sementara).
 - Q-B2: clock-in wajib sebelum Start Trip.

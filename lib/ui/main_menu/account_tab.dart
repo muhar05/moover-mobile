@@ -133,6 +133,7 @@ class _AccountTab extends StatelessWidget {
     if (ok != true || !context.mounted) return;
     final nav = Navigator.of(context);
     await session.logout(); // hapus sesi tersimpan + POST /app/auth/logout
+    clearRouteCache(); // akun berikutnya tidak memakai cache akun ini
     nav.pushAndRemoveUntil(
       MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
       (_) => false,

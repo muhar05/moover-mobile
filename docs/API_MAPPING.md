@@ -19,7 +19,7 @@ Pemilik project 2026-12-08: dipasang **bertahap**, mulai dari login. Endpoint la
 | Absensi | `/app/attendance/*` | dummy |
 | Trip | `/app/trips/*` | dummy (SQLite demo) |
 | Posisi GPS | `POST /app/trips/{number}/positions` | dikumpulkan, belum dikirim |
-| Peta | `/app/geo/*` | Nominatim/OSRM publik langsung |
+| Peta | `/app/geo/search`, `/app/geo/reverse`, `/app/geo/route` | **Terpasang** (2026-12-17); app tidak lagi memanggil Nominatim/OSRM publik |
 | Reimburse | `/app/reimbursements/*` | dummy (SQLite demo) |
 | Bantuan | `GET /app/support` | dummy |
 
@@ -40,6 +40,18 @@ Pemilik project 2026-12-08: dipasang **bertahap**, mulai dari login. Endpoint la
 | 401 `INVALID_CREDENTIALS` | pesan server di bawah form |
 | 403 `NO_APP_ACCESS` / 429 | pesan server |
 | tidak terhubung / timeout 20 dtk | "Tidak dapat terhubung. Periksa koneksi internet." |
+
+## Peta
+
+| Fungsi app | API | Catatan |
+|---|---|---|
+| `searchPlaces` (search bar S11/S09) | `GET /app/geo/search?q=` | server minta 3–120 karakter; app menolak < 3 huruf tanpa memanggil server; maks. 8 hasil; cache 24 jam di server |
+| `reverseGeocode` (Pilih titik ini) | `GET /app/geo/reverse?lat&lng` | 404 → app memakai "Titik lat, lng" |
+| `fetchRoute` (peta S07/S08/S11, jarak Beranda) | `POST /app/geo/route {points}` | 2–25 titik (app memotong ke 25); 404/503 → garis lurus |
+
+Semua memakai token sesi (`Session.authed`, refresh otomatis saat 401). Tile peta tetap dari OpenStreetMap (cache bawaan flutter_map).
+
+**Cache rute di app (2026-12-17):** rute disimpan di memori per urutan titik (maks. 50, yang paling lama tidak dibuka dibuang). Buka ulang peta trip yang sama atau hitung jarak Beranda tidak memanggil server lagi; permintaan bersamaan dipakai bersama; gagal/null tidak disimpan. Dikosongkan saat logout. Hilang saat app ditutup.
 
 ## Perbedaan data server vs dummy (untuk tahap berikutnya)
 

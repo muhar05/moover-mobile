@@ -4,64 +4,52 @@ part of 'trip_detail_screen.dart';
 typedef PickedLocation = ({LatLng point, String name});
 
 /// Nama tempat dari titik peta; null = tidak ditemukan. Tes menggantinya.
-/// ponytail: Nominatim publik hanya demo (1 req/detik, tanpa autocomplete);
-/// ganti geocoding lewat backend (docs/TRIP_DATA.md §4).
+/// API Moover GET /app/geo/reverse (proxy Nominatim di server, 2026-12-17);
+/// 404 = tidak ditemukan → app memakai "Titik lat, lng".
 @visibleForTesting
-Future<String?> Function(LatLng) reverseGeocode = _nominatim;
+Future<String?> Function(LatLng) reverseGeocode = (p) async {
+  try {
+    final json = await session.authed(
+      'GET',
+      '/app/geo/reverse?lat=${p.latitude}&lng=${p.longitude}',
+    );
+    return switch (json) {
+      {'name': final String name} when name.trim().isNotEmpty => name,
+      _ => null,
+    };
+  } on ApiException catch (e) {
+    if (e.status == 404) return null;
+    rethrow;
+  }
+};
 
-/// Cari tempat dari teks (maks. 5, Indonesia). Tes menggantinya.
+/// Cari tempat dari teks (Indonesia, maks. 8). Tes menggantinya.
+/// API Moover GET /app/geo/search (cache 24 jam di server, 2026-12-17);
+/// server meminta 3–120 karakter.
 @visibleForTesting
 Future<List<PickedLocation>> Function(String) searchPlaces = (q) async =>
-    placesFromNominatim(
-      await getJson(
-        Uri.https('nominatim.openstreetmap.org', '/search', {
-          'format': 'jsonv2',
-          'q': q,
-          'limit': '5',
-          'countrycodes': 'id',
-          'accept-language': 'id',
-        }),
+    placesFromApi(
+      await session.authed(
+        'GET',
+        '/app/geo/search?q=${Uri.encodeQueryComponent(q)}',
       ),
     );
 
-/// Hasil /search Nominatim (lat/lon berupa teks); entri rusak dilewati.
+/// `MPlace[]` dari server; entri rusak dilewati.
 @visibleForTesting
-List<PickedLocation> placesFromNominatim(Object? json) => [
+List<PickedLocation> placesFromApi(Object? json) => [
   if (json is List)
     for (final p in json)
       if (p case {
-        'lat': final String lat,
-        'lon': final String lon,
-        'display_name': final String full,
+        'name': final String name,
+        'coords': {'lat': final num lat, 'lng': final num lng},
       })
-        if ((double.tryParse(lat), double.tryParse(lon)) case (
-          final lat?,
-          final lng?,
-        ))
-          (point: LatLng(lat, lng), name: _shortName(full)),
+        (point: LatLng(lat.toDouble(), lng.toDouble()), name: name),
 ];
-
-/// "Tempat, Jalan, Kelurahan, ...": tiga bagian pertama cukup.
-String _shortName(String full) => full.split(', ').take(3).join(', ');
-
-Future<String?> _nominatim(LatLng p) async {
-  final json = await getJson(
-    Uri.https('nominatim.openstreetmap.org', '/reverse', {
-      'format': 'jsonv2',
-      'lat': '${p.latitude}',
-      'lon': '${p.longitude}',
-      'accept-language': 'id',
-    }),
-  );
-  return switch (json) {
-    {'display_name': final String full} => _shortName(full),
-    _ => null,
-  };
-}
 
 /// Pilih lokasi S11 (KAK §9.2); nama otomatis dari titik (pemilik project
 /// 2026-10-14), offline = koordinat. GPS: Q-T4, Belum ditentukan.
-/// ponytail: cari saat tombol Cari (aturan Nominatim); saran ketik via backend.
+/// ponytail: cari saat tombol Cari (server antre 1 req/dtk ke Nominatim).
 class LocationPickerScreen extends StatefulWidget {
   const LocationPickerScreen({super.key, required this.title, this.initial});
 
@@ -88,6 +76,14 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
 
   Future<void> _search(String q) async {
     if (q.trim().isEmpty) return;
+    // Batas server 3–120 karakter (422 bila kurang).
+    if (q.trim().length < 3) {
+      setState(() {
+        _results = const [];
+        _searchError = 'Ketik minimal 3 huruf.';
+      });
+      return;
+    }
     setState(() {
       _searching = true;
       _searchError = null;
@@ -97,6 +93,8 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
       final found = await searchPlaces(q.trim())
           .timeout(const Duration(seconds: 8));
       if (mounted) setState(() => _results = found);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _searchError = e.message);
     } on Exception {
       if (mounted) {
         setState(

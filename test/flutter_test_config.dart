@@ -5,7 +5,8 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moover/ui/login/session.dart';
 import 'package:moover/ui/reimburse/reimburse_store.dart';
-import 'package:moover/ui/trip/trip_detail_screen.dart' show fetchRoute;
+import 'package:moover/ui/trip/trip_detail_screen.dart'
+    show clearRouteCache, fetchRoute;
 import 'package:moover/ui/trip/trip_store.dart';
 import 'package:moover/ui/trip/trip_tracker.dart';
 import 'package:geolocator/geolocator.dart' show LocationPermission;
@@ -26,6 +27,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   tripDbPath = inMemoryDatabasePath;
   setUp(reimburseStore.reset);
   setUp(tripStore.reset);
+  setUp(clearRouteCache);
   setUp(() => fetchRoute = (_) async => null);
   // Tanpa GPS/izin asli: izin ditolak, tidak ada yang dikirim.
   setUp(

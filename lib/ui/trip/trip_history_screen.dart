@@ -194,7 +194,7 @@ class _TripHistoryScreenState extends State<TripHistoryScreen> {
           ],
           if (shown.isEmpty)
             EmptyView(
-              icon: LucideIcons.searchX,
+              mood: MascotMood.notFound,
               message: 'Tidak ada trip yang cocok dengan filter.',
               action: OutlinedButton(
                 onPressed: _reset,

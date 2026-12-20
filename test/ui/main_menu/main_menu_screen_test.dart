@@ -1208,7 +1208,9 @@ void main() {
         ),
       ),
     );
-    await expectLucide('state views');
+    // Ikon state view diganti maskot (2026-12-20): tanpa ikon sama sekali.
+    expect(find.byType(Icon), findsNothing);
+    expect(find.byType(MooverMascot), findsNWidgets(2));
   });
 
   testWidgets('semantik tab: tombol, label, status terpilih', (tester) async {

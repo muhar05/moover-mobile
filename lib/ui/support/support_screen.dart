@@ -53,7 +53,6 @@ class SupportScreen extends StatelessWidget {
           // Kontak kosong dari server (diatur admin, 2026-12-17).
           if (contacts.isEmpty)
             const EmptyView(
-              icon: LucideIcons.headset,
               message: 'Kontak support belum tersedia. Hubungi admin kantor.',
             )
           else ...[

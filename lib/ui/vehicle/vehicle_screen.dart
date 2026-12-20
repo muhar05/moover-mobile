@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../core/themes/theme.dart';
 import '../core/widgets/widgets.dart';
@@ -24,12 +23,7 @@ class VehicleScreen extends StatelessWidget {
         ),
       ),
       body: switch (vehicle) {
-        null => const Center(
-          child: EmptyView(
-            message: 'Belum ada kendaraan.',
-            icon: LucideIcons.car,
-          ),
-        ),
+        null => const Center(child: EmptyView(message: 'Belum ada kendaraan.')),
         final v => ListView(
           padding: EdgeInsets.fromLTRB(
             MooverSpace.screen,

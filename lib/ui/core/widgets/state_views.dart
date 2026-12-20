@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../themes/theme.dart';
+import 'mascot.dart';
 
-/// Disetujui (D10): pesan jelas + "Coba lagi".
+/// Disetujui (D10): pesan jelas + "Coba lagi". Maskot "Terkendala"
+/// (pemilik project 2026-12-20).
 class ErrorView extends StatelessWidget {
   const ErrorView({super.key, required this.message, required this.onRetry});
 
@@ -12,34 +13,36 @@ class ErrorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _StateMessage(
-    icon: LucideIcons.circleAlert,
+    mood: MascotMood.alert,
     message: message,
     action: OutlinedButton(onPressed: onRetry, child: const Text('Coba lagi')),
   );
 }
 
-/// Disetujui (D10): satu kalimat; ikon + teks Usulan aktif (UD3).
+/// Disetujui (D10): satu kalimat. Ikon diganti maskot (pemilik project
+/// 2026-12-20): data kosong = Tidur, pencarian kosong = Kosong, tidak
+/// ditemukan = Bingung.
 class EmptyView extends StatelessWidget {
   const EmptyView({
     super.key,
     required this.message,
-    this.icon = LucideIcons.inbox,
+    this.mood = MascotMood.sleeping,
     this.action,
   });
 
   final String message;
-  final IconData icon;
+  final MascotMood mood;
   final Widget? action;
 
   @override
   Widget build(BuildContext context) =>
-      _StateMessage(icon: icon, message: message, action: action);
+      _StateMessage(mood: mood, message: message, action: action);
 }
 
 class _StateMessage extends StatelessWidget {
-  const _StateMessage({required this.icon, required this.message, this.action});
+  const _StateMessage({required this.mood, required this.message, this.action});
 
-  final IconData icon;
+  final MascotMood mood;
   final String message;
   final Widget? action;
 
@@ -51,7 +54,7 @@ class _StateMessage extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 40, color: theme.colorScheme.onSurfaceVariant),
+          MooverMascot(mood: mood, size: 96),
           const SizedBox(height: MooverSpace.md),
           Text(
             message,

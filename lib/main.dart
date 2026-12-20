@@ -13,6 +13,9 @@ void main() {
       'Plus Jakarta Sans',
     ], await rootBundle.loadString('assets/fonts/OFL.txt'));
   });
+  // Wajib sebelum connection.start(): plugin & observer butuh binding; tanpa
+  // ini main() melempar galat dan app tertahan di splash (2026-12-20).
+  WidgetsFlutterBinding.ensureInitialized();
   connection.start(); // banner offline
   runApp(const MainApp());
 }

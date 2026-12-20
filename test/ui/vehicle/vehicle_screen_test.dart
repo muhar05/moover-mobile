@@ -71,7 +71,8 @@ void main() {
     addTearDown(tester.view.reset);
     for (final v in [sample, null]) {
       await tester.pumpWidget(app(v, textScale: 2));
-      await tester.pumpAndSettle();
+      // Maskot bergerak terus: pumpAndSettle tidak pernah selesai.
+      await tester.pump(const Duration(seconds: 1));
       expect(tester.takeException(), isNull, reason: '$v');
     }
   });

@@ -240,16 +240,21 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                     child: Material(
                       color: MooverColors.surface,
                       child: _searching
-                          ? const Center(child: CircularProgressIndicator())
+                          // Maskot Memuat/Kosong/Terkendala (pemilik project
+                          // 2026-12-20). Scroll: keyboard terbuka + teks 200%.
+                          ? const Center(
+                              child: MooverMascot(mood: MascotMood.loading),
+                            )
                           : _searchError != null || results.isEmpty
-                          ? Padding(
-                              padding: const EdgeInsets.all(MooverSpace.screen),
-                              child: Text(
-                                _searchError ??
+                          ? SingleChildScrollView(
+                              child: EmptyView(
+                                mood: _searchError != null
+                                    ? MascotMood.alert
+                                    : MascotMood.notFound,
+                                message:
+                                    _searchError ??
                                     'Tempat tidak ditemukan. Coba kata lain '
                                         'atau pilih dari peta.',
-                                textAlign: TextAlign.center,
-                                style: muted,
                               ),
                             )
                           : ListView(

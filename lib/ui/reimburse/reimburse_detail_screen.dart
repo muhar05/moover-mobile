@@ -50,7 +50,10 @@ class ReimburseDetailScreen extends StatelessWidget {
     builder: (context, _) => switch (reimburseStore.byId(id)) {
       final r? => _build(context, r),
       null => const Scaffold(
-        body: EmptyView(message: 'Pengajuan tidak ditemukan.'),
+        body: EmptyView(
+          mood: MascotMood.confused,
+          message: 'Pengajuan tidak ditemukan.',
+        ),
       ),
     },
   );

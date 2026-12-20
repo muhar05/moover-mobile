@@ -67,7 +67,7 @@ class _FaqScreenState extends State<FaqScreen> {
           const SizedBox(height: MooverSpace.lg),
           if (shown.isEmpty)
             const EmptyView(
-              icon: LucideIcons.searchX,
+              mood: MascotMood.notFound,
               message: 'Tidak ada pertanyaan yang cocok.',
             )
           else

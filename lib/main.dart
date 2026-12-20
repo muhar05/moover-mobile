@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'ui/core/themes/theme.dart';
+import 'ui/core/widgets/widgets.dart';
 import 'ui/splash/splash_screen.dart';
 
 void main() {
@@ -12,6 +13,7 @@ void main() {
       'Plus Jakarta Sans',
     ], await rootBundle.loadString('assets/fonts/OFL.txt'));
   });
+  connection.start(); // banner offline
   runApp(const MainApp());
 }
 
@@ -23,6 +25,8 @@ class MainApp extends StatelessWidget {
     return MaterialApp(
       title: 'Moover',
       theme: mooverTheme(),
+      // Banner offline di atas semua layar (2026-12-20).
+      builder: (context, child) => MooverOfflineBanner(child: child!),
       // Splash memulihkan sesi tersimpan (2026-12-08).
       home: const SplashScreen(),
     );

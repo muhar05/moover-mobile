@@ -190,12 +190,9 @@ Stream<TripPosition> _gpsStream(Duration every) =>
           notificationText: 'Lokasi dikirim tiap 5 menit selama trip berjalan.',
           notificationChannelName: 'Lokasi trip',
           setOngoing: true,
-          // ponytail: true butuh izin WAKE_LOCK (tidak ada di manifest);
-          // tanpa izin, GPS gagal total dan marker mobil tidak pernah muncul
-          // (ditemukan di HP 2026-12-24). Foreground service tetap menerima
-          // lokasi saat layar mati. Bila titik layar-mati jarang/terlambat:
-          // tambah WAKE_LOCK di AndroidManifest (perlu persetujuan) lalu true.
-          enableWakeLock: false,
+          // Wajib izin WAKE_LOCK di AndroidManifest: tanpa itu GPS gagal
+          // total (ditemukan di HP 2026-12-24); izin ditambah 2026-12-24.
+          enableWakeLock: true,
         ),
       ),
     ).map(

@@ -131,16 +131,143 @@ void main() {
       tester.renderObject(
         find.descendant(of: car, matching: find.byType(CustomPaint)),
       ),
+      // Versi detail 2026-12-24: bodi gradient (primary di tengah sisi).
       paints
-        ..rrect() // bayangan
-        ..rrect(color: MooverColors.text) // roda
-        ..rrect(color: MooverColors.text)
-        ..rrect(color: MooverColors.primary) // bodi
-        ..rrect(color: MooverColors.surface, style: PaintingStyle.stroke),
+        ..path() // bayangan
+        ..rrect(color: MooverColors.text) // ban
+        ..something(
+          (m, args) =>
+              m == #drawPath &&
+              (args[1] as Paint).color == MooverColors.surface &&
+              (args[1] as Paint).style == PaintingStyle.stroke,
+        ) // tepi putih bodi
+        ..rrect(color: MooverColors.primary), // spion
     );
     expect(
       contrast(MooverColors.primary, MooverColors.blueTint),
       greaterThanOrEqualTo(3),
+    );
+  });
+
+  test('ukuran (pemilik project 2026-12-24): dua ukuran tetap, zoom masuk '
+      '56 dp, zoom keluar 40 dp (lebih kecil)', () {
+    expect(carLength(16), 56);
+    expect(carLength(18), 56, reason: 'zoom masuk: tetap');
+    expect(carLength(21), 56);
+    expect(carLength(15.5), inExclusiveRange(40, 56), reason: 'halus');
+    expect(carLength(15), 40, reason: 'zoom keluar: tetap');
+    expect(carLength(12), 40);
+    expect(carLength(3), 40);
+  });
+
+  testWidgets('zoom keluar: mobil di layar lebih kecil', (tester) async {
+    Future<double> lengthAt(double zoom) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: FlutterMap(
+            key: ValueKey(zoom),
+            options: MapOptions(
+              initialCenter: const LatLng(-6.2, 106.8),
+              initialZoom: zoom,
+            ),
+            children: [DriverMarkerLayer(pos(-6.2, 106.8))],
+          ),
+        ),
+      );
+      return tester.getSize(find.byType(DriverCar)).height;
+    }
+
+    expect(await lengthAt(14), lessThan(await lengthAt(18)));
+  });
+
+  group('jalur driver → penumpang (2026-12-24)', () {
+    const pickup = LatLng(-6.21, 106.81);
+    const dest = LatLng(-6.25, 106.85);
+    late List<List<LatLng>> asked;
+
+    setUp(() {
+      asked = [];
+      // Rute jalan palsu: lewat satu titik belok di tengah.
+      fetchRoute = (pts) async {
+        asked.add(pts);
+        final [a, b] = pts;
+        return (
+          line: [a, LatLng(a.latitude, b.longitude), b],
+          meters: 1000,
+          seconds: 120,
+        );
+      };
+    });
+
+    Widget layer(TripPosition p, {LatLng? pickupAt = pickup}) => MaterialApp(
+      home: FlutterMap(
+        options: const MapOptions(
+          initialCenter: LatLng(-6.2, 106.8),
+          initialZoom: 13,
+        ),
+        children: [DriverMarkerLayer(p, pickup: pickupAt, destination: dest)],
+      ),
+    );
+
+    List<LatLng> line(WidgetTester tester) => tester
+        .widget<PolylineLayer>(find.byType(PolylineLayer))
+        .polylines
+        .single
+        .points;
+
+    testWidgets('rute jalan dari posisi driver ke titik jemput', (
+      tester,
+    ) async {
+      await tester.pumpWidget(layer(pos(-6.2, 106.8)));
+      await tester.pump();
+      expect(asked.single, [const LatLng(-6.2, 106.8), pickup]);
+      final l = line(tester);
+      expect(l.first, const LatLng(-6.2, 106.8), reason: 'mulai dari mobil');
+      expect(l.last, pickup);
+      expect(l, hasLength(3), reason: 'ikut jalan, bukan garis lurus');
+    });
+
+    testWidgets('rute gagal/offline: garis lurus tetap ada', (tester) async {
+      fetchRoute = (_) async => null;
+      await tester.pumpWidget(layer(pos(-6.2, 106.8)));
+      await tester.pump();
+      expect(line(tester), [const LatLng(-6.2, 106.8), pickup]);
+    });
+
+    testWidgets('penumpang dijemput (pickup null): jalur pindah ke tujuan, '
+        'tanpa menebak dari jarak', (tester) async {
+      await tester.pumpWidget(layer(pos(-6.2, 106.8)));
+      await tester.pump();
+      // Di titik jemput tapi belum ditandai: tetap ke jemput.
+      await tester.pumpWidget(layer(pos(-6.2101, 106.8101)));
+      await tester.pump(DriverMarkerLayer.glide);
+      expect(line(tester).last, pickup);
+      await tester.pumpWidget(layer(pos(-6.2101, 106.8101), pickupAt: null));
+      await tester.pump();
+      expect(asked.last.last, dest);
+      expect(line(tester).last, dest);
+    });
+
+    testWidgets('bergeser sedikit: tidak minta rute ulang; jauh: minta', (
+      tester,
+    ) async {
+      await tester.pumpWidget(layer(pos(-6.2, 106.8)));
+      await tester.pump();
+      await tester.pumpWidget(layer(pos(-6.2005, 106.8))); // ±55 m
+      await tester.pump(DriverMarkerLayer.glide);
+      expect(asked, hasLength(1));
+      await tester.pumpWidget(layer(pos(-6.203, 106.8))); // ±330 m
+      await tester.pump(DriverMarkerLayer.glide);
+      expect(asked, hasLength(2));
+    });
+
+    testWidgets(
+      'tujuan sudah ada yang tiba (pickup null): langsung ke tujuan',
+      (tester) async {
+        await tester.pumpWidget(layer(pos(-6.2, 106.8), pickupAt: null));
+        await tester.pump();
+        expect(asked.single.last, dest);
+      },
     );
   });
 }

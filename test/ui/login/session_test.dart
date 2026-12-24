@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moover/ui/login/session.dart';
@@ -137,4 +138,44 @@ void main() {
   test('base URL bawaan = server backend (dapat diganti --dart-define)', () {
     expect(apiBase, 'https://moover-api.dinulfatahryan.my.id/api/v1');
   });
+
+  test(
+    'multipart (foto absensi, 2026-12-24): format terbaca server HTTP',
+    () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(server.close);
+      String? type, body, auth;
+      server.listen((r) async {
+        type = r.headers.contentType?.mimeType;
+        auth = r.headers.value(HttpHeaders.authorizationHeader);
+        body = latin1.decode(await r.expand((b) => b).toList());
+        r.response
+          ..statusCode = 201
+          ..write('{"ok":true}');
+        await r.response.close();
+      });
+      final photo = File('${Directory.systemTemp.path}/mp-uji.jpg')
+        ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+      addTearDown(photo.deleteSync);
+      final res = await ioCall(
+        'POST',
+        Uri.parse('http://127.0.0.1:${server.port}/x'),
+        token: 'tkn',
+        form: (fields: {'lat': '-6.2'}, files: {'photo': photo.path}),
+      );
+      expect(res.status, 201);
+      expect(type, 'multipart/form-data');
+      expect(auth, 'Bearer tkn');
+      expect(body, contains('name="lat"\r\n\r\n-6.2\r\n'));
+      expect(
+        body,
+        contains(
+          'name="photo"; filename="mp-uji.jpg"\r\n'
+          'Content-Type: image/jpeg\r\n\r\n\u00ff\u00d8\u00ff\r\n',
+        ),
+      );
+      expect(body, endsWith('--\r\n'));
+      expect(body, isNot(contains(Directory.systemTemp.path)));
+    },
+  );
 }

@@ -7,6 +7,7 @@ import '../core/widgets/widgets.dart';
 import '../main_menu/mock_data.dart' show Trip;
 import 'trip_detail_screen.dart'
     show LocationPickerScreen, PickedLocation, RouteMap;
+import '../login/session.dart' show ApiException;
 import 'trip_store.dart';
 
 /// S11 Add New Trip Tipe A (KAK §5.1.6), Usulan aktif, SQLite (2026-10-14).
@@ -43,7 +44,7 @@ class _NewTripScreenState extends State<NewTripScreen> {
     if (!_form.currentState!.validate()) return;
     setState(() => _busy = true);
     try {
-      final trip = await tripStore.add((
+      final NewTrip n = (
         passengerName: _name.text,
         passengerDivision: _division.text,
         origin: _origin.text,
@@ -53,8 +54,19 @@ class _NewTripScreenState extends State<NewTripScreen> {
         destinationAddress: _address.text.trim().isEmpty
             ? null
             : _address.text.trim(),
-      ));
+      );
+      // Login: server (wajib clock-in); tanpa sesi: SQLite demo.
+      final trip = tripsOnServer
+          ? await createServerTrip(n)
+          : await tripStore.add(n);
       if (mounted) Navigator.of(context).pop(trip);
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _saveError = e.message;
+        });
+      }
     } on Exception {
       if (mounted) {
         setState(() {

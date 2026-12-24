@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../attendance/attendance_api.dart';
 import '../attendance/attendance_screen.dart';
 import '../core/themes/theme.dart';
 import '../core/widgets/spread.dart';
@@ -69,7 +70,12 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
     tripStore.load(); // sekali; memulihkan trip tambahan dan status
     // Profil, kendaraan, referensi, bantuan dari API (2026-12-17). Tanpa
     // sesi (tes/demo): nilai demo.
-    if (session.driver != null) appData.load();
+    // Absensi + trip dari server (2026-12-24).
+    if (session.driver != null) {
+      appData.load();
+      loadAttendance();
+      loadServerTrips();
+    }
     // Lokasi mengikuti trip berjalan: Start, End, dan pulih dari SQLite.
     activeTrip.addListener(_track);
     _track();

@@ -16,6 +16,7 @@ import '../main_menu/main_menu_screen.dart' show formatDate;
 import '../main_menu/mock_data.dart';
 import '../support/support_screen.dart' show openExternal;
 import '../time_log/time_log_screen.dart' show formatDuration, formatHm;
+import 'trip_store.dart';
 import 'trip_tracker.dart';
 
 part 'active_trip_screen.dart';
@@ -34,6 +35,24 @@ void openTrip(BuildContext context, Trip trip) {
           : TripSummaryScreen(trip: trip),
     ),
   );
+}
+
+/// Kirim aksi trip ke server; ditolak/offline = pesan server di SnackBar,
+/// layar tidak berubah (D10). true = diterima.
+Future<bool> _send(
+  BuildContext context,
+  Future<Object?> Function() call,
+) async {
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    await call();
+    return true;
+  } on ApiException catch (e) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(e.message)));
+    return false;
+  }
 }
 
 /// Alasan batal V2.1; daftar + wajib Perlu konfirmasi (Q-B3, K9).
@@ -211,9 +230,17 @@ class TripDetailScreen extends StatelessWidget {
       ),
     );
     if (ok != true || !context.mounted) return;
-    final active = (trip: trip, startedAt: DateTime.now());
-    activeTrip.value = active;
-    setTripStatus(trip, onTrip);
+    final ActiveTrip active;
+    if (tripsOnServer) {
+      // Server: wajib clock-in, satu trip berjalan (409/403 → pesan).
+      if (!await _send(context, () => tripAction(trip, 'start'))) return;
+      if (!context.mounted || activeTrip.value == null) return;
+      active = activeTrip.value!;
+    } else {
+      active = (trip: trip, startedAt: DateTime.now());
+      activeTrip.value = active;
+      setTripStatus(trip, onTrip);
+    }
     // Back dari S08 kembali ke Beranda, bukan ke S07 (UD1).
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(builder: (_) => ActiveTripScreen(active: active)),
@@ -235,6 +262,18 @@ class TripDetailScreen extends StatelessWidget {
       builder: (_) => const _CancelSheet(),
     );
     if (reason == null || !context.mounted) return;
+    if (tripsOnServer) {
+      final ok = await _send(
+        context,
+        () => tripAction(trip, 'cancel', {'reason': reason}),
+      );
+      if (!ok || !context.mounted) return;
+      Navigator.of(context).pop();
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Trip dibatalkan.')));
+      return;
+    }
     setTripStatus(trip, canceled, (
       start: null,
       arrival: null,

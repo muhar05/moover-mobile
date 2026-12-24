@@ -181,6 +181,34 @@ void main() {
     expect(gps.hasListener, isFalse);
   });
 
+  test('ganti interval benar-benar membuka GPS baru (geolocator memakai ulang '
+      'stream yang masih didengar)', () async {
+    // Meniru geolocator_android 5.2.1: stream disimpan selama masih ada
+    // pendengar; baru dibuat ulang (dengan interval baru) setelah kosong.
+    StreamController<TripPosition>? cached;
+    Duration? active;
+    final t = TripTracker(
+      ensurePermission: () async => permission,
+      serviceEnabled: () async => serviceOn,
+      positions: (every) {
+        if (cached case final c?) return c.stream;
+        active = every;
+        final c = StreamController<TripPosition>.broadcast(
+          onCancel: () => cached = null,
+        );
+        return (cached = c).stream;
+      },
+      send: (_, _) async {},
+    );
+    await t.start('TRP-1');
+    expect(active, TripTracker.interval);
+    t.watch(true);
+    expect(active, TripTracker.readEvery, reason: 'S08 dibuka: tiap 3 dtk');
+    t.watch(false);
+    expect(active, TripTracker.interval);
+    await t.stop();
+  });
+
   test('watch sebelum start: interval berlaku saat trip dimulai', () async {
     final asked = <Duration>[];
     final t = TripTracker(

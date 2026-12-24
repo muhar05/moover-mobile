@@ -90,7 +90,7 @@ void main() {
   test('cari tempat: GET /app/geo/search?q (di-encode) → daftar', () async {
     Uri? sent;
     session = Session(
-      http: (m, u, {json, token}) {
+      http: (m, u, {json, token, form}) {
         if (u.path.endsWith('/app/geo/search')) sent = u;
         return api.call(m, u, json: json, token: token);
       },

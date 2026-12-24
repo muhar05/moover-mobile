@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../core/themes/theme.dart';
 import '../core/widgets/spread.dart';
 import '../core/widgets/widgets.dart';
+import '../login/app_data.dart';
 import '../main_menu/main_menu_screen.dart' show formatClock, formatDate;
 import '../main_menu/mock_data.dart';
 
@@ -13,10 +14,11 @@ import '../main_menu/mock_data.dart';
 const shiftEnd = 16 * 60 + 30;
 const _shiftMinutes = 9 * 60; // 07.30–16.30
 
-/// KAK §6.8: Lengkap bila clock-out ≥16.30, selain itu Tidak Lengkap (sama
-/// dengan mock web). K7 Perlu konfirmasi: clock-in terlambat belum dihitung.
+/// KAK §6.8: Lengkap bila clock-out ≥ akhir jam operasional (server
+/// /app/reference; demo 16.30), selain itu Tidak Lengkap. K7 Perlu
+/// konfirmasi: clock-in terlambat belum dihitung.
 bool isComplete(TimeLog l) =>
-    l.clockOut.at.hour * 60 + l.clockOut.at.minute >= shiftEnd;
+    l.clockOut.at.hour * 60 + l.clockOut.at.minute >= appData.shiftEndMinutes;
 
 /// Label status kehadiran §4.7 + tone (D7).
 (String, StatusTone) attendanceStatus(TimeLog l) => isComplete(l)
@@ -49,7 +51,12 @@ class _TimeLogScreenState extends State<TimeLogScreen> {
   bool? _complete;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([serverTimeLogs, clockIn, clockOut, appData]),
+    builder: (context, _) => _build(context),
+  );
+
+  Widget _build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final logs = timeLogs();
     final shown = [
@@ -248,7 +255,10 @@ class _DayCard extends StatelessWidget {
             ),
             spread(
               Text(
-                complete ? 'Shift penuh' : 'Clock-out sebelum 16.30',
+                complete
+                    ? 'Shift penuh'
+                    : 'Clock-out sebelum '
+                          '${appData.operatingHours.split('–').last}',
                 style: textTheme.bodySmall?.copyWith(
                   color: MooverColors.textMuted,
                 ),
@@ -370,6 +380,22 @@ class _ProofSheetState extends State<_ProofSheet> {
                         semanticLabel: 'Foto contoh',
                       ),
                     )
+                  else if (photo.startsWith('http'))
+                    // Server: URL presigned 15 menit (sheet dibuka sebentar).
+                    Image.network(
+                      photo,
+                      fit: BoxFit.cover,
+                      semanticLabel: 'Foto $kind',
+                      errorBuilder: (_, _, _) => const ColoredBox(
+                        color: MooverColors.blueTint,
+                        child: Icon(
+                          LucideIcons.imageOff,
+                          size: 48,
+                          color: MooverColors.primary,
+                          semanticLabel: 'Foto tidak dapat dimuat',
+                        ),
+                      ),
+                    )
                   else
                     Image.file(
                       File(photo),
@@ -415,8 +441,16 @@ class _ProofSheetState extends State<_ProofSheet> {
               ),
               Expanded(
                 child: Text(
-                  'Kantor Pusat (contoh) · lokasi simulasi',
-                  style: textTheme.bodyMedium,
+                  switch ((punch.point, punch.photo)) {
+                    (final p?, _) =>
+                      '${p.latitude.toStringAsFixed(5)}, '
+                          '${p.longitude.toStringAsFixed(5)}',
+                    (null, final String _) => 'Tanpa lokasi',
+                    _ => 'Kantor Pusat (contoh) · lokasi simulasi',
+                  },
+                  style: textTheme.bodyMedium?.copyWith(
+                    fontFeatures: tabularFigures,
+                  ),
                 ),
               ),
             ],

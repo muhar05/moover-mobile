@@ -83,12 +83,16 @@ class ApiException implements Exception {
 
 typedef ApiResponse = ({int status, Object? body});
 
-/// Satu panggilan HTTP JSON; tes menggantinya.
+/// Form multipart (foto absensi): isian teks + file (nama field → path).
+typedef Multipart = ({Map<String, String> fields, Map<String, String> files});
+
+/// Satu panggilan HTTP (JSON atau [Multipart]); tes menggantinya.
 typedef HttpCall = Future<ApiResponse> Function(
   String method,
   Uri uri, {
   Object? json,
   String? token,
+  Multipart? form,
 });
 
 /// Penyimpanan kunci–nilai; tes memakai memori.
@@ -100,7 +104,7 @@ typedef SessionStore = ({
 
 class Session extends ChangeNotifier {
   Session({HttpCall? http, SessionStore? store})
-    : _http = http ?? _ioCall,
+    : _http = http ?? ioCall,
       _store = store ?? _secureStore();
 
   final HttpCall _http;
@@ -179,14 +183,19 @@ class Session extends ChangeNotifier {
 
   /// Request terautentikasi (dipakai endpoint berikutnya). 401 = refresh
   /// sekali lalu ulangi; refresh ditolak = sesi dihapus.
-  Future<Object?> authed(String method, String path, {Object? json}) async {
+  Future<Object?> authed(
+    String method,
+    String path, {
+    Object? json,
+    Multipart? form,
+  }) async {
     if (_expired) await _renew();
     try {
-      return await _call(method, path, json, token: _access);
+      return await _call(method, path, json, token: _access, form: form);
     } on ApiException catch (e) {
       if (e.status != 401 || _refresh == null) rethrow;
       await _renew();
-      return _call(method, path, json, token: _access);
+      return _call(method, path, json, token: _access, form: form);
     }
   }
 
@@ -221,6 +230,7 @@ class Session extends ChangeNotifier {
     String path,
     Object? json, {
     String? token,
+    Multipart? form,
   }) async {
     final ApiResponse r;
     try {
@@ -229,7 +239,8 @@ class Session extends ChangeNotifier {
         Uri.parse('$apiBase$path'),
         json: json,
         token: token,
-      ).timeout(const Duration(seconds: 20));
+        form: form,
+      ).timeout(Duration(seconds: form == null ? 20 : 40)); // upload foto
     } on ApiException {
       rethrow;
     } on Object {
@@ -283,11 +294,14 @@ SessionStore _secureStore() {
   );
 }
 
-Future<ApiResponse> _ioCall(
+/// HTTP sungguhan (dart:io). Publik hanya untuk tes multipart lokal.
+@visibleForTesting
+Future<ApiResponse> ioCall(
   String method,
   Uri uri, {
   Object? json,
   String? token,
+  Multipart? form,
 }) async {
   final client = HttpClient()
     ..userAgent = 'Moover/1.0 (com.siagaabdiutama.moover)'
@@ -302,6 +316,7 @@ Future<ApiResponse> _ioCall(
       req.headers.contentType = ContentType.json;
       req.add(utf8.encode(jsonEncode(json)));
     }
+    if (form != null) await _writeMultipart(req, form);
     final res = await req.close();
     final text = await res.transform(utf8.decoder).join();
     return (
@@ -311,4 +326,33 @@ Future<ApiResponse> _ioCall(
   } finally {
     client.close();
   }
+}
+
+/// multipart/form-data (RFC 7578). Tipe file dari ekstensi: .png, selain itu
+/// JPEG (kamera). Nama file tanpa folder HP.
+Future<void> _writeMultipart(HttpClientRequest req, Multipart form) async {
+  final boundary = 'moover-${DateTime.now().microsecondsSinceEpoch}';
+  req.headers.contentType = ContentType(
+    'multipart',
+    'form-data',
+    parameters: {'boundary': boundary},
+  );
+  void text(String s) => req.add(utf8.encode(s));
+  for (final MapEntry(:key, :value) in form.fields.entries) {
+    text(
+      '--$boundary\r\nContent-Disposition: form-data; name="$key"\r\n\r\n'
+      '$value\r\n',
+    );
+  }
+  for (final MapEntry(:key, :value) in form.files.entries) {
+    final name = value.split(Platform.pathSeparator).last;
+    final type = name.toLowerCase().endsWith('.png') ? 'png' : 'jpeg';
+    text(
+      '--$boundary\r\nContent-Disposition: form-data; name="$key"; '
+      'filename="$name"\r\nContent-Type: image/$type\r\n\r\n',
+    );
+    req.add(await File(value).readAsBytes());
+    text('\r\n');
+  }
+  text('--$boundary--\r\n');
 }

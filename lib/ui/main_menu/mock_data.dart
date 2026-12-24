@@ -47,8 +47,11 @@ const tripsToday = <Trip>[
 /// Trip tambahan Tipe A dari S11, disimpan di SQLite ([tripStore]).
 final extraTrips = ValueNotifier<List<Trip>>(const []);
 
-/// Jadwal hari ini: jadwal mock lalu trip tambahan (urutan dibuat).
-List<Trip> todayTrips() => [...tripsToday, ...extraTrips.value];
+/// Jadwal hari ini. Login: dari server (belum dimuat = kosong, bukan data
+/// contoh); tanpa sesi (tes): jadwal mock lalu trip tambahan.
+List<Trip> todayTrips() => tripsOnServer
+    ? serverTrips.value?.today ?? const []
+    : [...tripsToday, ...extraTrips.value];
 
 /// MOCK/DEMO: target trip harian di bar Kartu Agenda (pemilik project
 /// 2026-11-29, "minimal 30 trip per hari"). Bukan aturan KAK; target nyata
@@ -146,6 +149,19 @@ void setTripStops(Trip t, List<TripStop> stops) {
   tripStore.saveStops(t.number, stops);
 }
 
+/// Trip yang penumpangnya sudah dijemput (tombol "Penumpang dijemput",
+/// pemilik project 2026-12-24). ponytail: lokal, tidak disimpan/dikirim;
+/// app ditutup = tombol muncul lagi. Upgrade: status dari server
+/// (docs/BE_QUESTIONS_PICKUP.md).
+final pickedUp = ValueNotifier<Set<String>>({});
+
+void markPickedUp(Trip t) => pickedUp.value = {...pickedUp.value, t.number};
+
+/// Penumpang dianggap sudah naik: ditandai, atau ada tujuan yang tiba.
+bool isPickedUp(Trip t) =>
+    pickedUp.value.contains(t.number) ||
+    stopsOf(t).any((s) => s.arrivedAt != null);
+
 /// Tandai tujuan ke-[i] tiba sekarang.
 void arriveAt(Trip t, int i) {
   final stops = [...stopsOf(t)];
@@ -222,46 +238,75 @@ final tripResults = <String, TripResult>{
   ),
 };
 
-/// Trip lewat, terbaru dulu: hasil simulasi hari ini, lalu [tripHistory].
-List<Trip> pastTrips() => [
-  for (final t in todayTrips().reversed)
-    if (!{'Terjadwal', onTrip.$1}.contains(statusOf(t).$1)) t,
-  ...tripHistory,
-];
+/// Trip lewat, terbaru dulu: yang sudah lewat hari ini, lalu riwayat
+/// (server, atau [tripHistory] tanpa sesi). Riwayat server bisa memuat trip
+/// hari ini juga: tidak diulang.
+List<Trip> pastTrips() {
+  final today = [
+    for (final t in todayTrips().reversed)
+      if (!{'Terjadwal', onTrip.$1}.contains(statusOf(t).$1)) t,
+  ];
+  final seen = {for (final t in todayTrips()) t.number};
+  return [
+    ...today,
+    for (final t
+        in tripsOnServer
+            ? serverTrips.value?.history ?? const <Trip>[]
+            : tripHistory)
+      if (!seen.contains(t.number)) t,
+  ];
+}
 
-/// Satu absensi: waktu + foto bukti. [photo] null = foto simulasi/contoh.
-typedef Punch = ({DateTime at, String? photo});
+/// Satu absensi: waktu + foto bukti (path file HP atau URL server) + lokasi.
+/// [photo] null = foto simulasi/contoh; [point] null = tanpa lokasi.
+typedef Punch = ({DateTime at, String? photo, LatLng? point});
 
 /// Satu hari di Time Log (S05).
 typedef TimeLog = ({Punch clockIn, Punch clockOut});
 
-// Available = clock-in, belum clock-out (2026-10-10, Q-B1/K2).
-// ponytail: memori saja; ganti data server saat API absensi U5 Terverifikasi.
+// Available = clock-in, belum clock-out (2026-10-10, Q-B1/K2). Login:
+// dari GET /app/attendance/today (lib/ui/attendance/attendance_api.dart).
 final clockIn = ValueNotifier<Punch?>(null);
 final clockOut = ValueNotifier<Punch?>(null);
 
-// Riwayat contoh, terbaru dulu (nilai V2.1 Time log). Tanpa foto.
+// Riwayat contoh tanpa sesi (tes), terbaru dulu (nilai V2.1). Tanpa foto.
 final pastTimeLogs = <TimeLog>[
   (
-    clockIn: (at: DateTime(2026, 10, 9, 7, 30), photo: null),
-    clockOut: (at: DateTime(2026, 10, 9, 16, 30), photo: null),
+    clockIn: (at: DateTime(2026, 10, 9, 7, 30), photo: null, point: null),
+    clockOut: (at: DateTime(2026, 10, 9, 16, 30), photo: null, point: null),
   ),
   (
-    clockIn: (at: DateTime(2026, 10, 8, 7, 55), photo: null),
-    clockOut: (at: DateTime(2026, 10, 8, 14, 30), photo: null),
+    clockIn: (at: DateTime(2026, 10, 8, 7, 55), photo: null, point: null),
+    clockOut: (at: DateTime(2026, 10, 8, 14, 30), photo: null, point: null),
   ),
   (
-    clockIn: (at: DateTime(2026, 10, 7, 7, 45), photo: null),
-    clockOut: (at: DateTime(2026, 10, 7, 16, 45), photo: null),
+    clockIn: (at: DateTime(2026, 10, 7, 7, 45), photo: null, point: null),
+    clockOut: (at: DateTime(2026, 10, 7, 16, 45), photo: null, point: null),
   ),
 ];
 
-/// Hari ini (setelah clock-out) lalu riwayat contoh.
-List<TimeLog> timeLogs() => [
-  if ((clockIn.value, clockOut.value) case (final i?, final o?))
-    (clockIn: i, clockOut: o),
-  ...pastTimeLogs,
-];
+/// Riwayat absensi server (GET /app/attendance); null = belum dimuat.
+/// Hari tanpa clock-out tidak dimasukkan (Time Log butuh keduanya).
+final serverTimeLogs = ValueNotifier<List<TimeLog>?>(null);
+
+/// Hari ini (setelah clock-out) lalu riwayat (server, atau contoh tanpa
+/// sesi). Riwayat server sudah memuat hari ini: tidak diulang.
+List<TimeLog> timeLogs() {
+  final today = switch ((clockIn.value, clockOut.value)) {
+    (final i?, final o?) => (clockIn: i, clockOut: o),
+    _ => null,
+  };
+  final past = session.driver != null
+      ? serverTimeLogs.value ?? const <TimeLog>[]
+      : pastTimeLogs;
+  bool sameDay(TimeLog l) =>
+      today != null && DateUtils.isSameDay(l.clockIn.at, today.clockIn.at);
+  return [
+    ?today,
+    for (final l in past)
+      if (!sameDay(l)) l,
+  ];
+}
 
 typedef Vehicle = ({String model, String plate, String capacity, String image});
 

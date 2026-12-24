@@ -3,8 +3,10 @@ import 'package:latlong2/latlong.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../core/themes/theme.dart';
+import '../login/session.dart';
 import '../main_menu/main_menu_screen.dart' show formatDate;
 import '../main_menu/mock_data.dart';
+import '../time_log/time_log_screen.dart' show formatHm;
 
 /// Trip Tipe A + hasil simulasi di SQLite (pemilik project 2026-10-14).
 /// ponytail: tanpa server/sinkronisasi/reset harian; ganti klien API saat
@@ -272,6 +274,7 @@ class TripStore {
     extraTrips.value = const [];
     tripStops.value = const {};
     tripReports.value = const {};
+    pickedUp.value = const {};
     await db?.close();
   }
 }
@@ -377,3 +380,204 @@ Trip _tripOf(Map<String, Object?> r) => (
   status: 'Terjadwal',
   tone: StatusTone.neutral,
 );
+
+// ---- Trip dari server (pemilik project 2026-12-24: data trip mengikuti
+// server staging). Login = server; tanpa sesi (tes) = demo + SQLite. ----
+
+/// Trip hari ini + riwayat dari server; null = belum dimuat / gagal.
+final serverTrips = ValueNotifier<({List<Trip> today, List<Trip> history})?>(
+  null,
+);
+
+/// Ada sesi: trip, aksi, dan posisi lewat API.
+bool get tripsOnServer => session.driver != null;
+
+/// GET /app/trips/today + riwayat. Gagal (offline): data lama tetap.
+Future<void> loadServerTrips() async {
+  try {
+    final [today, history] = await Future.wait([
+      session.authed('GET', '/app/trips/today'),
+      session.authed('GET', '/app/trips?page_size=100'),
+    ]);
+    serverTrips.value = (
+      today: [for (final j in today! as List) applyTrip(_map(j))],
+      history: [
+        for (final j in (history! as Map)['items'] as List) applyTrip(_map(j)),
+      ],
+    );
+  } on ApiException catch (e) {
+    debugPrint('Trip belum dimuat: ${e.code}');
+  }
+}
+
+/// Logout: akun berikutnya tidak melihat trip akun ini.
+void clearServerTrips() {
+  serverTrips.value = null;
+  activeTrip.value = null;
+  tripStatus.value = const {};
+}
+
+/// POST /app/trips/{number}/[action] → MTrip baru di layar. Gagal =
+/// [ApiException] (pesan server siap tampil), layar tidak berubah.
+Future<Trip> tripAction(Trip t, String action, [Object? json]) async {
+  final j = await session.authed(
+    'POST',
+    '/app/trips/${t.number}/$action',
+    json: json,
+  );
+  final trip = applyTrip(_map(j));
+  final s = serverTrips.value;
+  if (s != null) {
+    List<Trip> swap(List<Trip> l) => [
+      for (final x in l) x.number == trip.number ? trip : x,
+    ];
+    serverTrips.value = (today: swap(s.today), history: swap(s.history));
+  }
+  return trip;
+}
+
+/// POST /app/trips (Tipe A, wajib clock-in) → masuk jadwal hari ini.
+Future<Trip> createServerTrip(NewTrip n) async {
+  Map<String, num> coords(LatLng p) => {'lat': p.latitude, 'lng': p.longitude};
+  final j = await session.authed(
+    'POST',
+    '/app/trips',
+    json: {
+      'passengers': [
+        {
+          'name': n.passengerName.trim(),
+          'division': n.passengerDivision.trim(),
+        },
+      ],
+      'origin': n.origin.trim(),
+      'origin_coords': coords(n.originPoint),
+      'destination': n.destination.trim(),
+      'destination_coords': coords(n.destinationPoint),
+      'destination_address': n.destinationAddress,
+    },
+  );
+  final trip = applyTrip(_map(j));
+  final s = serverTrips.value;
+  serverTrips.value = (
+    today: [...?s?.today, trip],
+    history: s?.history ?? const [],
+  );
+  return trip;
+}
+
+/// POST laporan kendala; tersimpan di layar setelah server menerima.
+Future<void> reportToServer(Trip t, TripReport r) async {
+  await session.authed(
+    'POST',
+    '/app/trips/${t.number}/reports',
+    json: {
+      'category': r.category,
+      'note': r.note,
+      'reassign_requested': r.reassign,
+      'reported_at': r.at.toIso8601String(),
+    },
+  );
+  tripReports.value = {
+    ...tripReports.value,
+    t.number: [...?tripReports.value[t.number], r],
+  };
+}
+
+const _serverStatus = {
+  'scheduled': ('Terjadwal', StatusTone.neutral),
+  'on_trip': onTrip,
+  'waiting_feedback': waitingFeedback,
+  'completed': ('Selesai', StatusTone.ok),
+  'canceled': canceled,
+};
+
+Map<String, Object?> _map(Object? j) => (j! as Map).cast<String, Object?>();
+
+LatLng? _point(Object? c) => switch (c) {
+  {'lat': final num lat, 'lng': final num lng} => LatLng(
+    lat.toDouble(),
+    lng.toDouble(),
+  ),
+  _ => null,
+};
+
+DateTime? _time(Object? v) =>
+    v is String ? DateTime.tryParse(v)?.toLocal() : null;
+
+/// `MTrip` → [Trip] + titik, penumpang, tujuan, hasil, laporan, status, dan
+/// trip berjalan di notifier layar.
+@visibleForTesting
+Trip applyTrip(Map<String, Object?> j) {
+  final number = j['number']! as String;
+  final at = _time(j['scheduled_at']) ?? DateTime.now();
+  // Rute "Asal → Tujuan": panah di nama akan memecah rute.
+  String clean(Object? v) => '${v ?? '-'}'.replaceAll('→', '-');
+  final passengers = [
+    for (final p in (j['passengers'] as List?) ?? const [])
+      if (p case {'name': final String name})
+        (name: name, division: (p['division'] as String?) ?? ''),
+  ];
+  final status = _serverStatus[j['status']] ?? _serverStatus['scheduled']!;
+  final trip = (
+    number: number,
+    date: formatDate(at).split(', ').last,
+    time: '${formatHm(at)} WIB',
+    route: '${clean(j['origin'])} → ${clean(j['destination'])}',
+    address: j['destination_address'] as String?,
+    passengers: '${passengers.length} penumpang',
+    status: status.$1,
+    tone: status.$2,
+  );
+  tripPassengers[number] = passengers;
+  final (from, to) = (
+    _point(j['origin_coords']),
+    _point(j['destination_coords']),
+  );
+  if (from != null && to != null) tripPoints[number] = (from, to);
+  tripStops.value = {
+    ...tripStops.value,
+    number: [
+      for (final s in (j['stops'] as List?) ?? const [])
+        if (s case {'name': final String name})
+          (
+            name: name,
+            address: s['address'] as String?,
+            point: _point(s['coords']),
+            arrivedAt: _time(s['arrived_at']),
+          ),
+    ],
+  };
+  final started = _time(j['started_at']), ended = _time(j['ended_at']);
+  final feedback = j['feedback'] as Map?;
+  tripResults[number] = (
+    start: started == null ? null : '${formatHm(started)} WIB',
+    arrival: ended == null ? null : '${formatHm(ended)} WIB',
+    rating: (feedback?['rating'] as num?)?.toInt(),
+    comment: feedback?['comment'] as String?,
+    reason: j['cancel_reason'] as String?,
+  );
+  if (j['reports'] case final List reports) {
+    tripReports.value = {
+      ...tripReports.value,
+      number: [
+        for (final r in reports)
+          if (r case {'category': final String c, 'note': final String note})
+            (
+              category: c,
+              note: note,
+              reassign: r['reassign_requested'] == true,
+              at: _time(r['reported_at']) ?? at,
+            ),
+      ],
+    };
+  }
+  final active = activeTrip.value;
+  if (status == onTrip) {
+    activeTrip.value = (trip: trip, startedAt: started ?? DateTime.now());
+  } else if (active?.trip.number == number) {
+    activeTrip.value = null;
+  }
+  // Terakhir: pendengar [tripStatus] membaca data di atas.
+  tripStatus.value = {...tripStatus.value, number: status};
+  return trip;
+}

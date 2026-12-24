@@ -133,7 +133,7 @@ void main() {
     final gate = Completer<void>();
     api.overrides['/app/auth/login'] = (_) => (status: 200, body: null);
     session = Session(
-      http: (m, u, {json, token}) async {
+      http: (m, u, {json, token, form}) async {
         await gate.future;
         return api.call(m, u, json: json, token: token);
       },

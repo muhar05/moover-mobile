@@ -18,8 +18,8 @@ Widget app({double textScale = 1}) => MaterialApp(
 );
 
 TimeLog day(int inH, int inM, int outH, int outM) => (
-  clockIn: (at: DateTime(2030, 1, 2, inH, inM), photo: null),
-  clockOut: (at: DateTime(2030, 1, 2, outH, outM), photo: null),
+  clockIn: (at: DateTime(2030, 1, 2, inH, inM), photo: null, point: null),
+  clockOut: (at: DateTime(2030, 1, 2, outH, outM), photo: null, point: null),
 );
 
 Finder cards() => find.byType(Card);
@@ -84,10 +84,14 @@ void main() {
     tester,
   ) async {
     tall(tester);
-    clockIn.value = (at: DateTime(2030, 1, 3, 7, 10), photo: null);
+    clockIn.value = (at: DateTime(2030, 1, 3, 7, 10), photo: null, point: null);
     expect(timeLogs(), hasLength(3)); // belum clock-out: belum dihitung
 
-    clockOut.value = (at: DateTime(2030, 1, 3, 15, 0), photo: null);
+    clockOut.value = (
+      at: DateTime(2030, 1, 3, 15, 0),
+      photo: null,
+      point: null,
+    );
     await tester.pumpWidget(app());
     expect(cards(), findsNWidgets(4));
     expect(find.text('4'), findsOneWidget);

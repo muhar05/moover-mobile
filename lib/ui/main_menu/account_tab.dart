@@ -135,6 +135,10 @@ class _AccountTab extends StatelessWidget {
     final nav = Navigator.of(context);
     await session.logout(); // hapus sesi tersimpan + POST /app/auth/logout
     clearRouteCache(); // akun berikutnya tidak memakai cache akun ini
+    pickedUp.value = const {};
+    clearServerTrips();
+    clockIn.value = clockOut.value = null;
+    serverTimeLogs.value = null;
     appData.clear();
     nav.pushAndRemoveUntil(
       MaterialPageRoute<void>(builder: (_) => const LoginScreen()),

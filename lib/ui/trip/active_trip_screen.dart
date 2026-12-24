@@ -82,7 +82,7 @@ class _ActiveTripScreenState extends State<ActiveTripScreen>
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([tripStops, tripReports]),
+    listenable: Listenable.merge([tripStops, tripReports, pickedUp]),
     builder: (context, _) => _build(context),
   );
 
@@ -103,6 +103,7 @@ class _ActiveTripScreenState extends State<ActiveTripScreen>
       ?stops[current].point,
     ];
     final top = MediaQuery.paddingOf(context).top;
+    final pickup = isPickedUp(trip) ? null : points?.first;
     // Tujuan saat ini + Tiba (posisi ringkas, keputusan 2026-11-24).
     final currentStop = Card(
       child: Padding(
@@ -152,7 +153,12 @@ class _ActiveTripScreenState extends State<ActiveTripScreen>
             ),
             if (current < last)
               OutlinedButton.icon(
-                onPressed: () => arriveAt(trip, current),
+                onPressed: () => tripsOnServer
+                    ? _send(
+                        context,
+                        () => tripAction(trip, 'stops/$current/arrive'),
+                      )
+                    : arriveAt(trip, current),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: MooverColors.primary,
                 ),
@@ -202,7 +208,13 @@ class _ActiveTripScreenState extends State<ActiveTripScreen>
                           onRoute: (r) => setState(() => _road = r),
                           overlay: ValueListenableBuilder(
                             valueListenable: tripTracker.position,
-                            builder: (context, p, _) => DriverMarkerLayer(p),
+                            // Jalur driver → penumpang (jemput), lalu →
+                            // tujuan saat ini (pemilik project 2026-12-24).
+                            builder: (context, p, _) => DriverMarkerLayer(
+                              p,
+                              pickup: pickup,
+                              destination: stops[current].point,
+                            ),
                           ),
                         )
                       // Tanpa titik peta: teks muted di blueTint 5,58:1.
@@ -270,7 +282,14 @@ class _ActiveTripScreenState extends State<ActiveTripScreen>
                             constraints: BoxConstraints(
                               maxHeight: detailHeight,
                             ),
-                            child: _sheet(_compactPanel(context, currentStop)),
+                            child: _sheet(
+                              _compactPanel(
+                                context,
+                                pickup == null
+                                    ? currentStop
+                                    : _PickupCard(trip, pickup),
+                              ),
+                            ),
                           ),
                         ),
                       if (_slide.value > 0)
@@ -285,7 +304,13 @@ class _ActiveTripScreenState extends State<ActiveTripScreen>
                               key: const ValueKey('detail'),
                               height: detailHeight,
                               child: _sheet(
-                                _detailPanel(context, trip, stops, currentStop),
+                                _detailPanel(
+                                  context,
+                                  trip,
+                                  stops,
+                                  currentStop,
+                                  pickup,
+                                ),
                               ),
                             ),
                           ),
@@ -374,6 +399,7 @@ class _ActiveTripScreenState extends State<ActiveTripScreen>
     Trip trip,
     List<TripStop> stops,
     Widget currentStop,
+    LatLng? pickup,
   ) => ListView(
     // Judul ikut di-scroll: teks 200% di 320dp tetap muat.
     padding: const EdgeInsets.fromLTRB(
@@ -407,6 +433,7 @@ class _ActiveTripScreenState extends State<ActiveTripScreen>
         spacing: MooverSpace.md,
         children: [
           _panelHeader(context),
+          if (pickup != null) _PickupCard(trip, pickup),
           currentStop,
           _actions(stops),
           _TripInfo(active, road: _road),
@@ -485,7 +512,21 @@ class _ActiveTripScreenState extends State<ActiveTripScreen>
         ],
       ),
     );
-    if (ok != true) return;
+    if (ok != true || !context.mounted) return;
+    if (tripsOnServer) {
+      await _send(
+        context,
+        () => tripAction(active.trip, 'stops', {
+          'name': picked.name,
+          'address': address.trim().isEmpty ? null : address.trim(),
+          'coords': {
+            'lat': picked.point.latitude,
+            'lng': picked.point.longitude,
+          },
+        }),
+      );
+      return;
+    }
     setTripStops(active.trip, [
       ...stopsOf(active.trip),
       (
@@ -510,6 +551,17 @@ class _ActiveTripScreenState extends State<ActiveTripScreen>
       builder: (_) => _EndSheet(active),
     );
     if (ok != true || !context.mounted) return;
+    if (tripsOnServer) {
+      // Server: tujuan tersisa ikut tiba, status Menunggu Feedback.
+      final ok = await _send(context, () => tripAction(active.trip, 'end'));
+      if (!ok || !context.mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => QrFeedbackScreen(trip: active.trip),
+        ),
+      );
+      return;
+    }
     arriveAt(active.trip, stopsOf(active.trip).length - 1);
     setTripStatus(active.trip, waitingFeedback, (
       start: '${formatHm(active.startedAt)} WIB',
@@ -878,7 +930,9 @@ class _ReportCard extends StatelessWidget {
                         ),
                       ),
                     Text(
-                      'Tercatat di simulasi (belum dikirim ke server).',
+                      tripsOnServer
+                          ? 'Terkirim ke admin.'
+                          : 'Tercatat di simulasi (belum dikirim ke server).',
                       style: muted,
                     ),
                   ],
@@ -911,7 +965,25 @@ class _ReportCard extends StatelessWidget {
       ),
       builder: (_) => const _ReportSheet(),
     );
-    if (report == null) return;
+    if (report == null || !context.mounted) return;
+    if (tripsOnServer) {
+      // Admin dapat notifikasi; pengganti hanya permintaan (server).
+      final ok = await _send(context, () => reportToServer(trip, report));
+      if (!ok) return;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              report.reassign
+                  ? 'Laporan dan permintaan driver pengganti terkirim ke '
+                        'admin. Lanjutkan sampai admin memutuskan.'
+                  : 'Laporan terkirim ke admin.',
+            ),
+          ),
+        );
+      return;
+    }
     addTripReport(trip, report);
     messenger
       ..hideCurrentSnackBar()
@@ -1113,14 +1185,196 @@ class _LocationBanner extends StatelessWidget {
   );
 }
 
+/// Fase menuju penjemputan (pemilik project 2026-12-24): estimasi tiba di
+/// titik jemput dari GPS + rute jalan, peringatan bila melewati jam jemput,
+/// dan tombol "Penumpang dijemput" (lokal; status server Belum ditentukan,
+/// docs/BE_QUESTIONS_PICKUP.md).
+class _PickupCard extends StatefulWidget {
+  const _PickupCard(this.trip, this.pickup);
+
+  final Trip trip;
+  final LatLng pickup;
+
+  @override
+  State<_PickupCard> createState() => _PickupCardState();
+}
+
+class _PickupCardState extends State<_PickupCard> {
+  /// Estimasi rute terakhir dan posisi saat diminta.
+  RoadRoute? _road;
+  LatLng? _askedFrom;
+
+  @override
+  void initState() {
+    super.initState();
+    tripTracker.position.addListener(_update);
+    _update();
+  }
+
+  @override
+  void dispose() {
+    tripTracker.position.removeListener(_update);
+    super.dispose();
+  }
+
+  /// Minta estimasi ulang setelah bergeser jauh (hemat request).
+  void _update() {
+    final p = tripTracker.position.value;
+    if (p == null) return;
+    final from = LatLng(p.lat, p.lng);
+    if (_askedFrom case final asked?
+        when _distance(asked, from) < DriverMarkerLayer.rerouteAfterM) {
+      return;
+    }
+    _askedFrom = from;
+    fetchRoute([from, widget.pickup]).timeout(const Duration(seconds: 8)).then(
+      (r) {
+        if (mounted && r != null) setState(() => _road = r);
+      },
+      onError: (_) {}, // offline: tanpa estimasi
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final muted = textTheme.bodySmall?.copyWith(color: MooverColors.textMuted);
+    final road = _road;
+    final late = road == null
+        ? null
+        : pickupLateness(widget.trip.time, DateTime.now(), road.seconds);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(MooverSpace.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: MooverSpace.md,
+          children: [
+            MergeSemantics(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 2,
+                children: [
+                  Text(
+                    'Menuju penjemputan',
+                    style: textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: StatusTone.live.foreground,
+                    ),
+                  ),
+                  Text(
+                    tripOrigin(widget.trip),
+                    style: textTheme.titleSmall?.copyWith(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(
+                    switch (road) {
+                      null when tripTracker.position.value == null =>
+                        'Jam jemput ${widget.trip.time} · menunggu lokasi',
+                      null => 'Jam jemput ${widget.trip.time}',
+                      final r => switch (routeSummary(r)) {
+                        (final time, final distance) =>
+                          'Jam jemput ${widget.trip.time} · '
+                              '± $time · $distance',
+                      },
+                    },
+                    style: muted?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: tabularFigures,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            // Terlambat: teks + warna (D7), warn di latar warn ≥4,5:1.
+            if (late != null && late > 0)
+              Semantics(
+                liveRegion: true,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: StatusTone.warn.background,
+                    borderRadius: BorderRadius.circular(MooverRadius.sm),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(MooverSpace.md),
+                    child: Row(
+                      spacing: MooverSpace.sm,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          LucideIcons.clockAlert,
+                          size: 18,
+                          color: StatusTone.warn.foreground,
+                        ),
+                        Expanded(
+                          child: Text(
+                            'Perkiraan terlambat ± $late mnt. Kabari '
+                            'penumpang atau laporkan kendala.',
+                            style: textTheme.bodySmall?.copyWith(
+                              color: StatusTone.warn.foreground,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            FilledButton.icon(
+              onPressed: () => markPickedUp(widget.trip),
+              icon: const Icon(LucideIcons.userCheck),
+              label: const Text('Penumpang dijemput'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Menit terlambat tiba di titik jemput: (sekarang + perjalanan) − jam jemput
+/// "09.30 WIB" hari ini; ≤0 = tepat waktu; null = jam tidak terbaca.
+@visibleForTesting
+int? pickupLateness(String time, DateTime now, num travelSeconds) {
+  final m = RegExp(r'^(\d{1,2})\.(\d{2})').firstMatch(time);
+  if (m == null) return null;
+  final due = DateTime(
+    now.year,
+    now.month,
+    now.day,
+    int.parse(m[1]!),
+    int.parse(m[2]!),
+  );
+  final eta = now.add(Duration(seconds: travelSeconds.round()));
+  return (eta.difference(due).inSeconds / 60).ceil();
+}
+
 /// Posisi driver di peta S08 (pemilik project 2026-12-04): mobil tampak
 /// atas ([DriverCar]) yang meluncur ke titik GPS
 /// baru dan berputar mengikuti arah, bukan melompat. Reduced motion: lompat.
 /// Dekoratif (peta di-ExcludeSemantics).
 class DriverMarkerLayer extends StatefulWidget {
-  const DriverMarkerLayer(this.position, {super.key});
+  const DriverMarkerLayer(
+    this.position, {
+    super.key,
+    this.pickup,
+    this.destination,
+  });
 
   final TripPosition? position;
+
+  /// Titik jemput; null = penumpang sudah dijemput ([isPickedUp]).
+  final LatLng? pickup;
+
+  /// Tujuan saat ini; jalur ke sini setelah penumpang dijemput.
+  final LatLng? destination;
+
+  /// Rute jalan diminta ulang setelah driver bergeser sejauh ini; di
+  /// antaranya garis dipangkas dari posisi driver (hemat request).
+  static const rerouteAfterM = 200.0;
 
   /// Sedikit lebih lama dari [TripTracker.readEvery] (3 dtk): gerak tidak
   /// berhenti sebelum titik berikutnya tiba.
@@ -1139,19 +1393,67 @@ class _DriverMarkerLayerState extends State<DriverMarkerLayer>
   LatLng? _from, _to;
   double _fromHeading = 0, _toHeading = 0;
 
+  /// Rute jalan terakhir: dari [_routeFrom] ke [_routeTo].
+  List<LatLng>? _road;
+  LatLng? _routeFrom, _routeTo;
+
   @override
   void initState() {
     super.initState();
     _jumpTo(widget.position);
+    _reroute();
+  }
+
+  /// Tujuan jalur: titik jemput sampai "Penumpang dijemput", lalu tujuan.
+  LatLng? get _target => widget.pickup ?? widget.destination;
+
+  void _reroute() {
+    final from = _to, to = _target;
+    if (from == null || to == null) return;
+    if (to == _routeTo &&
+        _routeFrom != null &&
+        _distance(from, _routeFrom!) < DriverMarkerLayer.rerouteAfterM) {
+      return;
+    }
+    if (to != _routeTo) _road = null; // rute lama ke target lain
+    _routeFrom = from;
+    _routeTo = to;
+    fetchRoute([from, to]).timeout(const Duration(seconds: 8)).then(
+      (r) {
+        if (mounted && _routeTo == to && r != null && r.line.length > 1) {
+          setState(() => _road = r.line);
+        }
+      },
+      onError: (_) {}, // offline / timeout: garis lurus
+    );
+  }
+
+  /// Garis dari posisi tampil: rute jalan dipangkas mulai titik terdekat;
+  /// belum ada rute = garis lurus.
+  List<LatLng> _line(LatLng car, LatLng target) {
+    final road = _road;
+    if (road == null || _routeTo != target) return [car, target];
+    var nearest = 0;
+    for (var i = 1; i < road.length; i++) {
+      if (_distance(car, road[i]) < _distance(car, road[nearest])) {
+        nearest = i;
+      }
+    }
+    return [car, ...road.skip(nearest + 1)];
   }
 
   @override
   void didUpdateWidget(DriverMarkerLayer old) {
     super.didUpdateWidget(old);
     final p = widget.position;
-    if (p == old.position) return;
+    if (p == old.position &&
+        widget.pickup == old.pickup &&
+        widget.destination == old.destination) {
+      return;
+    }
     if (p == null || _to == null || MediaQuery.disableAnimationsOf(context)) {
       _jumpTo(p);
+      _reroute();
       return;
     }
     // Mulai dari posisi yang sedang tampil, bukan titik lama: tanpa sentak.
@@ -1160,6 +1462,7 @@ class _DriverMarkerLayerState extends State<DriverMarkerLayer>
     _to = LatLng(p.lat, p.lng);
     _toHeading = _nearestTurn(_fromHeading, p.heading ?? _fromHeading);
     _move.forward(from: 0);
+    _reroute();
   }
 
   void _jumpTo(TripPosition? p) {
@@ -1189,22 +1492,55 @@ class _DriverMarkerLayerState extends State<DriverMarkerLayer>
     if (_to == null) return const SizedBox.shrink();
     return AnimatedBuilder(
       animation: _move,
-      builder: (context, _) => MarkerLayer(
-        markers: [
-          Marker(
-            point: _current,
-            width: 44,
-            height: 44,
-            child: Transform.rotate(
-              angle: _currentHeading * pi / 180,
-              child: const Center(child: DriverCar()),
+      builder: (context, _) {
+        final length = carLength(MapCamera.of(context).zoom);
+        final car = _current, target = _target;
+        return Stack(
+          children: [
+            if (target != null)
+              // Putus-putus navy + tepi putih: beda dari rute trip (garis
+              // primary penuh), terbaca di tile terang.
+              PolylineLayer(
+                polylines: [
+                  Polyline(
+                    points: _line(car, target),
+                    color: MooverColors.navy,
+                    strokeWidth: 4,
+                    borderColor: MooverColors.surface,
+                    borderStrokeWidth: 1.5,
+                    pattern: StrokePattern.dashed(segments: const [10, 7]),
+                  ),
+                ],
+              ),
+            MarkerLayer(
+              markers: [
+                Marker(
+                  point: car,
+                  width: length,
+                  height: length,
+                  child: Transform.rotate(
+                    angle: _currentHeading * pi / 180,
+                    child: Center(child: DriverCar(length: length)),
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
+          ],
+        );
+      },
     );
   }
 }
+
+/// Panjang mobil (dp) menurut zoom peta (pemilik project 2026-12-24): dua
+/// ukuran tetap. Zoom masuk (≥16) = 56 dp; zoom keluar (≤15) = 40 dp, lebih
+/// kecil agar tidak menutupi peta luas. Di antaranya (satu tingkat zoom)
+/// berpindah halus, tanpa lompatan.
+@visibleForTesting
+double carLength(double zoom) => (40 + (zoom - 15) * 16).clamp(40, 56);
+
+double _distance(LatLng a, LatLng b) =>
+    const Distance().as(LengthUnit.Meter, a, b);
 
 /// Belokan terpendek: 350° → 10° berputar 20°, bukan 340°.
 @visibleForTesting
@@ -1215,69 +1551,234 @@ double _nearestTurn(double from, double to) {
   return from + delta;
 }
 
-/// Mobil tampak atas, moncong ke atas: diputar = belok natural (pemilik
-/// project 2026-12-04, digambar tanpa aset). Bodi primary + tepi putih
-/// (non-teks ≥3:1 di tile terang/gelap), kaca sky, lampu cyan, bayangan.
+/// Mobil sedan tampak atas, moncong ke atas: diputar = belok natural
+/// (pemilik project 2026-12-04; versi detail 2026-12-24, digambar dengan kode
+/// tanpa aset). Bodi gradient primary + tepi putih (non-teks ≥3:1 di tile
+/// terang/gelap), kaca gelap berkilap, spion, lampu depan putih, lampu
+/// belakang merah, bayangan. [length] = panjang mobil di layar (dp).
 @visibleForTesting
 class DriverCar extends StatelessWidget {
-  const DriverCar({super.key});
+  const DriverCar({super.key, this.length = 44});
+
+  final double length;
 
   @override
-  Widget build(BuildContext context) =>
-      const CustomPaint(size: Size(26, 44), painter: CarPainter());
+  Widget build(BuildContext context) => CustomPaint(
+    size: Size(length * CarPainter.w / CarPainter.h, length),
+    painter: const CarPainter(),
+  );
 }
 
 @visibleForTesting
 class CarPainter extends CustomPainter {
   const CarPainter();
 
+  /// Kotak desain (lebar × panjang, ± proporsi sedan + spion).
+  static const w = 100.0, h = 220.0;
+
+  // Kaca: ink → biru gelap (bukan token: ilustrasi, seperti mascot.dart).
+  static const _glassDark = MooverColors.text;
+  static const _glassLight = Color(0xFF2B4A7A);
+
+  /// Siluet sedan: kanan ke bawah, lalu kiri (cermin) ke atas.
+  static Path _body() => Path()
+    ..moveTo(50, 5)
+    ..cubicTo(72, 5, 86, 10, 88, 28)
+    ..cubicTo(91, 60, 89, 90, 88, 110)
+    ..cubicTo(87, 140, 91, 170, 89, 195)
+    ..cubicTo(88, 210, 72, 215, 50, 215)
+    ..cubicTo(28, 215, 12, 210, 11, 195)
+    ..cubicTo(9, 170, 13, 140, 12, 110)
+    ..cubicTo(11, 90, 9, 60, 12, 28)
+    ..cubicTo(14, 10, 28, 5, 50, 5)
+    ..close();
+
+  /// Kotak kiri + cerminannya di kanan.
+  static Iterable<Rect> _pair(Rect left) => [
+    left,
+    Rect.fromLTRB(w - left.right, left.top, w - left.left, left.bottom),
+  ];
+
   @override
   void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height;
-    RRect r(double l, double t, double rw, double rh, double radius) =>
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(l * w, t * h, rw * w, rh * h),
-          Radius.circular(radius * w),
-        );
-    final body = r(0.08, 0.04, 0.84, 0.92, 0.38);
+    final s = size.height / h;
     canvas
-      // Bayangan jatuh agar terbaca di atas peta.
-      ..drawRRect(
-        body.shift(const Offset(0, 2)),
-        Paint()
-          ..color = MooverColors.text.withValues(alpha: 0.35)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
-      )
-      // Roda (sedikit menonjol di sisi).
-      ..drawRRect(r(0, 0.18, 1, 0.14, 0.12), Paint()..color = MooverColors.text)
-      ..drawRRect(r(0, 0.68, 1, 0.14, 0.12), Paint()..color = MooverColors.text)
-      // Bodi + tepi putih.
-      ..drawRRect(body, Paint()..color = MooverColors.primary)
-      ..drawRRect(
+      ..save()
+      ..scale(s);
+    final body = _body();
+    final px = 1 / s; // 1 dp dalam satuan desain
+
+    // Bayangan jatuh agar terbaca di atas peta.
+    canvas.drawPath(
+      body.shift(Offset(0, 2.5 * px)),
+      Paint()
+        ..color = MooverColors.text.withValues(alpha: 0.4)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 3 * px),
+    );
+    // Ban (sedikit menonjol dari bodi).
+    final tire = Paint()..color = MooverColors.text;
+    for (final y in [38.0, 150.0]) {
+      for (final r in _pair(Rect.fromLTWH(5, y, 14, 34))) {
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(r, const Radius.circular(5)),
+          tire,
+        );
+      }
+    }
+    // Bodi: gradient melintang = kesan membulat.
+    canvas
+      ..drawPath(
         body,
         Paint()
-          ..color = MooverColors.surface
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2,
+          ..shader = const LinearGradient(
+            colors: [
+              MooverColors.navy,
+              MooverColors.primary,
+              MooverColors.blue500,
+              MooverColors.primary,
+              MooverColors.navy,
+            ],
+            stops: [0, 0.2, 0.5, 0.8, 1],
+          ).createShader(const Rect.fromLTWH(0, 0, w, h)),
       )
-      // Kaca depan, atap, kaca belakang.
-      ..drawRRect(
-        r(0.2, 0.2, 0.6, 0.16, 0.12),
-        Paint()..color = MooverColors.sky,
-      )
-      ..drawRRect(
-        r(0.24, 0.4, 0.52, 0.22, 0.1),
-        Paint()..color = MooverColors.navy,
-      )
-      ..drawRRect(
-        r(0.22, 0.66, 0.56, 0.1, 0.1),
-        Paint()..color = MooverColors.sky,
-      );
-    // Lampu depan (arah maju).
-    final light = Paint()..color = MooverColors.cyan;
+      ..save()
+      ..clipPath(body);
+
+    // Garis kap mesin dan bagasi.
+    final crease = Paint()
+      ..color = MooverColors.surface.withValues(alpha: 0.22)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6;
     canvas
-      ..drawCircle(Offset(0.27 * w, 0.08 * h), 0.08 * w, light)
-      ..drawCircle(Offset(0.73 * w, 0.08 * h), 0.08 * w, light);
+      ..drawPath(
+        Path()
+          ..moveTo(32, 18)
+          ..quadraticBezierTo(30, 42, 34, 64)
+          ..moveTo(68, 18)
+          ..quadraticBezierTo(70, 42, 66, 64),
+        crease,
+      )
+      ..drawPath(
+        Path()
+          ..moveTo(30, 178)
+          ..quadraticBezierTo(50, 184, 70, 178),
+        crease,
+      );
+
+    // Kaca: depan, samping, belakang.
+    final glass = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [_glassLight, _glassDark],
+      ).createShader(const Rect.fromLTWH(0, 60, w, 120));
+    final windshield = Path()
+      ..moveTo(24, 70)
+      ..quadraticBezierTo(50, 60, 76, 70)
+      ..lineTo(81, 96)
+      ..quadraticBezierTo(50, 90, 19, 96)
+      ..close();
+    final rear = Path()
+      ..moveTo(19, 152)
+      ..quadraticBezierTo(50, 158, 81, 152)
+      ..lineTo(76, 174)
+      ..quadraticBezierTo(50, 182, 24, 174)
+      ..close();
+    canvas
+      ..drawPath(windshield, glass)
+      ..drawPath(rear, glass);
+    for (final r in _pair(const Rect.fromLTRB(12.5, 76, 18, 168))) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(r, const Radius.circular(3)),
+        glass,
+      );
+    }
+    // Kilap diagonal di kaca depan.
+    canvas
+      ..save()
+      ..clipPath(windshield)
+      ..drawPath(
+        Path()
+          ..moveTo(30, 96)
+          ..lineTo(46, 60)
+          ..lineTo(56, 60)
+          ..lineTo(40, 96)
+          ..close(),
+        Paint()..color = MooverColors.surface.withValues(alpha: 0.22),
+      )
+      ..restore();
+
+    // Atap: sedikit lebih terang + kilap.
+    final roof = RRect.fromRectAndRadius(
+      const Rect.fromLTRB(20, 96, 80, 152),
+      const Radius.circular(10),
+    );
+    canvas
+      ..drawRRect(
+        roof,
+        Paint()
+          ..shader = const LinearGradient(
+            colors: [
+              MooverColors.primary,
+              MooverColors.blue500,
+              MooverColors.primary,
+            ],
+          ).createShader(roof.outerRect),
+      )
+      ..drawRRect(
+        roof.deflate(5),
+        Paint()
+          ..color = MooverColors.surface.withValues(alpha: 0.12)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.4,
+      );
+
+    // Garis pintu (depan/belakang).
+    final seam = Paint()
+      ..color = MooverColors.navy.withValues(alpha: 0.7)
+      ..strokeWidth = 1.4;
+    for (final y in [70.0, 122.0, 170.0]) {
+      canvas
+        ..drawLine(Offset(10, y), Offset(18, y), seam)
+        ..drawLine(Offset(w - 10, y), Offset(w - 18, y), seam);
+    }
+
+    // Lampu depan (putih, arah maju) dan belakang (merah).
+    for (final r in _pair(const Rect.fromLTWH(17, 8, 18, 8))) {
+      canvas
+        ..drawOval(r, Paint()..color = MooverColors.surface)
+        ..drawOval(r.deflate(2.2), Paint()..color = MooverColors.cyanTint);
+    }
+    for (final r in _pair(const Rect.fromLTWH(17, 205, 18, 7))) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(r, const Radius.circular(3)),
+        Paint()..color = StatusTone.err.foreground,
+      );
+    }
+    canvas.restore(); // klip bodi
+
+    // Tepi putih: ±2 dp di layar, berapa pun ukuran mobil.
+    canvas.drawPath(
+      body,
+      Paint()
+        ..color = MooverColors.surface
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2 * px,
+    );
+    // Spion di luar bodi.
+    for (final r in _pair(const Rect.fromLTWH(2, 72, 11, 7))) {
+      final mirror = RRect.fromRectAndRadius(r, const Radius.circular(3.5));
+      canvas
+        ..drawRRect(mirror, Paint()..color = MooverColors.primary)
+        ..drawRRect(
+          mirror,
+          Paint()
+            ..color = MooverColors.surface
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.2 * px,
+        );
+    }
+    canvas.restore();
   }
 
   @override

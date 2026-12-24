@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 
+import '../login/session.dart';
+
 /// Posisi saat trip berjalan (U25, KAK §5.3.2). Keputusan pemilik project
 /// 2026-12-04: tiap 5 menit selama on_trip, juga saat layar mati (Android
 /// foreground service + notifikasi tetap, izin "saat app digunakan" saja);
@@ -43,7 +45,7 @@ class TripTracker {
   }) : _ensurePermission = ensurePermission ?? _requestPermission,
        _serviceEnabled = serviceEnabled ?? Geolocator.isLocationServiceEnabled,
        _positions = positions ?? _gpsStream,
-       _send = send ?? _demoSend;
+       _send = send ?? _serverSend;
 
   /// Interval kirim ke server (pemilik project 2026-12-04).
   static const interval = Duration(minutes: 5);
@@ -109,15 +111,17 @@ class TripTracker {
   }
 
   /// S08 terbuka & app di depan = true; ditutup / layar mati = false.
-  /// GPS dibuka ulang dengan interval baru tanpa jeda (stream baru dulu,
-  /// yang lama ditutup sesudahnya); antrean & jadwal kirim tetap.
+  /// GPS dibuka ulang dengan interval baru; antrean & jadwal kirim tetap.
+  /// Stream lama WAJIB ditutup dulu: geolocator_android memakai ulang stream
+  /// yang masih didengar (pengaturan lama), jadi stream baru tidak pernah
+  /// dibuat dan interval tertahan 5 menit (bug, ditemukan 2026-12-24).
   void watch(bool on) {
     if (_watching == on) return;
     _watching = on;
     final trip = _trip, old = _sub;
     if (trip == null || old == null) return; // berlaku saat start
-    _listen(trip);
     old.cancel();
+    _listen(trip);
   }
 
   /// Ulangi setelah driver mengubah izin atau menyalakan GPS.
@@ -186,7 +190,12 @@ Stream<TripPosition> _gpsStream(Duration every) =>
           notificationText: 'Lokasi dikirim tiap 5 menit selama trip berjalan.',
           notificationChannelName: 'Lokasi trip',
           setOngoing: true,
-          enableWakeLock: true,
+          // ponytail: true butuh izin WAKE_LOCK (tidak ada di manifest);
+          // tanpa izin, GPS gagal total dan marker mobil tidak pernah muncul
+          // (ditemukan di HP 2026-12-24). Foreground service tetap menerima
+          // lokasi saat layar mati. Bila titik layar-mati jarang/terlambat:
+          // tambah WAKE_LOCK di AndroidManifest (perlu persetujuan) lalu true.
+          enableWakeLock: false,
         ),
       ),
     ).map(
@@ -200,12 +209,21 @@ Stream<TripPosition> _gpsStream(Duration every) =>
       ),
     );
 
-/// ponytail: belum ada backend (U25 belum Terverifikasi); ganti dengan POST
-/// /trips/{trip}/positions. Tidak mencatat koordinat ke log.
-Future<void> _demoSend(String trip, List<TripPosition> batch) async =>
-    debugPrint(
-      'Posisi trip $trip: ${batch.length} titik (demo, tidak dikirim)',
-    );
+/// POST /app/trips/{trip}/positions (idempoten per titik; maks 500).
+/// Tanpa sesi: tidak dikirim. Tidak mencatat koordinat ke log.
+Future<void> _serverSend(String trip, List<TripPosition> batch) async {
+  if (session.driver == null) {
+    debugPrint('Posisi trip $trip: ${batch.length} titik (tanpa sesi)');
+    return;
+  }
+  await session.authed(
+    'POST',
+    '/app/trips/$trip/positions',
+    json: {
+      'positions': [for (final p in batch.take(500)) positionJson(p)],
+    },
+  );
+}
 
 /// Satu tracker untuk app; tes menggantinya dengan GPS/kirim palsu.
 TripTracker tripTracker = TripTracker();

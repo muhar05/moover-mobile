@@ -81,11 +81,12 @@ class FakeApi {
     Uri uri, {
     Object? json,
     String? token,
+    Multipart? form,
   }) async {
     final path = uri.path.replaceFirst('/api/v1', '');
-    calls.add((method, path, json, token));
+    calls.add((method, path, json ?? form, token));
     if (offline) throw Exception('SocketException: tidak ada jaringan');
-    if (overrides[path] case final o?) return o(json);
+    if (overrides[path] case final o?) return o(json ?? form);
     switch (path) {
       case '/app/auth/login':
         final m = json! as Map;

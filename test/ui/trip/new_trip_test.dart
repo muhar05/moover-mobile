@@ -101,7 +101,7 @@ void main() {
     tripStatus.value = {};
     activeTrip.value = null;
     clockOut.value = null;
-    clockIn.value = (at: DateTime(2030, 1, 2, 7, 5), photo: null);
+    clockIn.value = (at: DateTime(2030, 1, 2, 7, 5), photo: null, point: null);
   });
   tearDown(() => clockIn.value = null);
 

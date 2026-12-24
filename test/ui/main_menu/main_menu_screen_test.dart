@@ -1479,7 +1479,7 @@ void main() {
   testWidgets('simulasi clock-out: kartu ringkasan, Time Log, Trip berhenti', (
     tester,
   ) async {
-    clockIn.value = (at: DateTime(2030, 1, 2, 7, 5), photo: null);
+    clockIn.value = (at: DateTime(2030, 1, 2, 7, 5), photo: null, point: null);
     await tester.pumpWidget(app());
     final agenda = find.byType(MooverAgendaCard);
     await tester.tap(find.byTooltip('Clock-out'));
@@ -1611,8 +1611,12 @@ void main() {
     await tester.pumpAndSettle();
 
     // Setelah clock-out: nonaktif (sekali sehari, mengikuti Beranda).
-    clockIn.value = (at: DateTime(2030, 1, 2, 7, 5), photo: null);
-    clockOut.value = (at: DateTime(2030, 1, 2, 16, 30), photo: null);
+    clockIn.value = (at: DateTime(2030, 1, 2, 7, 5), photo: null, point: null);
+    clockOut.value = (
+      at: DateTime(2030, 1, 2, 16, 30),
+      photo: null,
+      point: null,
+    );
     await tester.pumpAndSettle();
     final done = tester.widget<IconButton>(
       find.descendant(of: nav, matching: find.byType(IconButton)),
@@ -1693,7 +1697,7 @@ void main() {
       final inAt = DateTime.now().subtract(
         const Duration(hours: 2, minutes: 5),
       );
-      clockIn.value = (at: inAt, photo: null);
+      clockIn.value = (at: inAt, photo: null, point: null);
       await tester.pumpWidget(app());
       await showSummary(tester);
       expect(

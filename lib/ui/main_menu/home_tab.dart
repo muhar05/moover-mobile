@@ -144,14 +144,16 @@ Future<void> _punch(BuildContext context, {required bool out}) async {
     MaterialPageRoute(builder: (_) => AttendanceScreen(clockOut: out)),
   );
   if (punch == null) return;
-  (out ? clockOut : clockIn).value = punch;
+  // Login: sudah diterima server (201) dan status sudah diisi; D10.
+  final server = session.driver != null;
+  if (!server) (out ? clockOut : clockIn).value = punch;
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
         content: Text(
           '${out ? 'Clock-out' : 'Clock-in'} ${formatHm(punch.at)} WIB '
-          'tercatat di simulasi (belum dikirim ke server).',
+          '${server ? 'berhasil.' : 'tercatat di simulasi (belum dikirim ke server).'}',
         ),
       ),
     );

@@ -101,6 +101,7 @@ void main() {
     };
     addTearDown(() => openExternal = (_) async => false);
     activeTrip.value = (trip: first, startedAt: DateTime(2030, 1, 1, 9));
+    markPickedUp(first); // fase sesudah jemput (2026-12-24)
     await tester.pumpWidget(
       app(home: ActiveTripScreen(active: activeTrip.value!)),
     );
@@ -606,6 +607,7 @@ void main() {
     fetchRoute = (p) async =>
         (line: p, meters: 12437.5, seconds: 1490.2); // 25 mnt · 12,4 km
     activeTrip.value = (trip: first, startedAt: DateTime(2030, 1, 1, 9, 5));
+    markPickedUp(first); // fase sesudah jemput (2026-12-24)
     setTripStatus(first, onTrip);
     await tester.pumpWidget(
       app(home: ActiveTripScreen(active: activeTrip.value!)),
@@ -767,6 +769,11 @@ void main() {
     bool detailOpen() => find.text('Detail perjalanan').evaluate().isNotEmpty;
     expect([origin, destination, far].every(visible), isTrue);
     expect(detailOpen(), isFalse);
+    // Setelah Start: fase jemput dulu (2026-12-24), lalu tujuan.
+    expect(find.text('Menuju penjemputan'), findsOneWidget);
+    expect(find.text('Tiba di tujuan ini'), findsNothing);
+    await tap(tester, find.text('Penumpang dijemput'));
+    expect(find.text('Menuju penjemputan'), findsNothing);
     expect(find.text('Tiba di tujuan ini'), findsOneWidget);
 
     await openDetail(tester);
@@ -941,6 +948,7 @@ void main() {
     final (origin, destination) = tripPoints[first.number]!;
     // Langsung di S08 (Start diuji di atas).
     activeTrip.value = (trip: first, startedAt: DateTime(2030, 1, 1, 9, 5));
+    markPickedUp(first); // fase sesudah jemput (2026-12-24)
     setTripStatus(first, onTrip);
     await tester.pumpWidget(
       app(home: ActiveTripScreen(active: activeTrip.value!), textScale: 2),
@@ -1061,6 +1069,7 @@ void main() {
     reverseGeocode = (_) async => 'Halte Uji';
     addTearDown(() => reverseGeocode = geocode);
     activeTrip.value = (trip: first, startedAt: DateTime(2030, 1, 1, 9, 5));
+    markPickedUp(first); // fase sesudah jemput (2026-12-24)
     setTripStatus(first, onTrip);
     await tester.pumpWidget(
       app(home: ActiveTripScreen(active: activeTrip.value!)),
@@ -1149,5 +1158,86 @@ void main() {
       contrast(MooverColors.textMuted, MooverColors.blueTint),
       greaterThan(4.5),
     );
+  });
+
+  group('fase jemput (2026-12-24)', () {
+    test('terlambat = sekarang + perjalanan − jam jemput', () {
+      final now = DateTime(2030, 1, 1, 9, 10);
+      expect(pickupLateness('09.30 WIB', now, 10 * 60), -10);
+      expect(pickupLateness('09.30 WIB', now, 20 * 60), 0);
+      expect(pickupLateness('09.30 WIB', now, 35 * 60), 15);
+      expect(pickupLateness('09.30 WIB', now, 20 * 60 + 1), 1);
+      expect(pickupLateness('-', now, 60), isNull);
+    });
+
+    testWidgets('S08 sebelum dijemput: estimasi ke titik jemput, peringatan '
+        'terlambat, tombol Penumpang dijemput', (tester) async {
+      final handle = tester.ensureSemantics();
+      final gps = StreamController<TripPosition>.broadcast();
+      addTearDown(gps.close);
+      tripTracker = TripTracker(
+        ensurePermission: () async => LocationPermission.whileInUse,
+        serviceEnabled: () async => true,
+        positions: (_) => gps.stream,
+        send: (_, _) async {},
+      );
+      final asked = <List<LatLng>>[];
+      // Perjalanan 24 jam: pasti melewati jam jemput, kapan pun tes jalan.
+      fetchRoute = (p) async {
+        asked.add(p);
+        return (line: p, meters: 12437.5, seconds: 24 * 3600);
+      };
+      activeTrip.value = (trip: first, startedAt: DateTime(2030, 1, 1, 9, 5));
+      setTripStatus(first, onTrip);
+      await tripTracker.start(first.number);
+      await tester.pumpWidget(
+        app(home: ActiveTripScreen(active: activeTrip.value!)),
+      );
+      await tester.pump();
+      expect(find.text('Menuju penjemputan'), findsOneWidget);
+      expect(find.text(tripOrigin(first)), findsWidgets);
+      expect(find.textContaining('menunggu lokasi'), findsOneWidget);
+      expect(find.text('Tujuan saat ini'), findsNothing);
+
+      const here = LatLng(-6.25, 106.70);
+      gps.add((
+        at: DateTime(2030, 1, 1, 9, 6),
+        lat: here.latitude,
+        lng: here.longitude,
+        accuracyM: 5,
+        speedKmh: 0,
+        heading: 0,
+      ));
+      await tester.pump();
+      await tester.pump();
+      final pickup = tripPoints[first.number]!.$1;
+      expect(asked, contains(equals([here, pickup])));
+      expect(find.textContaining('12,4 km'), findsWidgets);
+      expect(find.textContaining('Perkiraan terlambat'), findsOneWidget);
+      // Peringatan: teks warn di latar warn ≥4,5:1 (D6/D7).
+      expect(
+        contrast(StatusTone.warn.foreground, StatusTone.warn.background),
+        greaterThanOrEqualTo(4.5),
+      );
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+
+      await tester.ensureVisible(find.text('Penumpang dijemput'));
+      await tester.pump();
+      await tester.tap(find.text('Penumpang dijemput'));
+      await tester.pump();
+      expect(isPickedUp(first), isTrue);
+      expect(find.text('Menuju penjemputan'), findsNothing);
+      expect(find.text('Tujuan saat ini'), findsOneWidget);
+      // Tracker diganti baru tiap tes (flutter_test_config.dart).
+      await tester.pumpWidget(const SizedBox());
+      handle.dispose();
+    });
+
+    testWidgets('tiba di tujuan = penumpang pasti sudah naik', (tester) async {
+      expect(isPickedUp(first), isFalse);
+      arriveAt(first, 0);
+      expect(isPickedUp(first), isTrue);
+    });
   });
 }

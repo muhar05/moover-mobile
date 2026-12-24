@@ -5,19 +5,21 @@ import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../core/themes/theme.dart';
 import '../core/widgets/spread.dart';
 import '../core/widgets/widgets.dart';
 import '../main_menu/main_menu_screen.dart' show formatClock, formatDate;
-import '../main_menu/mock_data.dart' show Punch;
+import '../main_menu/mock_data.dart' show Punch, clockIn, clockOut;
 import '../login/app_data.dart';
-import '../time_log/time_log_screen.dart' show shiftEnd;
+import '../login/session.dart';
+import 'attendance_api.dart';
 
 /// S04 Absensi: clock-in/out foto + lokasi + waktu (KAK §5.1.2, §6.1).
-/// Simulasi, lokasi MOCK (pemilik project 2026-10-11); [clockOut] 2026-10-13;
-/// kamera in-app 2026-10-14. Tanpa server (U5): tanpa klaim berhasil (D10).
+/// [clockOut] 2026-10-13; kamera in-app 2026-10-14. Login: dikirim ke API
+/// dengan lokasi GPS (2026-12-24); tanpa sesi (tes): simulasi, lokasi MOCK.
 /// ponytail: latar navy dan oval garis penuh, bukan pindai animasi V2.1.
 class AttendanceScreen extends StatefulWidget {
   const AttendanceScreen({super.key, this.clockOut = false});
@@ -42,9 +44,15 @@ class _AttendanceScreenState extends State<AttendanceScreen>
 
   CameraController? _camera;
 
+  /// Login: kirim ke server. Lokasi diambil saat layar dibuka.
+  final bool _server = session.driver != null;
+  Future<LatLng?>? _point;
+  String? _sendError;
+
   @override
   void initState() {
     super.initState();
+    if (_server) _point = currentPoint();
     WidgetsBinding.instance.addObserver(this);
     _timer = Timer.periodic(
       const Duration(seconds: 1),
@@ -140,11 +148,45 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   }
 
   Future<void> _submit() async {
-    setState(() => _busy = true);
-    // Simulasi jeda kirim agar state busy (D10) bisa ditinjau.
-    await Future<void>.delayed(const Duration(milliseconds: 700));
-    if (mounted) {
-      Navigator.of(context).pop<Punch>((at: DateTime.now(), photo: _photoPath));
+    setState(() {
+      _busy = true;
+      _sendError = null;
+    });
+    if (!_server) {
+      // Simulasi jeda kirim agar state busy (D10) bisa ditinjau.
+      await Future<void>.delayed(const Duration(milliseconds: 700));
+      if (mounted) {
+        Navigator.of(context)
+            .pop<Punch>((at: DateTime.now(), photo: _photoPath, point: null));
+      }
+      return;
+    }
+    final error = await _send();
+    if (!mounted) return;
+    if (error != null) {
+      setState(() {
+        _busy = false;
+        _sendError = error;
+      });
+      return;
+    }
+    // D10: hanya setelah server menerima (201); waktu = jam server.
+    Navigator.of(context)
+        .pop<Punch>(widget.clockOut ? clockOut.value : clockIn.value);
+  }
+
+  /// Kirim ke server; null = diterima, selain itu pesan untuk driver.
+  Future<String?> _send() async {
+    final path = _photoPath;
+    if (path == null) return 'Foto wajib diambil dengan kamera.';
+    if (await File(path).length() > maxPhotoBytes) {
+      return 'Ukuran foto lebih dari 1 MB. Ulangi foto.';
+    }
+    try {
+      await punch(out: widget.clockOut, photoPath: path, point: await _point);
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
     }
   }
 
@@ -154,7 +196,9 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     final shot = _shotAt;
     final kind = widget.clockOut ? 'clock-out' : 'clock-in';
     // KAK §6.8: clock-out sebelum jam operasional berakhir = Tidak Lengkap.
-    final early = widget.clockOut && _now.hour * 60 + _now.minute < shiftEnd;
+    final early =
+        widget.clockOut &&
+        _now.hour * 60 + _now.minute < appData.shiftEndMinutes;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -256,10 +300,12 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                   const SizedBox(height: MooverSpace.lg),
                   _Sheet(
                     now: _now,
+                    point: _server ? _point : null,
+                    error: _sendError,
                     // Usulan aktif (UD2): aksi utama di bawah, ≥52dp.
                     warning: early
-                        ? 'Sebelum 16.30: status kehadiran hari ini Tidak '
-                              'Lengkap.'
+                        ? 'Sebelum ${appData.operatingHours.split('–').last}: '
+                              'status kehadiran hari ini Tidak Lengkap.'
                         : null,
                     action: shot == null
                         ? const PrimaryButton(
@@ -490,12 +536,24 @@ class _Photo extends StatelessWidget {
   }
 }
 
-/// Lembar bawah: waktu, lokasi MOCK, [warning] opsional, [action].
+/// Lembar bawah: waktu, lokasi, [warning]/[error] opsional, [action].
 class _Sheet extends StatelessWidget {
-  const _Sheet({required this.now, this.warning, required this.action});
+  const _Sheet({
+    required this.now,
+    this.point,
+    this.warning,
+    this.error,
+    required this.action,
+  });
 
   final DateTime now;
+
+  /// Lokasi GPS (login); null = lokasi MOCK tanpa sesi.
+  final Future<LatLng?>? point;
   final String? warning;
+
+  /// Penolakan server / foto, siap tampil.
+  final String? error;
   final Widget action;
 
   @override
@@ -549,56 +607,71 @@ class _Sheet extends StatelessWidget {
                 ],
               ),
             ),
-            // MOCK/DEMO lokasi (pemilik project 2026-10-11). Radius
-            // kantor Belum ditentukan: tanpa klaim "di dalam area".
-            MergeSemantics(
-              child: Container(
-                padding: const EdgeInsets.all(14), // V2.1
-                decoration: BoxDecoration(
-                  color: MooverColors.background,
-                  borderRadius: BorderRadius.circular(MooverRadius.md),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: MooverSpace.md,
-                  children: [
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: MooverColors.blueTint,
-                        borderRadius: BorderRadius.circular(MooverRadius.sm),
+            if (point case final point?)
+              _GpsLocation(point)
+            else
+              // MOCK/DEMO lokasi (pemilik project 2026-10-11). Radius
+              // kantor Belum ditentukan: tanpa klaim "di dalam area".
+              MergeSemantics(
+                child: Container(
+                  padding: const EdgeInsets.all(14), // V2.1
+                  decoration: BoxDecoration(
+                    color: MooverColors.background,
+                    borderRadius: BorderRadius.circular(MooverRadius.md),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: MooverSpace.md,
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: MooverColors.blueTint,
+                          borderRadius: BorderRadius.circular(MooverRadius.sm),
+                        ),
+                        child: const Icon(
+                          LucideIcons.mapPin,
+                          size: 20,
+                          color: MooverColors.primary,
+                        ),
                       ),
-                      child: const Icon(
-                        LucideIcons.mapPin,
-                        size: 20,
-                        color: MooverColors.primary,
-                      ),
-                    ),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: MooverSpace.xs,
-                        children: [
-                          spread(
-                            Text('Kantor Pusat (contoh)', style: strong),
-                            const StatusBadge(
-                              label: 'Lokasi simulasi',
-                              tone: StatusTone.info,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: MooverSpace.xs,
+                          children: [
+                            spread(
+                              Text('Kantor Pusat (contoh)', style: strong),
+                              const StatusBadge(
+                                label: 'Lokasi simulasi',
+                                tone: StatusTone.info,
+                              ),
                             ),
-                          ),
-                          Text(
-                            'Jl. Contoh No. 1, Jakarta (fiktif). Belum '
-                            'memakai GPS.',
-                            style: muted?.copyWith(height: 1.45),
-                          ),
-                        ],
+                            Text(
+                              'Jl. Contoh No. 1, Jakarta (fiktif). Belum '
+                              'memakai GPS.',
+                              style: muted?.copyWith(height: 1.45),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
+            if (error case final error?)
+              // Teks + warna (D7): err di putih 6,5:1.
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  error,
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: StatusTone.err.foreground,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
             if (warning case final warning?)
               // Teks + warna (D7): warn di putih 6,4:1.
               Text(
@@ -612,6 +685,80 @@ class _Sheet extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Lokasi GPS yang ikut dikirim. Radius kantor Belum ditentukan: hanya
+/// koordinat, tanpa klaim "di dalam area".
+class _GpsLocation extends StatelessWidget {
+  const _GpsLocation(this.point);
+
+  final Future<LatLng?> point;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final muted = textTheme.bodySmall?.copyWith(color: MooverColors.textMuted);
+    return FutureBuilder(
+      future: point,
+      builder: (context, snap) {
+        final p = snap.data;
+        final (title, detail) = switch (snap.connectionState) {
+          ConnectionState.done when p != null => (
+            'Lokasi GPS',
+            '${p.latitude.toStringAsFixed(5)}, '
+                '${p.longitude.toStringAsFixed(5)}',
+          ),
+          ConnectionState.done => (
+            'Lokasi tidak tersedia',
+            'Izin lokasi ditolak atau GPS mati. Absensi tetap dikirim tanpa '
+                'lokasi.',
+          ),
+          _ => ('Mencari lokasi…', 'Lokasi dikirim bersama foto.'),
+        };
+        return MergeSemantics(
+          child: Container(
+            padding: const EdgeInsets.all(14), // V2.1
+            decoration: BoxDecoration(
+              color: MooverColors.background,
+              borderRadius: BorderRadius.circular(MooverRadius.md),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: MooverSpace.md,
+              children: [
+                const Icon(
+                  LucideIcons.mapPin,
+                  size: 20,
+                  color: MooverColors.primary,
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: MooverSpace.xs,
+                    children: [
+                      Text(
+                        title,
+                        style: textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        detail,
+                        style: muted?.copyWith(
+                          height: 1.45,
+                          fontFeatures: tabularFigures,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

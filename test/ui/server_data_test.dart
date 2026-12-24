@@ -9,6 +9,7 @@ import 'package:moover/ui/login/app_data.dart';
 import 'package:moover/ui/login/session.dart';
 import 'package:moover/ui/main_menu/main_menu_screen.dart';
 import 'package:moover/ui/main_menu/mock_data.dart';
+import 'package:moover/ui/reimburse/reimburse_store.dart';
 import 'package:moover/ui/time_log/time_log_screen.dart';
 import 'package:moover/ui/trip/trip_store.dart';
 
@@ -146,7 +147,7 @@ void main() {
         final (method, path, form, _) = api.calls.last;
         expect((method, path), ('POST', '/app/attendance/clock-in'));
         final f = form! as Multipart;
-        expect(f.files, {'photo': photo.path});
+        expect(f.files, [('photo', photo.path)]);
         expect(f.fields, {'lat': '-6.2', 'lng': '106.8'});
         // Waktu = jam server, bukan jam HP.
         expect(
@@ -326,6 +327,201 @@ void main() {
         api.calls.map((c) => c.$2),
         containsAll(['/app/attendance/today', '/app/trips/today']),
       );
+    });
+  });
+
+  group('paginasi', () {
+    test('riwayat trip: semua halaman dimuat (100 per halaman)', () async {
+      final asked = <String>[];
+      api.overrides['/app/trips/today'] = (_) => (status: 200, body: []);
+      api.overrides['/app/trips'] = (_) {
+        final q = Uri.parse(api.lastUri!).queryParameters;
+        asked.add('${q['page']}/${q['page_size']}');
+        final page = int.parse(q['page']!);
+        final n = page < 3 ? 100 : 5; // 205 trip
+        return (
+          status: 200,
+          body: {
+            'items': [
+              for (var i = 0; i < n; i++)
+                tripJson(number: 'TRP-UJI-$page-$i', status: 'completed'),
+            ],
+            'page': page,
+            'page_size': 100,
+            'total': 205,
+          },
+        );
+      };
+      await loadServerTrips();
+      expect(asked, ['1/100', '2/100', '3/100']);
+      expect(pastTrips(), hasLength(205));
+    });
+  });
+
+  group('reimburse', () {
+    Map<String, Object?> summary({String status = 'submitted'}) => {
+      'id': 'RMB-00001',
+      'number': 'RMB-203001-0001',
+      'expense_date': '2030-01-02',
+      'category': 'CAT-UJI',
+      'category_label': 'Makan Uji',
+      'amount': 54500,
+      'status': status,
+    };
+
+    setUp(reimburseStore.reset);
+
+    test('daftar dari server; kategori bebas (CAT-*) tetap tampil', () async {
+      api.overrides['/app/reimbursements'] = (_) => (
+        status: 200,
+        body: {
+          'items': [summary()],
+          'page': 1,
+          'page_size': 100,
+          'total': 1,
+        },
+      );
+      await reimburseStore.load();
+      final r = reimburseStore.items!.single;
+      expect((r.id, r.number), ('RMB-00001', 'RMB-203001-0001'));
+      expect(
+        (r.draft.category, r.draft.categoryLabel),
+        ('CAT-UJI', 'Makan Uji'),
+      );
+      expect(r.draft.amount, 54500);
+      expect(reimburseStore.isDetailed(r.id), isFalse);
+    });
+
+    test('detail: timeline, catatan tolak, transfer, nota URL', () async {
+      api.overrides['/app/reimbursements'] = (_) => (
+        status: 200,
+        body: {
+          'items': [summary(status: 'paid')],
+          'page': 1,
+          'total': 1,
+        },
+      );
+      api.overrides['/app/reimbursements/RMB-00001'] = (_) => (
+        status: 200,
+        body: {
+          ...summary(status: 'paid'),
+          'description': 'Makan siang uji',
+          'trip_number': 'TRP-UJI-0001',
+          'receipt_photo_url': 'https://s3.uji.example/nota-1.jpg',
+          'receipt_photo_urls': [
+            'https://s3.uji.example/nota-1.jpg',
+            'https://s3.uji.example/nota-2.jpg',
+          ],
+          'rejection_note': 'Nota buram',
+          'transfer': {
+            'transfer_date': '2030-01-05',
+            'transfer_amount': 54500,
+            'proof_url': 'https://s3.uji.example/bukti.png',
+            'proof_mime': 'image/png',
+          },
+          'timeline': [
+            {
+              'status': 'submitted',
+              'at': '2030-01-02T19:15:00+07:00',
+              'actor_name': 'Driver Uji',
+              'actor_role': 'driver',
+              'note': null,
+            },
+            {
+              'status': 'rejected',
+              'at': '2030-01-03T08:00:00+07:00',
+              'actor_name': 'Approver Uji',
+              'actor_role': 'approver',
+              'note': 'Nota buram',
+            },
+          ],
+        },
+      );
+      await reimburseStore.load();
+      expect(await reimburseStore.loadDetail('RMB-00001'), isNull);
+      final r = reimburseStore.byId('RMB-00001')!;
+      expect(reimburseStore.isDetailed(r.id), isTrue);
+      expect(r.draft.description, 'Makan siang uji');
+      expect(r.draft.receiptPhotos, [
+        'https://s3.uji.example/nota-1.jpg',
+        'https://s3.uji.example/nota-2.jpg',
+      ]);
+      expect(r.transfer?.proofMime, 'image/png');
+      expect(r.timeline.map((e) => e.actor), [driverActor, 'Approver Uji']);
+      expect(rejectionNote(r), 'Nota buram');
+      expect(r.transfer?.amount, 54500);
+    });
+
+    test(
+      'ajukan: multipart (foto + kode kategori), lalu daftar dimuat ulang',
+      () async {
+        final photo = File('${Directory.systemTemp.path}/nota-uji.jpg')
+          ..writeAsBytesSync([1, 2, 3]);
+        final photo2 = File('${Directory.systemTemp.path}/nota-uji-2.jpg')
+          ..writeAsBytesSync([4, 5]);
+        addTearDown(photo.deleteSync);
+        addTearDown(photo2.deleteSync);
+        api.overrides['/app/reimbursements'] = (form) => form == null
+            ? (
+                status: 200,
+                body: {
+                  'items': [summary()],
+                  'page': 1,
+                  'total': 1,
+                },
+              )
+            : (status: 201, body: summary());
+        final number = await reimburseStore.submit((
+          date: DateTime(2030, 1, 2),
+          category: 'CAT-UJI',
+          categoryLabel: 'Makan Uji',
+          amount: 54500,
+          description: 'Makan siang uji',
+          tripNumber: null,
+          receiptPhotos: [photo.path, photo2.path],
+        ));
+        expect(number, 'RMB-203001-0001');
+        final post = api.calls.firstWhere(
+          (c) => c.$1 == 'POST' && c.$2 == '/app/reimbursements',
+        );
+        final f = post.$3! as Multipart;
+        expect(f.fields, {
+          'expense_date': '2030-01-02',
+          'category': 'CAT-UJI',
+          'amount': '54500',
+          'description': 'Makan siang uji',
+        });
+        expect(f.files, [
+          ('receipt_photo', photo.path),
+          ('receipt_photo', photo2.path),
+        ]);
+        expect(reimburseStore.items, hasLength(1));
+      },
+    );
+
+    test(
+      'ajukan ulang tanpa foto baru: nota lama (URL) tidak dikirim',
+      () async {
+        api.overrides['/app/reimbursements/RMB-00001/resubmit'] = (_) =>
+            (status: 200, body: {...summary(), 'timeline': <Object?>[]});
+        await reimburseStore.resubmit('RMB-00001', (
+          date: DateTime(2030, 1, 2),
+          category: 'CAT-UJI',
+          categoryLabel: 'Makan Uji',
+          amount: 54500,
+          description: 'Diperbaiki',
+          tripNumber: 'TRP-UJI-0001',
+          receiptPhotos: const ['https://s3.uji.example/nota.jpg'],
+        ));
+        final f = api.calls.last.$3! as Multipart;
+        expect(f.files, isEmpty);
+        expect(f.fields['trip_number'], 'TRP-UJI-0001');
+      },
+    );
+
+    test('kategori form dari /app/reference saat login', () async {
+      await appData.load();
+      expect(appData.reimburseCategoryList, [('CAT-TOL', 'Tol')]);
     });
   });
 }

@@ -15,12 +15,12 @@ Pemilik project 2026-12-08: dipasang **bertahap**, mulai dari login. Endpoint la
 | Profil | `GET /app/me` | **Terpasang** (2026-12-17): nama/PN/email dari sesi, nomor HP di S18 |
 | Kendaraan | `GET /app/me/vehicle` | **Terpasang** (2026-12-17): S19, kartu Akun, info S08; 404 = "Tanpa kendaraan"; foto masih placeholder |
 | Ringkasan Beranda | `GET /app/me/summary/today` | dummy |
-| Referensi | `GET /app/reference` | **Terpasang** (2026-12-17): jam operasional (Beranda, S04), target trip harian, alasan batal (S07), kategori laporan (S08). Kategori reimburse belum (form masih 4 kategori tetap) |
+| Referensi | `GET /app/reference` | **Terpasang** (2026-12-17): jam operasional (Beranda, S04), target trip harian, alasan batal (S07), kategori laporan (S08). Kategori reimburse: form S15 (2026-12-24) |
 | Absensi | `/app/attendance/*` | **Terpasang** (2026-12-24): status hari ini + riwayat (Time Log); clock-in/out multipart (selfie ≤1 MB, lokasi GPS opsional). Waktu = jam server, "berhasil" setelah 201. Lengkap/Tidak Lengkap memakai jam tutup `/app/reference` |
-| Trip | `/app/trips/*` | **Terpasang** (2026-12-24): jadwal hari ini, riwayat, start, cancel, tambah tujuan, tiba, end, lapor kendala, trip Tipe A. Trip `on_trip` di server dipulihkan saat app dibuka. Tanpa sesi (tes): data contoh + SQLite. Belum: tombol "Penumpang dijemput" masih lokal (`docs/BE_QUESTIONS_PICKUP.md`), riwayat hanya 100 terbaru (tanpa paginasi) |
+| Trip | `/app/trips/*` | **Terpasang** (2026-12-24): jadwal hari ini, riwayat, start, cancel, tambah tujuan, tiba, end, lapor kendala, trip Tipe A. Trip `on_trip` di server dipulihkan saat app dibuka. Tanpa sesi (tes): data contoh + SQLite. Belum: tombol "Penumpang dijemput" masih lokal (`docs/BE_QUESTIONS_PICKUP.md`), riwayat semua halaman (100/halaman, maks. 2.000) |
 | Posisi GPS | `POST /app/trips/{number}/positions` | **Terpasang** (2026-12-24): dikirim tiap 5 mnt, gagal = antre di memori. GPS dibaca tiap 3 dtk hanya saat layar trip tampil, selebihnya tiap 5 mnt (2026-12-17) |
 | Peta | `/app/geo/search`, `/app/geo/reverse`, `/app/geo/route` | **Terpasang** (2026-12-17); app tidak lagi memanggil Nominatim/OSRM publik |
-| Reimburse | `/app/reimbursements/*` | dummy (SQLite demo) |
+| Reimburse | `/app/reimbursements/*` | **Terpasang** (2026-12-24): daftar (semua halaman), detail saat dibuka (timeline, nota, transfer), ajukan + ajukan ulang (multipart, 1–5 foto nota ≤1 MB, field `receipt_photo` berulang; ajukan ulang tanpa foto baru = nota lama). Kategori dari `/app/reference` (CAT-*). Ringkasan dihitung di HP dari daftar (`/summary` belum dipakai). Bukti transfer (diunggah Finance di web): gambar tampil di detail, PDF dibuka lewat app HP |
 | Bantuan | `GET /app/support` | **Terpasang** (2026-12-17): FAQ S20; kontak S21 (kosong = "Kontak support belum tersedia") |
 
 ## Login

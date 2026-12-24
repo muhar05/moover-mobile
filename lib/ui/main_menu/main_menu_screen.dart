@@ -103,11 +103,16 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
       body: IndexedStack(
         index: _index,
         children: [
-          const _HomeTab(),
-          const _TripTab(),
-          const _ReimburseTab(),
-          // Akun ikut data API (kendaraan, kontak, FAQ).
-          ListenableBuilder(listenable: appData, builder: _account),
+          for (final (i, tab) in <Widget>[
+            const _HomeTab(),
+            const _TripTab(),
+            const _ReimburseTab(),
+            // Akun ikut data API (kendaraan, kontak, FAQ).
+            ListenableBuilder(listenable: appData, builder: _account),
+          ].indexed)
+            // Tab tersembunyi tidak beranimasi (maskot, skeleton): hemat
+            // baterai.
+            TickerMode(enabled: i == _index, child: tab),
         ],
       ),
       bottomNavigationBar: Column(
@@ -405,8 +410,8 @@ class _ReimburseItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MooverReimburseItem(
     number: item.number,
-    category: item.draft.category.label,
-    icon: item.draft.category.icon,
+    category: item.draft.categoryLabel,
+    icon: categoryIcon(item.draft.categoryLabel),
     amount: formatRupiah(item.draft.amount),
     date: shortDate(item.draft.date),
     status: item.status.label,

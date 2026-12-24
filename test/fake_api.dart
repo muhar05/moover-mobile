@@ -73,6 +73,9 @@ class FakeApi {
   final calls = <Call>[];
   bool offline = false;
 
+  /// URI lengkap panggilan terakhir (query page/page_size).
+  String? lastUri;
+
   /// Respons khusus per path; null = perilaku bawaan.
   final overrides = <String, ApiResponse Function(Object? json)>{};
 
@@ -85,6 +88,7 @@ class FakeApi {
   }) async {
     final path = uri.path.replaceFirst('/api/v1', '');
     calls.add((method, path, json ?? form, token));
+    lastUri = uri.toString();
     if (offline) throw Exception('SocketException: tidak ada jaringan');
     if (overrides[path] case final o?) return o(json ?? form);
     switch (path) {
@@ -131,6 +135,19 @@ class FakeApi {
         return (status: 200, body: fakeReferenceJson);
       case '/app/support':
         return (status: 200, body: fakeSupportJson);
+      // Akun uji tanpa data (bentuk = server 2026-12-24).
+      case '/app/attendance/today':
+        return (
+          status: 200,
+          body: {'date': '2030-01-02', 'clock_in': null, 'clock_out': null},
+        );
+      case '/app/trips/today':
+        return (status: 200, body: <Object?>[]);
+      case '/app/attendance' || '/app/trips' || '/app/reimbursements':
+        return (
+          status: 200,
+          body: {'items': <Object?>[], 'page': 1, 'page_size': 100, 'total': 0},
+        );
     }
     return err(404, 'NOT_FOUND', 'Tidak ditemukan.');
   }

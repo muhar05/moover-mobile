@@ -3,6 +3,7 @@ import 'package:flutter/material.dart' show IconData;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../main_menu/mock_data.dart';
+import '../reimburse/reimburse_store.dart' show ReimburseCategory;
 import '../trip/trip_detail_screen.dart' show cancelReasons;
 import 'session.dart';
 
@@ -88,6 +89,18 @@ class AppData extends ChangeNotifier {
 
   List<String> get cancelReasonList =>
       _strings(_reference?['cancel_reasons']) ?? cancelReasons;
+
+  /// Kategori reimburse (kode, label). Login: /app/reference (CAT-*);
+  /// tanpa sesi / belum dimuat: 4 kategori demo.
+  List<(String, String)> get reimburseCategoryList =>
+      switch (_reference?['reimbursement_categories']) {
+        final List l when l.isNotEmpty => [
+          for (final c in l)
+            if (c case {'code': final String code, 'label': final String label})
+              (code, label),
+        ],
+        _ => [for (final c in ReimburseCategory.values) (c.name, c.label)],
+      };
 
   List<String> get reportCategoryList =>
       _strings(_reference?['report_categories']) ?? reportCategories;

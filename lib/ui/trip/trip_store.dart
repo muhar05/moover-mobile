@@ -397,13 +397,11 @@ Future<void> loadServerTrips() async {
   try {
     final [today, history] = await Future.wait([
       session.authed('GET', '/app/trips/today'),
-      session.authed('GET', '/app/trips?page_size=100'),
+      session.allPages('/app/trips'), // riwayat lengkap untuk cari/filter
     ]);
     serverTrips.value = (
       today: [for (final j in today! as List) applyTrip(_map(j))],
-      history: [
-        for (final j in (history! as Map)['items'] as List) applyTrip(_map(j)),
-      ],
+      history: [for (final j in history! as List) applyTrip(_map(j))],
     );
   } on ApiException catch (e) {
     debugPrint('Trip belum dimuat: ${e.code}');

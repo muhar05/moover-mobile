@@ -76,7 +76,7 @@ Future<void> punch({
           'lng': '${point.longitude}',
         },
       },
-      files: {'photo': photoPath},
+      files: [('photo', photoPath)],
     ),
   );
   applyAttendanceDay(j);

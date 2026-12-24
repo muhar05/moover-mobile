@@ -5,13 +5,14 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../core/themes/theme.dart';
+import '../login/session.dart';
 
-/// Tipe + SQLite reimburse (KAK §5.1.15–16, §6.4, §6.7; pemilik project
-/// 2026-10-14). Usulan data backend: docs/REIMBURSE_DATA.md.
-/// ponytail: tanpa sinkronisasi; ganti [ReimburseStore] dengan klien API
-/// saat U20–U24 Terverifikasi (offline: Q-T5).
+/// Tipe reimburse (KAK §5.1.15–16, §6.4, §6.7). Login: API
+/// /app/reimbursements (pemilik project 2026-12-24, staging); tanpa sesi
+/// (tes/demo): SQLite perangkat (2026-10-14, docs/REIMBURSE_DATA.md).
 
-/// Kategori KAK §5.1.15. Nilai DB = [name].
+/// Kategori demo KAK §5.1.15 (tanpa sesi). Kode DB = [name]. Login:
+/// kategori dari /app/reference (kode CAT-*, bisa bertambah).
 enum ReimburseCategory {
   // Lucide tidak punya ikon tol: karcis (pemilik project 2026-10-11).
   toll('Tol', LucideIcons.ticket),
@@ -44,20 +45,43 @@ typedef TimelineEntry = ({
   String? note,
 });
 
-/// Bukti transfer saat Dibayar (KAK §5.6.2); [proof] null = contoh.
-typedef Transfer = ({DateTime date, int amount, String? proof});
+/// Bukti transfer saat Dibayar (KAK §5.6.2), diunggah Finance di web.
+/// [proof] URL presigned 15 mnt, null = contoh; [proofMime] image/* / PDF.
+typedef Transfer = ({
+  DateTime date,
+  int amount,
+  String? proof,
+  String? proofMime,
+});
+
+/// Batas server: 1–5 foto nota, masing-masing ≤1 MB.
+const maxReceiptPhotos = 5;
+const maxReceiptBytes = 1024 * 1024;
+
+/// Ikon kategori dari labelnya; kategori baru dari server = nota.
+IconData categoryIcon(String label) =>
+    ReimburseCategory.values
+        .where((c) => c.label.toLowerCase() == label.toLowerCase())
+        .firstOrNull
+        ?.icon ??
+    LucideIcons.receipt;
 
 typedef ReimburseDraft = ({
   DateTime date,
-  ReimburseCategory category,
+  // Kode kategori: demo = [ReimburseCategory.name], server = CAT-*.
+  String category,
+  String categoryLabel,
   int amount,
   String description,
   String? tripNumber,
-  String? receiptPhoto,
+  // Path file HP (baru difoto / demo) atau URL server (presigned 15 mnt).
+  // Kosong = simulasi (demo) / belum ada.
+  List<String> receiptPhotos,
 });
 
 typedef Reimbursement = ({
-  int id,
+  // Server: "RMB-00158"; demo: id SQLite sebagai teks.
+  String id,
   // Format mock web (Belum terverifikasi); server yang menerbitkan.
   String number,
   ReimburseDraft draft,
@@ -90,7 +114,24 @@ class ReimburseStore extends ChangeNotifier {
   List<Reimbursement>? items;
   bool failed = false;
 
-  Reimbursement? byId(int id) => items?.where((r) => r.id == id).firstOrNull;
+  /// Login: data dari server.
+  bool get _server => session.driver != null;
+
+  /// Server: daftar hanya ringkasan; id yang rinciannya sudah dimuat.
+  final _detailed = <String>{};
+
+  Reimbursement? byId(String id) => items?.where((r) => r.id == id).firstOrNull;
+
+  /// Rincian (keterangan, timeline, nota, transfer) sudah ada.
+  bool isDetailed(String id) => !_server || _detailed.contains(id);
+
+  /// Logout: akun berikutnya tidak melihat data akun ini.
+  void clear() {
+    items = null;
+    failed = false;
+    _detailed.clear();
+    notifyListeners();
+  }
 
   Future<Database> _open() async => _db ??= await openDatabase(
     reimburseDbPath,
@@ -107,6 +148,17 @@ class ReimburseStore extends ChangeNotifier {
   Future<void> load() async {
     failed = false;
     notifyListeners();
+    if (_server) {
+      try {
+        items = await _loadServer();
+        _detailed.clear();
+      } on Exception catch (e) {
+        debugPrint('Reimburse belum dimuat: $e');
+        failed = true;
+      }
+      notifyListeners();
+      return;
+    }
     try {
       final db = await _open();
       final rows = await db.query(
@@ -133,8 +185,44 @@ class ReimburseStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Simpan pengajuan baru (status Diajukan); kembalikan nomornya.
+  /// GET /app/reimbursements semua halaman (ringkasan & filter di HP).
+  Future<List<Reimbursement>> _loadServer() async => [
+    for (final r in await session.allPages('/app/reimbursements'))
+      reimbursementFromApi(_map(r)),
+  ];
+
+  /// GET /app/reimbursements/{id}: rincian ke [items]. Gagal = pesan.
+  Future<String?> loadDetail(String id) async {
+    if (!_server) return null;
+    try {
+      final r = reimbursementFromApi(
+        _map(await session.authed('GET', '/app/reimbursements/$id')),
+      );
+      _detailed.add(id);
+      _replace(r);
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    }
+  }
+
+  void _replace(Reimbursement r) {
+    items = [for (final x in items ?? <Reimbursement>[]) x.id == r.id ? r : x];
+    notifyListeners();
+  }
+
+  /// Simpan pengajuan baru (status Diajukan); kembalikan nomornya. Server:
+  /// multipart, gagal = [ApiException] dengan pesan siap tampil.
   Future<String> submit(ReimburseDraft d) async {
+    if (_server) {
+      final j = await session.authed(
+        'POST',
+        '/app/reimbursements',
+        form: _form(d),
+      );
+      await load();
+      return _map(j)['number']! as String;
+    }
     final db = await _open();
     final month = '${d.date.year}${d.date.month.toString().padLeft(2, '0')}';
     final number = await db.transaction((tx) async {
@@ -158,18 +246,29 @@ class ReimburseStore extends ChangeNotifier {
   }
 
   /// Ajukan ulang yang Ditolak (KAK §6.4); timeline penolakan tetap.
-  Future<void> resubmit(int id, ReimburseDraft d) async {
+  /// Server: foto opsional (tidak difoto ulang = nota lama).
+  Future<void> resubmit(String id, ReimburseDraft d) async {
+    if (_server) {
+      final j = await session.authed(
+        'POST',
+        '/app/reimbursements/$id/resubmit',
+        form: _form(d),
+      );
+      _detailed.add(id);
+      _replace(reimbursementFromApi(_map(j)));
+      return;
+    }
     final db = await _open();
     await db.transaction((tx) async {
       await tx.update(
         'reimbursement',
         {..._draftRow(d), 'status': ReimburseStatus.submitted.name},
         where: 'id = ?',
-        whereArgs: [id],
+        whereArgs: [int.parse(id)],
       );
       await _step(
         tx,
-        id,
+        int.parse(id),
         ReimburseStatus.submitted,
         DateTime.now(),
         'Diajukan ulang setelah diperbaiki.',
@@ -184,15 +283,20 @@ class ReimburseStore extends ChangeNotifier {
     _db = null;
     items = null;
     failed = false;
+    _detailed.clear();
   }
 }
 
 final reimburseStore = ReimburseStore();
 
+/// Folder salinan foto nota; null = folder DB. Tes menggantinya.
+@visibleForTesting
+String? receiptDir;
+
 /// Folder foto nota (folder DB, tetap ada saat cache dibersihkan).
 /// ponytail: tanpa path_provider; file lama tidak dihapus. Upload: Q-T1.
 Future<String> keepReceiptPhoto(String tempPath) async {
-  final dir = await getDatabasesPath();
+  final dir = receiptDir ?? await getDatabasesPath();
   final file = await File(tempPath)
       .copy('$dir/nota_${DateTime.now().microsecondsSinceEpoch}.jpg');
   return file.path;
@@ -231,11 +335,12 @@ CREATE TABLE reimbursement_timeline (
 
 Map<String, Object?> _draftRow(ReimburseDraft d) => {
   'expense_date': _day(d.date),
-  'category': d.category.name,
+  'category': d.category,
   'amount': d.amount,
   'description': d.description,
   'trip_number': d.tripNumber,
-  'receipt_photo': d.receiptPhoto,
+  // ponytail: demo menyimpan banyak path dipisah baris baru di satu kolom.
+  'receipt_photo': d.receiptPhotos.isEmpty ? null : d.receiptPhotos.join('\n'),
 };
 
 Future<void> _step(
@@ -255,16 +360,18 @@ Future<void> _step(
 
 Reimbursement _fromRow(Map<String, Object?> r, List<TimelineEntry> timeline) {
   final transferDate = r['transfer_date'] as String?;
+  final category = ReimburseCategory.values.byName(r['category']! as String);
   return (
-    id: r['id']! as int,
+    id: '${r['id']}',
     number: r['number']! as String,
     draft: (
       date: DateTime.parse(r['expense_date']! as String),
-      category: ReimburseCategory.values.byName(r['category']! as String),
+      category: category.name,
+      categoryLabel: category.label,
       amount: r['amount']! as int,
       description: r['description']! as String,
       tripNumber: r['trip_number'] as String?,
-      receiptPhoto: r['receipt_photo'] as String?,
+      receiptPhotos: [...?(r['receipt_photo'] as String?)?.split('\n')],
     ),
     status: ReimburseStatus.values.byName(r['status']! as String),
     timeline: timeline,
@@ -274,9 +381,72 @@ Reimbursement _fromRow(Map<String, Object?> r, List<TimelineEntry> timeline) {
             date: DateTime.parse(transferDate),
             amount: r['transfer_amount']! as int,
             proof: r['transfer_proof'] as String?,
+            proofMime: null,
           ),
   );
 }
+
+Map<String, Object?> _map(Object? j) => (j! as Map).cast<String, Object?>();
+
+/// Isian multipart server. Foto hanya bila file HP (bukan URL nota lama).
+Multipart _form(ReimburseDraft d) => (
+  fields: {
+    'expense_date': _day(d.date),
+    'category': d.category,
+    'amount': '${d.amount}',
+    'description': d.description,
+    'trip_number': ?d.tripNumber,
+  },
+  files: [
+    for (final p in d.receiptPhotos)
+      if (!p.startsWith('http')) ('receipt_photo', p),
+  ],
+);
+
+DateTime _at(Object? v) => DateTime.parse(v! as String).toLocal();
+
+/// `MReimbursementSummary` / `MReimbursement` → [Reimbursement]. Ringkasan
+/// tanpa keterangan/timeline (dimuat lewat [ReimburseStore.loadDetail]).
+@visibleForTesting
+Reimbursement reimbursementFromApi(Map<String, Object?> j) => (
+  id: j['id']! as String,
+  number: j['number']! as String,
+  draft: (
+    date: DateTime.parse(j['expense_date']! as String),
+    category: j['category']! as String,
+    categoryLabel: (j['category_label'] as String?) ?? '${j['category']}',
+    amount: (j['amount']! as num).toInt(),
+    description: (j['description'] as String?) ?? '',
+    tripNumber: j['trip_number'] as String?,
+    receiptPhotos: switch (j['receipt_photo_urls']) {
+      final List urls when urls.isNotEmpty => [for (final u in urls) '$u'],
+      _ => [?j['receipt_photo_url'] as String?],
+    },
+  ),
+  status: ReimburseStatus.values.byName(j['status']! as String),
+  timeline: [
+    for (final e in (j['timeline'] as List?) ?? const [])
+      if (e case {'status': final String status, 'at': final String at})
+        (
+          status: ReimburseStatus.values.byName(status),
+          at: _at(at),
+          // Driver = "Anda (driver)", seperti data perangkat.
+          actor: e['actor_role'] == 'driver'
+              ? driverActor
+              : (e['actor_name'] as String?) ?? '-',
+          note: e['note'] as String?,
+        ),
+  ],
+  transfer: switch (j['transfer']) {
+    {'transfer_date': final String date, 'transfer_amount': final num amt} => (
+      date: DateTime.parse(date),
+      amount: amt.toInt(),
+      proof: (j['transfer'] as Map)['proof_url'] as String?,
+      proofMime: (j['transfer'] as Map)['proof_mime'] as String?,
+    ),
+    _ => null,
+  },
+);
 
 /// MOCK/DEMO: contoh awal satu per status; pelaku fiktif (peran KAK).
 Future<void> _seed(Database db) async {

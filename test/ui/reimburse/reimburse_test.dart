@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moover/ui/core/themes/theme.dart';
@@ -5,6 +7,8 @@ import 'package:moover/ui/core/widgets/widgets.dart';
 import 'package:moover/ui/reimburse/reimburse_detail_screen.dart';
 import 'package:moover/ui/reimburse/reimburse_form_screen.dart';
 import 'package:moover/ui/reimburse/reimburse_store.dart';
+
+import 'package:moover/ui/support/support_screen.dart' show openExternal;
 
 import '../core/design_system_test.dart' show contrast;
 import '../trip/trip_flow_test.dart' show app, tap;
@@ -124,9 +128,7 @@ void main() {
     // Ketuk kotak pilihan (teks petunjuk tidak menerima ketukan).
     await tap(
       tester,
-      find.byWidgetPredicate(
-        (w) => w is DropdownButtonFormField<ReimburseCategory>,
-      ),
+      find.byWidgetPredicate((w) => w is DropdownButtonFormField<String>),
     );
     await tap(tester, find.text('BBM').last);
     Finder labeled(String label) => find.descendant(
@@ -156,7 +158,7 @@ void main() {
     await reimburseStore.load();
     final saved = reimburseStore.items!.firstWhere((r) => r.number == number);
     expect(saved.draft.amount, 15000);
-    expect(saved.draft.category, ReimburseCategory.fuel);
+    expect(saved.draft.category, ReimburseCategory.fuel.name);
     expect(saved.status, ReimburseStatus.submitted);
     expect(saved.timeline.single.actor, driverActor);
   });
@@ -288,13 +290,143 @@ void main() {
     await reimburseStore.load(); // buat DB + seed
     final bad = (
       date: DateTime(2026, 10, 9),
-      category: ReimburseCategory.toll,
+      category: ReimburseCategory.toll.name,
+      categoryLabel: ReimburseCategory.toll.label,
       amount: 0,
       description: 'x',
       tripNumber: null,
-      receiptPhoto: null,
+      receiptPhotos: const <String>[],
     );
     // CHECK (amount > 0).
     await expectLater(reimburseStore.submit(bad), throwsA(anything));
+  });
+
+  group('foto nota 1–5 + bukti transfer (2026-12-24)', () {
+    late Directory dir;
+    setUp(() {
+      dir = Directory.systemTemp.createTempSync('nota_uji');
+      receiptDir = dir.path;
+    });
+    tearDown(() {
+      takeReceiptPhoto = () async => null;
+      receiptDir = null;
+      dir.deleteSync(recursive: true);
+    });
+
+    /// Kamera palsu: file baru [bytes] byte tiap jepretan.
+    void camera({int bytes = 100}) {
+      var n = 0;
+      takeReceiptPhoto = () async {
+        final f = File('${dir.path}/foto_${n++}.jpg')
+          ..writeAsBytesSync(List.filled(bytes, 1));
+        return f.path;
+      };
+    }
+
+    /// Ketuk lalu tunggu IO asli (ukuran file + salin) sampai [done].
+    Future<void> shoot(
+      WidgetTester tester,
+      String label,
+      bool Function() done,
+    ) async {
+      await tester.tap(find.text(label));
+      for (var i = 0; i < 100 && !done(); i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+    }
+
+    int photos() => find.byType(ReceiptPhoto).evaluate().length;
+
+    Future<void> openForm(WidgetTester tester) async {
+      await tester.pumpWidget(app(home: const ReimburseFormScreen()));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('tambah sampai 5 foto, hapus satu, lalu tambah lagi', (
+      tester,
+    ) async {
+      camera();
+      await openForm(tester);
+      await shoot(tester, 'Ambil foto nota', () => photos() == 1);
+      for (var i = 1; i < maxReceiptPhotos; i++) {
+        await shoot(
+          tester,
+          'Tambah foto ($i/$maxReceiptPhotos)',
+          () => photos() == i + 1,
+        );
+      }
+      expect(find.byType(ReceiptPhoto), findsNWidgets(5));
+      expect(find.textContaining('Tambah foto'), findsNothing);
+      expect(find.text('Maksimal 5 foto nota.'), findsOneWidget);
+
+      await tap(tester, find.byTooltip('Hapus foto nota 2'));
+      expect(find.byType(ReceiptPhoto), findsNWidgets(4));
+      expect(find.text('Tambah foto (4/5)'), findsOneWidget);
+    });
+
+    testWidgets('foto >1 MB ditolak di HP, tidak masuk daftar', (tester) async {
+      camera(bytes: maxReceiptBytes + 1);
+      await openForm(tester);
+      await shoot(
+        tester,
+        'Ambil foto nota',
+        () => find.textContaining('lebih dari 1 MB').evaluate().isNotEmpty,
+      );
+      expect(
+        find.text('Ukuran foto lebih dari 1 MB. Foto ulang.'),
+        findsOneWidget,
+      );
+      expect(find.byType(ReceiptPhoto), findsNothing);
+    });
+
+    testWidgets('bukti transfer gambar: tampil + tombol buka; PDF: tombol', (
+      tester,
+    ) async {
+      final opened = <Uri>[];
+      openExternal = (u) async {
+        opened.add(u);
+        return true;
+      };
+      addTearDown(() => openExternal = (_) async => false);
+      Reimbursement paid(String mime) => (
+        id: 'RMB-UJI',
+        number: 'RMB-203001-0009',
+        draft: (
+          date: DateTime(2030, 1, 2),
+          category: 'CAT-UJI',
+          categoryLabel: 'Uji',
+          amount: 1000,
+          description: 'Uji bukti',
+          tripNumber: null,
+          receiptPhotos: const <String>[],
+        ),
+        status: ReimburseStatus.paid,
+        timeline: const [],
+        transfer: (
+          date: DateTime(2030, 1, 5),
+          amount: 1000,
+          proof: 'https://s3.uji.example/bukti',
+          proofMime: mime,
+        ),
+      );
+      reimburseStore.items = [paid('image/png')];
+      await tester.pumpWidget(
+        app(home: const ReimburseDetailScreen(id: 'RMB-UJI')),
+      );
+      await tester.pump();
+      expect(find.byType(Image), findsOneWidget, reason: 'gambar bukti');
+      await tap(tester, find.text('Buka ukuran penuh'));
+      expect(opened, [Uri.parse('https://s3.uji.example/bukti')]);
+
+      reimburseStore.items = [paid('application/pdf')];
+      reimburseStore.notifyListeners();
+      await tester.pump();
+      expect(find.byType(Image), findsNothing, reason: 'PDF: tanpa gambar');
+      await tap(tester, find.text('Buka bukti transfer'));
+      expect(opened, hasLength(2));
+    });
   });
 }

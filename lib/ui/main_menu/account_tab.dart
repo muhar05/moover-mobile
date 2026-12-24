@@ -140,6 +140,7 @@ class _AccountTab extends StatelessWidget {
     clockIn.value = clockOut.value = null;
     serverTimeLogs.value = null;
     appData.clear();
+    reimburseStore.clear();
     nav.pushAndRemoveUntil(
       MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
       (_) => false,

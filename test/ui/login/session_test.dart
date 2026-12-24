@@ -161,7 +161,7 @@ void main() {
         'POST',
         Uri.parse('http://127.0.0.1:${server.port}/x'),
         token: 'tkn',
-        form: (fields: {'lat': '-6.2'}, files: {'photo': photo.path}),
+        form: (fields: {'lat': '-6.2'}, files: [('photo', photo.path)]),
       );
       expect(res.status, 201);
       expect(type, 'multipart/form-data');

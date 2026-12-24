@@ -341,12 +341,12 @@ void main() {
             as Map;
     for (final r in items) {
       final api = details[r.number]['value'] as Map;
-      expect(api['id'], r.id, reason: r.number);
+      expect('${api['id']}', r.id, reason: r.number);
       expect(
         api['expense_date'],
         r.draft.date.toIso8601String().substring(0, 10),
       );
-      expect(api['category'], r.draft.category.name);
+      expect(api['category'], r.draft.category);
       expect(api['amount'], r.draft.amount);
       expect(api['description'], r.draft.description);
       expect(api['trip_number'], r.draft.tripNumber);

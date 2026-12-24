@@ -4,6 +4,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../core/themes/theme.dart';
 import '../core/widgets/spread.dart';
 import '../core/widgets/widgets.dart';
+import '../login/session.dart' show session;
+import '../support/support_screen.dart' show openExternal;
 import '../main_menu/main_menu_screen.dart' show formatDate;
 import '../time_log/time_log_screen.dart' show formatHm;
 import 'reimburse_form_screen.dart';
@@ -12,7 +14,8 @@ import 'reimburse_store.dart';
 /// Format D4 tanpa hari: "8 Okt 2026".
 String shortDate(DateTime d) => formatDate(d).split(', ').last;
 
-/// Buka S15; setelah tersimpan beri tahu tanpa "berhasil" (D10).
+/// Buka S15. Server: setelah diterima ("terkirim"); demo: tanpa "berhasil"
+/// (D10), disimpan di perangkat.
 Future<void> openReimburseForm(
   BuildContext context, {
   Reimbursement? resubmit,
@@ -22,12 +25,17 @@ Future<void> openReimburseForm(
     MaterialPageRoute(builder: (_) => ReimburseFormScreen(resubmit: resubmit)),
   );
   if (number == null) return;
+  final server = session.driver != null;
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
         content: Text(
-          number.isEmpty
+          server
+              ? number.isEmpty
+                    ? 'Pengajuan ulang terkirim.'
+                    : '$number terkirim.'
+              : number.isEmpty
               ? 'Pengajuan ulang disimpan di perangkat (belum dikirim ke '
                     'server).'
               : '$number disimpan di perangkat (belum dikirim ke server).',
@@ -36,19 +44,45 @@ Future<void> openReimburseForm(
     );
 }
 
-/// S16 Detail & Timeline Reimburse (KAK §5.1.16, §6.4). Usulan aktif;
-/// SQLite perangkat (pemilik project 2026-10-14). Notifikasi status: Q-T2.
-/// ponytail: bukti transfer tanpa file; buka bukti saat U22 Terverifikasi.
-class ReimburseDetailScreen extends StatelessWidget {
+/// S16 Detail & Timeline Reimburse (KAK §5.1.16, §6.4). Usulan aktif.
+/// Login: rincian dari GET /app/reimbursements/{id} saat dibuka; tanpa sesi:
+/// SQLite perangkat. Notifikasi status: Q-T2. ponytail: bukti transfer
+/// hanya "Terlampir", file belum bisa dibuka.
+class ReimburseDetailScreen extends StatefulWidget {
   const ReimburseDetailScreen({super.key, required this.id});
 
-  final int id;
+  final String id;
+
+  @override
+  State<ReimburseDetailScreen> createState() => _ReimburseDetailScreenState();
+}
+
+class _ReimburseDetailScreenState extends State<ReimburseDetailScreen> {
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _error = null);
+    final error = await reimburseStore.loadDetail(widget.id);
+    if (mounted) setState(() => _error = error);
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: reimburseStore,
-    builder: (context, _) => switch (reimburseStore.byId(id)) {
-      final r? => _build(context, r),
+    builder: (context, _) => switch (reimburseStore.byId(widget.id)) {
+      final r? when reimburseStore.isDetailed(r.id) => _build(context, r),
+      final r? => Scaffold(
+        appBar: AppBar(title: Text(r.number)),
+        body: _error == null
+            ? const Center(child: MooverMascot(mood: MascotMood.loading))
+            : ErrorView(message: _error!, onRetry: _load),
+      ),
       null => const Scaffold(
         body: EmptyView(
           mood: MascotMood.confused,
@@ -117,7 +151,7 @@ class ReimburseDetailScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       spacing: MooverSpace.xs,
                       children: [
-                        Text(d.category.label, style: muted),
+                        Text(d.categoryLabel, style: muted),
                         Text(
                           formatRupiah(d.amount),
                           style: textTheme.headlineMedium?.copyWith(
@@ -148,7 +182,11 @@ class ReimburseDetailScreen extends StatelessWidget {
           const SizedBox(height: MooverSpace.xl),
           const MooverSectionHeader('Foto nota'),
           const SizedBox(height: MooverSpace.md),
-          ReceiptPhoto(d.receiptPhoto),
+          if (d.receiptPhotos.isEmpty) const ReceiptPhoto(null),
+          for (final (i, p) in d.receiptPhotos.indexed) ...[
+            if (i > 0) const SizedBox(height: MooverSpace.sm),
+            ReceiptPhoto(p),
+          ],
           if (r.transfer case final t?) ...[
             const SizedBox(height: MooverSpace.xl),
             const MooverSectionHeader('Bukti transfer'),
@@ -162,10 +200,22 @@ class ReimburseDetailScreen extends StatelessWidget {
                   children: [
                     row('Tanggal transfer', shortDate(t.date)),
                     row('Nominal transfer', formatRupiah(t.amount)),
-                    row(
-                      'Bukti',
-                      t.proof == null ? 'Contoh (tanpa file)' : 'Terlampir',
-                    ),
+                    if (t.proof == null)
+                      row('Bukti', 'Contoh (tanpa file)')
+                    else ...[
+                      // Gambar tampil langsung; PDF/lainnya dibuka app HP.
+                      if ((t.proofMime ?? '').startsWith('image/'))
+                        ReceiptPhoto(t.proof, label: 'Bukti transfer'),
+                      OutlinedButton.icon(
+                        onPressed: () => _openProof(context, t.proof!),
+                        icon: const Icon(LucideIcons.externalLink),
+                        label: Text(
+                          (t.proofMime ?? '').startsWith('image/')
+                              ? 'Buka ukuran penuh'
+                              : 'Buka bukti transfer',
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -204,6 +254,17 @@ class ReimburseDetailScreen extends StatelessWidget {
           : null,
     );
   }
+}
+
+/// Buka bukti transfer di app HP (browser / penampil PDF). Link berlaku
+/// 15 menit: kedaluwarsa = muat ulang detail.
+Future<void> _openProof(BuildContext context, String url) async {
+  if (await openExternal(Uri.parse(url)) || !context.mounted) return;
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      const SnackBar(content: Text('Bukti transfer tidak dapat dibuka.')),
+    );
 }
 
 /// Catatan penolakan (KAK §5.5.2): err di errBg.

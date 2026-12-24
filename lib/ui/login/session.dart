@@ -83,8 +83,12 @@ class ApiException implements Exception {
 
 typedef ApiResponse = ({int status, Object? body});
 
-/// Form multipart (foto absensi): isian teks + file (nama field → path).
-typedef Multipart = ({Map<String, String> fields, Map<String, String> files});
+/// Form multipart: isian teks + file (field, path). Field file boleh
+/// berulang (nota reimburse 1–5 file).
+typedef Multipart = ({
+  Map<String, String> fields,
+  List<(String, String)> files,
+});
 
 /// Satu panggilan HTTP (JSON atau [Multipart]); tes menggantinya.
 typedef HttpCall = Future<ApiResponse> Function(
@@ -197,6 +201,22 @@ class Session extends ChangeNotifier {
       await _renew();
       return _call(method, path, json, token: _access, form: form);
     }
+  }
+
+  /// Semua halaman list `MPage` ([path] tanpa page/page_size), 100 per
+  /// halaman. ponytail: maks. [maxPages] halaman (riwayat difilter di HP);
+  /// lebih dari itu: muat per halaman saat digulir + filter di server.
+  Future<List<Object?>> allPages(String path, {int maxPages = 20}) async {
+    final sep = path.contains('?') ? '&' : '?';
+    final all = <Object?>[];
+    for (var page = 1; page <= maxPages; page++) {
+      final j =
+          await authed('GET', '$path${sep}page=$page&page_size=100') as Map;
+      final items = j['items'] as List;
+      all.addAll(items);
+      if (items.length < 100 || all.length >= (j['total'] as num)) break;
+    }
+    return all;
   }
 
   bool get _expired =>
@@ -344,14 +364,14 @@ Future<void> _writeMultipart(HttpClientRequest req, Multipart form) async {
       '$value\r\n',
     );
   }
-  for (final MapEntry(:key, :value) in form.files.entries) {
-    final name = value.split(Platform.pathSeparator).last;
+  for (final (key, path) in form.files) {
+    final name = path.split(Platform.pathSeparator).last;
     final type = name.toLowerCase().endsWith('.png') ? 'png' : 'jpeg';
     text(
       '--$boundary\r\nContent-Disposition: form-data; name="$key"; '
       'filename="$name"\r\nContent-Type: image/$type\r\n\r\n',
     );
-    req.add(await File(value).readAsBytes());
+    req.add(await File(path).readAsBytes());
     text('\r\n');
   }
   text('--$boundary--\r\n');

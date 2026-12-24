@@ -150,9 +150,10 @@ void setTripStops(Trip t, List<TripStop> stops) {
 }
 
 /// Trip yang penumpangnya sudah dijemput (tombol "Penumpang dijemput",
-/// pemilik project 2026-12-24). ponytail: lokal, tidak disimpan/dikirim;
-/// app ditutup = tombol muncul lagi. Upgrade: status dari server
-/// (docs/BE_QUESTIONS_PICKUP.md).
+/// pemilik project 2026-12-24). Mengikuti pola backend: server hanya tahu
+/// on_trip; penumpang tidak hadir = lapor kendala "Masalah dengan
+/// penumpang". ponytail: lokal, tidak disimpan; app ditutup = tombol muncul
+/// lagi. Upgrade: field/status jemput bila backend menambahkannya.
 final pickedUp = ValueNotifier<Set<String>>({});
 
 void markPickedUp(Trip t) => pickedUp.value = {...pickedUp.value, t.number};

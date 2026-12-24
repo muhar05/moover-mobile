@@ -1204,8 +1204,8 @@ class _LocationBanner extends StatelessWidget {
 
 /// Fase menuju penjemputan (pemilik project 2026-12-24): estimasi tiba di
 /// titik jemput dari GPS + rute jalan, peringatan bila melewati jam jemput,
-/// dan tombol "Penumpang dijemput" (lokal; status server Belum ditentukan,
-/// docs/BE_QUESTIONS_PICKUP.md).
+/// dan tombol "Penumpang dijemput" (lokal, mengikuti pola backend; tidak
+/// hadir = lapor kendala).
 class _PickupCard extends StatefulWidget {
   const _PickupCard(this.trip, this.pickup);
 

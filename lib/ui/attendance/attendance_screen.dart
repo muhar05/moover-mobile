@@ -510,6 +510,13 @@ class _Photo extends StatelessWidget {
                   File(path),
                   fit: BoxFit.cover,
                   semanticLabel: 'Foto $kind Anda',
+                  // File rusak: ikon, bukan teks galat mentah.
+                  errorBuilder: (_, _, _) => const Icon(
+                    LucideIcons.imageOff,
+                    size: 56,
+                    color: MooverColors.primary,
+                    semanticLabel: 'Foto tidak dapat ditampilkan',
+                  ),
                 ),
         ),
         Positioned(

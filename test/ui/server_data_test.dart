@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:moover/ui/attendance/attendance_api.dart';
+import 'package:moover/ui/core/widgets/widgets.dart';
 import 'package:moover/ui/core/themes/theme.dart';
 import 'package:moover/ui/login/app_data.dart';
 import 'package:moover/ui/login/session.dart';
@@ -14,6 +15,7 @@ import 'package:moover/ui/time_log/time_log_screen.dart';
 import 'package:moover/ui/trip/trip_store.dart';
 
 import '../fake_api.dart';
+import 'attendance/attendance_screen_test.dart' show fakeCamera;
 
 // Absensi + trip dari server (pemilik project 2026-12-24, staging). Bentuk
 // respons = server asli 2026-12-24 (nilai fiktif).
@@ -523,5 +525,60 @@ void main() {
       await appData.load();
       expect(appData.reimburseCategoryList, [('CAT-TOL', 'Tol')]);
     });
+  });
+
+  testWidgets('clock-in diterima server → maskot Berhasil (D10); ditolak → '
+      'pesan server, tanpa berhasil', (tester) async {
+    final photo = File('${Directory.systemTemp.path}/selfie-alur.jpg')
+      ..writeAsBytesSync(List.filled(500, 1));
+    addTearDown(photo.deleteSync);
+    fakeCamera(tester, photo: photo.path);
+    api.overrides['/app/attendance/clock-in'] = (_) =>
+        err(409, 'ALREADY', 'Anda sudah clock-in hari ini.');
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: mooverTheme(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
+        home: const MainMenuScreen(),
+      ),
+    );
+    Future<void> settle() async {
+      for (var i = 0; i < 20; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await tester.tap(find.byTooltip('Clock-in'));
+    await settle();
+    await tester.tap(find.byTooltip('Ambil foto'));
+    await settle();
+    await tester.ensureVisible(find.text('Kirim clock-in'));
+    await tester.pump();
+    await tester.tap(find.text('Kirim clock-in'));
+    await settle();
+    expect(find.text('Anda sudah clock-in hari ini.'), findsOneWidget);
+    expect(find.byType(MooverMascot), findsNothing, reason: 'tanpa berhasil');
+
+    api.overrides['/app/attendance/clock-in'] = (_) => (
+      status: 201,
+      body: {
+        'date': '2030-01-02',
+        'clock_in': punchJson('2030-01-02T07:31:00+07:00'),
+        'clock_out': null,
+      },
+    );
+    await tester.tap(find.text('Kirim clock-in'));
+    await settle();
+    expect(find.text('Clock-in berhasil'), findsOneWidget);
+    expect(
+      tester.widget<MooverMascot>(find.byType(MooverMascot)).mood,
+      MascotMood.success,
+    );
   });
 }

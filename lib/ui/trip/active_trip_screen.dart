@@ -733,7 +733,8 @@ class _EndSheetState extends State<_EndSheet> {
   }
 }
 
-/// S10 QR Feedback (KAK §5.1.7), tanpa "berhasil" (D10).
+/// S10 QR Feedback (KAK §5.1.7). Server: End Trip sudah diterima, maskot
+/// "Berhasil" (D10, 2026-12-24); tanpa sesi: simulasi, tanpa maskot.
 /// ponytail: isi QR = nomor trip (2026-11-02); link feedback, kecerahan,
 /// buka ulang Perlu konfirmasi (Q-B5, Q-T3).
 class QrFeedbackScreen extends StatelessWidget {
@@ -750,6 +751,20 @@ class QrFeedbackScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.all(MooverSpace.screen),
           children: [
+            if (tripsOnServer) ...[
+              const Center(
+                child: MooverMascot(mood: MascotMood.success, size: 96),
+              ),
+              Text(
+                'Trip selesai',
+                textAlign: TextAlign.center,
+                style: textTheme.titleSmall?.copyWith(
+                  color: StatusTone.ok.foreground, // 4,95:1 di latar
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: MooverSpace.sm),
+            ],
             Semantics(
               header: true,
               child: Text(
@@ -811,8 +826,10 @@ class QrFeedbackScreen extends StatelessWidget {
             ),
             const SizedBox(height: MooverSpace.lg),
             Text(
-              'Trip diakhiri di simulasi (belum dikirim ke server). QR '
-              'berisi nomor trip saja.',
+              tripsOnServer
+                  ? 'QR berisi nomor trip.'
+                  : 'Trip diakhiri di simulasi (belum dikirim ke server). QR '
+                        'berisi nomor trip saja.',
               textAlign: TextAlign.center,
               style: muted,
             ),

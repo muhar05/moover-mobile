@@ -132,12 +132,21 @@ class _TripTab extends StatelessWidget {
 /// Jumlah trip di pratinjau Riwayat tab Trip (pemilik project 2026-12-01).
 const _historyPreview = 5;
 
-/// Buka S11 tanpa "berhasil" (D10); aksi lanjut Perlu konfirmasi (Q-B1).
+/// Buka S11. Server: "berhasil" + maskot (D10); tanpa sesi: simulasi.
+/// Aksi lanjut Perlu konfirmasi (Q-B1).
 Future<void> _addTrip(BuildContext context) async {
   final messenger = ScaffoldMessenger.of(context);
   final trip = await Navigator.of(context)
       .push<Trip>(MaterialPageRoute(builder: (_) => const NewTripScreen()));
   if (trip == null || !context.mounted) return;
+  if (session.driver != null) {
+    await showSuccess(
+      context,
+      title: 'Trip tambahan dibuat',
+      message: '${trip.number} tampil di Jadwal hari ini.',
+    );
+    return;
+  }
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(

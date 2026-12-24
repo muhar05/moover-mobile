@@ -24,18 +24,23 @@ Future<void> openReimburseForm(
   final number = await Navigator.of(context).push<String>(
     MaterialPageRoute(builder: (_) => ReimburseFormScreen(resubmit: resubmit)),
   );
-  if (number == null) return;
-  final server = session.driver != null;
+  if (number == null || !context.mounted) return;
+  if (session.driver != null) {
+    await showSuccess(
+      context,
+      title: number.isEmpty ? 'Pengajuan ulang terkirim' : 'Pengajuan terkirim',
+      message: number.isEmpty
+          ? 'Menunggu persetujuan ulang.'
+          : '$number menunggu persetujuan.',
+    );
+    return;
+  }
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
         content: Text(
-          server
-              ? number.isEmpty
-                    ? 'Pengajuan ulang terkirim.'
-                    : '$number terkirim.'
-              : number.isEmpty
+          number.isEmpty
               ? 'Pengajuan ulang disimpan di perangkat (belum dikirim ke '
                     'server).'
               : '$number disimpan di perangkat (belum dikirim ke server).',

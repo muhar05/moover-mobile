@@ -137,23 +137,32 @@ class _HomeTabState extends State<_HomeTab> {
   }
 }
 
-/// Buka S04 (clock-in/[out]); tanpa server, bukan "berhasil" (D10).
+/// Buka S04 (clock-in/[out]). Server: "berhasil" + maskot setelah 201
+/// (D10); tanpa sesi: simulasi, bukan "berhasil".
 Future<void> _punch(BuildContext context, {required bool out}) async {
   final messenger = ScaffoldMessenger.of(context);
   final punch = await Navigator.of(context).push<Punch>(
     MaterialPageRoute(builder: (_) => AttendanceScreen(clockOut: out)),
   );
-  if (punch == null) return;
+  if (punch == null || !context.mounted) return;
+  final kind = out ? 'Clock-out' : 'Clock-in';
   // Login: sudah diterima server (201) dan status sudah diisi; D10.
-  final server = session.driver != null;
-  if (!server) (out ? clockOut : clockIn).value = punch;
+  if (session.driver != null) {
+    await showSuccess(
+      context,
+      title: '$kind berhasil',
+      message: '$kind ${formatHm(punch.at)} WIB tercatat.',
+    );
+    return;
+  }
+  (out ? clockOut : clockIn).value = punch;
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
         content: Text(
-          '${out ? 'Clock-out' : 'Clock-in'} ${formatHm(punch.at)} WIB '
-          '${server ? 'berhasil.' : 'tercatat di simulasi (belum dikirim ke server).'}',
+          '$kind ${formatHm(punch.at)} WIB tercatat di simulasi (belum '
+          'dikirim ke server).',
         ),
       ),
     );

@@ -735,12 +735,19 @@ class _EndSheetState extends State<_EndSheet> {
 
 /// S10 QR Feedback (KAK §5.1.7). Server: End Trip sudah diterima, maskot
 /// "Berhasil" (D10, 2026-12-24); tanpa sesi: simulasi, tanpa maskot.
-/// ponytail: isi QR = nomor trip (2026-11-02); link feedback, kecerahan,
-/// buka ulang Perlu konfirmasi (Q-B5, Q-T3).
+/// Isi QR = `feedback_qr` server (saat ini nomor trip). [reopened]: dibuka
+/// ulang dari Ringkasan trip selama Menunggu Feedback (pemilik project
+/// 2026-12-26, Q-B5): tanpa maskot, Tutup = kembali. ponytail: kecerahan
+/// layar tidak dinaikkan (Q-T3).
 class QrFeedbackScreen extends StatelessWidget {
-  const QrFeedbackScreen({super.key, required this.trip});
+  const QrFeedbackScreen({
+    super.key,
+    required this.trip,
+    this.reopened = false,
+  });
 
   final Trip trip;
+  final bool reopened;
 
   @override
   Widget build(BuildContext context) {
@@ -751,7 +758,7 @@ class QrFeedbackScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.all(MooverSpace.screen),
           children: [
-            if (tripsOnServer) ...[
+            if (tripsOnServer && !reopened) ...[
               const Center(
                 child: MooverMascot(mood: MascotMood.success, size: 96),
               ),
@@ -794,7 +801,8 @@ class QrFeedbackScreen extends StatelessWidget {
                 padding: const EdgeInsets.all(MooverSpace.md),
                 // Modul text di surface 18,9:1 (QR butuh kontras tinggi).
                 child: QrImageView(
-                  data: trip.number,
+                  key: ValueKey('qr:${feedbackQrOf(trip)}'), // isi QR (tes)
+                  data: feedbackQrOf(trip),
                   padding: EdgeInsets.zero,
                   backgroundColor: MooverColors.surface,
                   semanticsLabel: 'QR feedback trip ${trip.number}',
@@ -826,8 +834,9 @@ class QrFeedbackScreen extends StatelessWidget {
             ),
             const SizedBox(height: MooverSpace.lg),
             Text(
-              tripsOnServer
-                  ? 'QR berisi nomor trip.'
+              tripsOnServer || reopened
+                  ? 'QR bisa ditampilkan lagi dari Ringkasan trip selama '
+                        'belum ada feedback.'
                   : 'Trip diakhiri di simulasi (belum dikirim ke server). QR '
                         'berisi nomor trip saja.',
               textAlign: TextAlign.center,
@@ -840,9 +849,12 @@ class QrFeedbackScreen extends StatelessWidget {
         children: [
           Expanded(
             child: FilledButton(
-              // S10 → S03: kembali ke Main Menu (route pertama).
-              onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst),
-              child: const Text('Selesai'),
+              // S10 → S03: kembali ke Main Menu (route pertama); dibuka ulang
+              // = kembali ke Ringkasan trip.
+              onPressed: () => reopened
+                  ? Navigator.of(context).pop()
+                  : Navigator.of(context).popUntil((r) => r.isFirst),
+              child: Text(reopened ? 'Tutup' : 'Selesai'),
             ),
           ),
         ],

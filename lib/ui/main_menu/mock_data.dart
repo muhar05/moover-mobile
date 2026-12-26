@@ -405,6 +405,12 @@ typedef Passenger = ({String name, String division});
 
 // Penumpang per trip (pemilik project 2026-11-24), fiktif; jumlah diuji.
 // ponytail: seperti [tripPoints]. Kontak penumpang: tidak ada di KAK.
+/// Isi QR feedback dari server (`feedback_qr`, terisi saat End Trip);
+/// belum ada = nomor trip (isi server saat ini, 2026-12-26).
+final tripFeedbackQr = <String, String>{};
+
+String feedbackQrOf(Trip t) => tripFeedbackQr[t.number] ?? t.number;
+
 final tripPassengers = <String, List<Passenger>>{
   'TRP-20261009-0001': [
     (name: 'Rina Contoh', division: 'IT Development & Operation'),

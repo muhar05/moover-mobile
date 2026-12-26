@@ -262,13 +262,24 @@ class TripSummaryScreen extends StatelessWidget {
           const SizedBox(height: MooverSpace.md),
           if (result?.rating case final rating?)
             _Feedback(rating: rating, comment: result!.comment)
-          else if (status == waitingFeedback.$1)
+          else if (status == waitingFeedback.$1) ...[
             const _Note(
               title: 'Menunggu feedback',
               body: 'Penumpang belum mengisi feedback trip ini.',
               tone: StatusTone.warn,
-            )
-          else if (result?.reason case final reason?)
+            ),
+            const SizedBox(height: MooverSpace.md),
+            // Penumpang belum sempat scan (pemilik project 2026-12-26).
+            OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => QrFeedbackScreen(trip: trip, reopened: true),
+                ),
+              ),
+              icon: const Icon(LucideIcons.qrCode),
+              label: const Text('Tampilkan QR feedback'),
+            ),
+          ] else if (result?.reason case final reason?)
             _Note(title: 'Alasan pembatalan', body: reason, tone: tone),
           const SizedBox(height: MooverSpace.md),
           Card(

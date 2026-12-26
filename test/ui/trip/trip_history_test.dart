@@ -203,7 +203,8 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Tiba'), findsOneWidget);
-    expect(find.textContaining('Tampilkan QR'), findsNothing);
+    // Q-B5 diputuskan pemilik project 2026-12-26: QR bisa dibuka ulang.
+    expect(find.text('Tampilkan QR feedback'), findsOneWidget);
 
     await tester.pumpWidget(
       app(home: TripSummaryScreen(trip: byStatus('Dibatalkan'))),

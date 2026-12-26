@@ -12,6 +12,7 @@ import 'package:moover/ui/main_menu/main_menu_screen.dart';
 import 'package:moover/ui/main_menu/mock_data.dart';
 import 'package:moover/ui/reimburse/reimburse_store.dart';
 import 'package:moover/ui/time_log/time_log_screen.dart';
+import 'package:moover/ui/trip/trip_detail_screen.dart';
 import 'package:moover/ui/trip/trip_store.dart';
 
 import '../fake_api.dart';
@@ -611,5 +612,84 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('Menunggu Feedback: "Tampilkan QR feedback" membuka QR dari '
+      'feedback_qr server; Tutup kembali ke ringkasan', (tester) async {
+    api.overrides['/app/trips/today'] = (_) => (status: 200, body: []);
+    api.overrides['/app/trips'] = (_) => (
+      status: 200,
+      body: {
+        'items': [
+          {
+            ...tripJson(status: 'waiting_feedback'),
+            'feedback_qr': 'https://feedback.uji.example/TRP-UJI-0001',
+          },
+        ],
+        'page': 1,
+        'total': 1,
+      },
+    );
+    await loadServerTrips();
+    final t = pastTrips().single;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: mooverTheme(),
+        home: TripSummaryScreen(trip: t),
+      ),
+    );
+    await tester.tap(find.text('Tampilkan QR feedback'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(
+      find.byKey(
+        const ValueKey('qr:https://feedback.uji.example/TRP-UJI-0001'),
+      ),
+      findsOneWidget,
+      reason: 'isi QR = feedback_qr server, bukan nomor trip',
+    );
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is MooverMascot && w.mood == MascotMood.success,
+      ),
+      findsNothing,
+      reason: 'dibuka ulang: bukan momen berhasil',
+    );
+    await tester.tap(find.text('Tutup'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(TripSummaryScreen), findsOneWidget);
+    expect(feedbackQrOf(t), 'https://feedback.uji.example/TRP-UJI-0001');
+  });
+
+  testWidgets('sudah ada feedback / Selesai: tanpa tombol QR', (tester) async {
+    api.overrides['/app/trips/today'] = (_) => (status: 200, body: []);
+    api.overrides['/app/trips'] = (_) => (
+      status: 200,
+      body: {
+        'items': [
+          {
+            ...tripJson(status: 'completed'),
+            'feedback': {
+              'rating': 5,
+              'comment': null,
+              'submitted_at': '2030-01-02T14:00:00+07:00',
+            },
+          },
+        ],
+        'page': 1,
+        'total': 1,
+      },
+    );
+    await loadServerTrips();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: mooverTheme(),
+        home: TripSummaryScreen(trip: pastTrips().single),
+      ),
+    );
+    expect(find.text('Tampilkan QR feedback'), findsNothing);
   });
 }

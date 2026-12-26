@@ -554,6 +554,9 @@ Trip applyTrip(Map<String, Object?> j) {
     comment: feedback?['comment'] as String?,
     reason: j['cancel_reason'] as String?,
   );
+  if (j['feedback_qr'] case final String qr when qr.isNotEmpty) {
+    tripFeedbackQr[number] = qr;
+  }
   if (j['reports'] case final List reports) {
     tripReports.value = {
       ...tripReports.value,

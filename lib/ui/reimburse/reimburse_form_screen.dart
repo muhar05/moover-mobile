@@ -136,10 +136,11 @@ class _ReimburseFormScreenState extends State<ReimburseFormScreen> {
           : await reimburseStore.resubmit(old.id, draft).then((_) => '');
       if (mounted) Navigator.of(context).pop(number);
     } on ApiException catch (e) {
+      debugPrint('Reimburse ditolak: ${e.status} ${e.code} ${e.requestId}');
       if (mounted) {
         setState(() {
           _busy = false;
-          _saveError = e.message;
+          _saveError = e.detail;
         });
       }
     } on Exception {

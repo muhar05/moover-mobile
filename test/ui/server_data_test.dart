@@ -179,6 +179,32 @@ void main() {
       },
     );
 
+    test('ditolak validasi: alasan per field ikut tampil', () {
+      final e = ApiException.fromBody(422, {
+        'status': 422,
+        'code': 'VALIDATION',
+        'message': 'Data tidak valid.',
+        'field_errors': [
+          {'field': 'photo', 'message': 'Foto selfie wajib diunggah'},
+        ],
+      });
+      expect(e.detail, 'Data tidak valid. Foto selfie wajib diunggah.');
+      expect(
+        const ApiException(409, 'ALREADY', 'Sudah clock-in.').detail,
+        'Sudah clock-in.',
+      );
+      // 5xx: kode laporan untuk dicocokkan backend dengan log server.
+      expect(
+        ApiException.fromBody(500, {
+          'status': 500,
+          'code': 'INTERNAL',
+          'message': 'Terjadi kesalahan pada server.',
+          'request_id': 'abc123',
+        }).detail,
+        'Terjadi kesalahan pada server. (Kode: abc123)',
+      );
+    });
+
     test('Lengkap mengikuti jam tutup server (17.00), bukan 16.30', () async {
       TimeLog day(int h, int m) => (
         clockIn: (at: DateTime(2030, 1, 2, 7), photo: null, point: null),

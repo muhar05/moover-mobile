@@ -51,6 +51,7 @@ class ApiException implements Exception {
     this.code,
     this.message, [
     this.fieldErrors = const {},
+    this.requestId,
   ]);
 
   factory ApiException.fromBody(int status, Object? body) => switch (body) {
@@ -58,7 +59,7 @@ class ApiException implements Exception {
       ApiException(status, code, message, {
         for (final e in (body['field_errors'] as List?) ?? const [])
           if (e case {'field': final String f, 'message': final String m}) f: m,
-      }),
+      }, body['request_id'] as String?),
     _ => ApiException(status, 'UNKNOWN', 'Terjadi kesalahan. Coba lagi.'),
   };
 
@@ -76,6 +77,18 @@ class ApiException implements Exception {
 
   /// field (snake_case) → pesan; untuk pesan di bawah isian.
   final Map<String, String> fieldErrors;
+
+  /// `request_id` server: dicocokkan backend dengan log server.
+  final String? requestId;
+
+  /// Pesan + alasan per field ("Data tidak valid. Foto selfie wajib
+  /// diunggah."), untuk layar tanpa pesan di bawah isian.
+  /// Galat server (5xx): kode laporan agar driver bisa melapor ke admin.
+  String get detail => [
+    message,
+    for (final m in fieldErrors.values) m.endsWith('.') ? m : '$m.',
+    if (status >= 500 && requestId != null) '(Kode: $requestId)',
+  ].join(' ');
 
   @override
   String toString() => 'ApiException($status $code)'; // tanpa data pengguna

@@ -186,7 +186,9 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       await punch(out: widget.clockOut, photoPath: path, point: await _point);
       return null;
     } on ApiException catch (e) {
-      return e.message;
+      // Kode saja ke log (tanpa data pengguna) untuk dilacak lewat adb.
+      debugPrint('Absensi ditolak: ${e.status} ${e.code} ${e.requestId}');
+      return e.detail;
     }
   }
 

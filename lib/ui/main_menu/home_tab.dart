@@ -35,8 +35,9 @@ class _HomeTabState extends State<_HomeTab> {
       header: _NavyHeader(
         markTop: 10,
         children: [
+          // Lonceng notifikasi dihapus sampai fiturnya ada (pemilik project
+          // 2026-12-26; Q-T2, S22).
           Row(
-            spacing: MooverSpace.md,
             children: [
               Expanded(
                 // Sapaan + nama dibaca sebagai satu judul.
@@ -64,19 +65,6 @@ class _HomeTabState extends State<_HomeTab> {
                     ),
                   ),
                 ),
-              ),
-              // Avatar diganti lonceng (pemilik project 2026-11-29). Daftar
-              // notifikasi Perlu konfirmasi (Q-T2, S22): belum tersedia,
-              // tanpa badge jumlah. Putih di navy 14,9:1.
-              IconButton(
-                tooltip: 'Notifikasi',
-                onPressed: () => _notYet(context, 'Notifikasi'),
-                style: IconButton.styleFrom(
-                  fixedSize: const Size.square(48),
-                  backgroundColor: const Color(0x1FFFFFFF), // seperti Login
-                  foregroundColor: MooverColors.surface,
-                ),
-                icon: const Icon(LucideIcons.bell),
               ),
             ],
           ),
@@ -126,6 +114,9 @@ class _HomeTabState extends State<_HomeTab> {
             children: [
               for (final (i, t) in todayTrips().indexed)
                 _TripItem(t, next: i == 0, onTap: () => openTrip(context, t)),
+              // DESIGN.md S03 empty state; maskot Tidur (2026-12-26).
+              if (todayTrips().isEmpty)
+                const EmptyView(message: 'Belum ada jadwal hari ini'),
             ],
           ),
         ),

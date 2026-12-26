@@ -98,6 +98,8 @@ class _TripTab extends StatelessWidget {
                     label: const Text('Cari & filter'),
                   ),
                 ),
+                if (trips.isEmpty)
+                  const EmptyView(message: 'Belum ada riwayat trip'),
                 for (final date in {for (final t in trips) t.date})
                   _Section(
                     title: date,

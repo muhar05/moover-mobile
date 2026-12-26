@@ -563,7 +563,11 @@ void main() {
     await tester.tap(find.text('Kirim clock-in'));
     await settle();
     expect(find.text('Anda sudah clock-in hari ini.'), findsOneWidget);
-    expect(find.byType(MooverMascot), findsNothing, reason: 'tanpa berhasil');
+    // Maskot Tidur jadwal kosong boleh ada; yang dilarang maskot Berhasil.
+    Finder success() => find.byWidgetPredicate(
+      (w) => w is MooverMascot && w.mood == MascotMood.success,
+    );
+    expect(success(), findsNothing, reason: 'tanpa berhasil');
 
     api.overrides['/app/attendance/clock-in'] = (_) => (
       status: 201,
@@ -576,9 +580,36 @@ void main() {
     await tester.tap(find.text('Kirim clock-in'));
     await settle();
     expect(find.text('Clock-in berhasil'), findsOneWidget);
+    expect(success(), findsOneWidget);
+  });
+
+  testWidgets('jadwal & riwayat kosong (2026-12-26): maskot + teks DESIGN '
+      'S03, bukan layar kosong', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: mooverTheme(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
+        home: const MainMenuScreen(),
+      ),
+    );
+    await tester.runAsync(loadServerTrips); // FakeApi: 0 trip
+    await tester.pump();
+    final empty = find.widgetWithText(EmptyView, 'Belum ada jadwal hari ini');
+    expect(empty, findsOneWidget);
     expect(
-      tester.widget<MooverMascot>(find.byType(MooverMascot)).mood,
-      MascotMood.success,
+      find.descendant(of: empty, matching: find.byType(MooverMascot)),
+      findsOneWidget,
+    );
+    expect(
+      find.widgetWithText(
+        EmptyView,
+        'Belum ada riwayat trip',
+        skipOffstage: false,
+      ),
+      findsOneWidget,
     );
   });
 }

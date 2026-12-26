@@ -499,36 +499,16 @@ void main() {
       isSemantics(label: '$greet\n$demoDriverName', isHeader: true),
     );
 
-    // Lonceng notifikasi menggantikan avatar (2026-11-29); Q-T2 belum
-    // diputuskan: "belum tersedia", tanpa badge.
+    // Avatar (2026-11-29) dan lonceng notifikasi (dihapus 2026-12-26,
+    // belum ada fungsinya) tidak ada di header.
     final inHeader = find.descendant(
       of: find.ancestor(of: home, matching: find.byType(Stack)).first,
       matching: find.byType(MooverAvatar),
     );
     expect(inHeader, findsNothing);
-    final bell = find.byTooltip('Notifikasi');
-    expect(bell, findsOneWidget);
-    expect(tester.getSize(bell), const Size(48, 48));
-    expect(
-      tester.getCenter(bell).dy,
-      closeTo(tester.getCenter(find.text(demoDriverName)).dy, 24),
-    );
-    expect(
-      tester.getCenter(bell).dx,
-      greaterThan(tester.getCenter(find.text(demoDriverName)).dx),
-    );
-    final bellIcon = tester.widget<Icon>(
-      find.descendant(of: bell, matching: find.byType(Icon)),
-    );
-    expect(bellIcon.icon, LucideIcons.bell);
-    expect(
-      tester.getSemantics(bell),
-      isSemantics(tooltip: 'Notifikasi', isButton: true, hasTapAction: true),
-    );
+    expect(find.byTooltip('Notifikasi'), findsNothing);
+    expect(find.byIcon(LucideIcons.bell), findsNothing);
     expect(find.byType(Badge), findsNothing);
-    await tester.tap(bell);
-    await tester.pump();
-    expect(find.text('Notifikasi belum tersedia.'), findsOneWidget);
 
     // Watermark 10% (V2.1), di-Clip navy, tanpa semantik.
     final marks = find.descendant(

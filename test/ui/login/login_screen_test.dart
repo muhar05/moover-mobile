@@ -16,6 +16,14 @@ double contrast(Color a, Color b) {
   return (max(la, lb) + 0.05) / (min(la, lb) + 0.05);
 }
 
+/// Seperti pumpAndSettle, tetapi selesai walau maskot Main Menu (jadwal
+/// kosong) beranimasi terus.
+Future<void> settle(WidgetTester tester) async {
+  for (var i = 0; i < 30; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
 const wrongCredentials = 'Personal Number (PN) atau password salah.';
 
 Widget app({double textScale = 1}) => MaterialApp(
@@ -57,7 +65,7 @@ void main() {
     await tester.enterText(find.byType(TextFormField).first, pn);
     await tester.enterText(find.byType(TextFormField).last, pw);
     await tester.tap(find.text('Login'));
-    await tester.pumpAndSettle();
+    await settle(tester);
   }
 
   testWidgets('kredensial salah: pesan server (401), tetap di Login', (
@@ -155,7 +163,7 @@ void main() {
     );
     await tester.tap(find.byType(PrimaryButton), warnIfMissed: false);
     gate.complete();
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(api.calls.where((c) => c.$2 == '/app/auth/login'), hasLength(1));
     expect(find.byType(MainMenuScreen), findsOneWidget);
   });

@@ -331,7 +331,7 @@ void main() {
     expect(find.byType(TripDetailScreen), findsNothing);
     expect(statusOnHome(tester), 'Dalam Perjalanan');
     expect(find.text('Trip berjalan · Lanjutkan'), findsOneWidget);
-    await tester.tap(find.text('Akun'));
+    await tester.tap(find.byTooltip('Akun'));
     await tester.pumpAndSettle();
     expect(find.text('Trip berjalan · Lanjutkan'), findsOneWidget);
 
@@ -359,7 +359,7 @@ void main() {
     await tap(tester, find.text('Selesai'));
     expect(find.byType(MainMenuScreen), findsOneWidget);
     expect(find.text('Trip berjalan · Lanjutkan'), findsNothing);
-    await tester.tap(find.text('Beranda'));
+    await tester.tap(find.byTooltip('Beranda'));
     await tester.pumpAndSettle();
     expect(statusOnHome(tester), 'Menunggu Feedback');
 

@@ -22,7 +22,7 @@ String firstNumberToday() {
 Future<void> openForm(WidgetTester tester, {double textScale = 1}) async {
   await tester.pumpWidget(app(textScale: textScale));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Trip').last);
+  await tester.tap(find.byTooltip('Trip'));
   await tester.pumpAndSettle();
   await tap(tester, find.text('Tambah trip baru'));
   expect(find.byType(NewTripScreen), findsOneWidget);
@@ -178,7 +178,7 @@ void main() {
     expect(destination.longitude, greaterThan(kantorPusat.longitude));
     expect(destination.latitude, lessThan(kantorPusat.latitude));
 
-    await tester.tap(find.text('Beranda').last);
+    await tester.tap(find.byTooltip('Beranda'));
     await tester.pumpAndSettle();
     expect(find.text('3 trip'), findsWidgets);
     final items = tester.widgetList<MooverTripItem>(

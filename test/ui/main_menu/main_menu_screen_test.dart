@@ -92,9 +92,10 @@ Future<void> tapLogout(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// Navigasi ikon saja (2026-12-27): tab dicari lewat tooltip.
 Finder tab(String label) => find.descendant(
   of: find.byType(MooverBottomNavigation),
-  matching: find.text(label),
+  matching: find.byTooltip(label),
 );
 
 int selectedTab(WidgetTester tester) => tester
@@ -114,10 +115,11 @@ void main() {
     expect(bar.items, hasLength(4));
     expect([for (final d in bar.items) d.label], tabs);
     expect(bar.selectedIndex, 0);
+    // 4 tab + aksi clock-in di tengah, sejajar (gaya Instagram, 2026-12-27).
     expect(
       find.descendant(
         of: find.byType(MooverBottomNavigation),
-        matching: find.byType(InkWell),
+        matching: find.byType(InkResponse),
       ),
       findsNWidgets(5),
     );
@@ -950,7 +952,9 @@ void main() {
         for (final c in tester.widgetList<ChoiceChip>(chips))
           (c.label as Text).data,
       ],
-      ['Semua 4', 'Diajukan 1', 'Disetujui 1', 'Ditolak 1', 'Dibayar 1'],
+      // Ringkas (2026-12-27): Diproses = Diajukan+Disetujui, Selesai =
+      // Dibayar+Ditolak.
+      ['Semua 4', 'Diproses 2', 'Selesai 2'],
     );
     expect(
       {
@@ -972,19 +976,21 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('4 item'), findsOneWidget);
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Ditolak 1'));
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Selesai 2'));
     await tester.pumpAndSettle();
-    expect(find.text('1 item'), findsOneWidget);
-    expect(find.byType(MooverReimburseItem), findsOneWidget);
+    expect(find.text('2 item'), findsOneWidget);
     expect(
-      find.descendant(
-        of: find.byType(MooverReimburseItem),
-        matching: find.text('Rp 75.000'),
-      ),
-      findsOneWidget,
+      [
+        for (final t in tester.widgetList<MooverReimburseItem>(
+          find.byType(MooverReimburseItem),
+        ))
+          t.amount,
+      ],
+      unorderedEquals(['Rp 20.000', 'Rp 75.000']),
+      reason: 'Dibayar + Ditolak',
     );
     final selected = tester.widget<ChoiceChip>(
-      find.widgetWithText(ChoiceChip, 'Ditolak 1'),
+      find.widgetWithText(ChoiceChip, 'Selesai 2'),
     );
     expect(selected.selected, isTrue);
     expect(
@@ -992,8 +998,8 @@ void main() {
       greaterThanOrEqualTo(4.5),
     );
     expect(
-      tester.getSemantics(find.widgetWithText(ChoiceChip, 'Ditolak 1')),
-      isSemantics(label: 'Ditolak 1', isSelected: true, isButton: true),
+      tester.getSemantics(find.widgetWithText(ChoiceChip, 'Selesai 2')),
+      isSemantics(label: 'Selesai 2', isSelected: true, isButton: true),
     );
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await tester.tap(find.widgetWithText(ChoiceChip, 'Semua 4'));
@@ -1473,56 +1479,52 @@ void main() {
     expect((badge.label, badge.tone), ('Tidak bertugas', StatusTone.neutral));
   });
 
-  testWidgets('tombol Clock-in bulat di tengah navigasi (2026-11-29): '
-      'menonjol, kontras, semua tab, nonaktif setelah clock-out', (
+  testWidgets('Clock-in di tengah navigasi, sejajar tab, tidak menonjol '
+      '(gaya Instagram, 2026-12-27); semua tab; nonaktif setelah clock-out', (
     tester,
   ) async {
     final handle = tester.ensureSemantics();
     await tester.pumpWidget(app());
     final nav = find.byType(MooverBottomNavigation);
     final button = find.byTooltip('Clock-in');
+    final navRect = tester.getRect(nav);
     final rect = tester.getRect(button);
-    final bar = tester.getRect(
-      find.descendant(of: nav, matching: find.byType(Material)).first,
-    );
-    expect(rect.width, rect.height);
-    expect(rect.width, greaterThanOrEqualTo(56));
-    expect(rect.center.dx, closeTo(bar.center.dx, 0.5));
-    expect(rect.top, lessThan(bar.top));
-    final label = find.descendant(of: nav, matching: find.text('Clock-in'));
+    // Tidak menonjol: di dalam bar, sejajar tab lain.
+    expect(rect.top, greaterThanOrEqualTo(navRect.top));
     expect(
-      tester.getCenter(label).dy,
-      closeTo(tester.getCenter(tab('Beranda')).dy, 1),
+      tester.getCenter(button).dy,
+      closeTo(tester.getCenter(tab('Beranda')).dy, 0.5),
     );
-    expect(tester.getCenter(label).dx, closeTo(bar.center.dx, 0.5));
+    expect(
+      find.descendant(of: nav, matching: find.byType(IconButton)),
+      findsNothing,
+    );
+    // Di tengah: Beranda, Trip | Clock-in | Reimburse, Akun.
+    expect(tester.getCenter(button).dx, closeTo(navRect.center.dx, 0.5));
     expect(
       tester.getCenter(tab('Trip')).dx,
-      lessThan(tester.getCenter(label).dx),
+      lessThan(tester.getCenter(button).dx),
     );
     expect(
       tester.getCenter(tab('Reimburse')).dx,
-      greaterThan(tester.getCenter(label).dx),
+      greaterThan(tester.getCenter(button).dx),
     );
-    final style = tester
-        .widget<IconButton>(
-          find.descendant(of: nav, matching: find.byType(IconButton)),
-        )
-        .style!;
+    final icon = tester.widget<Icon>(
+      find.descendant(of: button, matching: find.byType(Icon)),
+    );
+    expect(icon.color, MooverColors.primary);
     expect(
-      contrast(
-        style.foregroundColor!.resolve({})!,
-        style.backgroundColor!.resolve({})!,
-      ),
-      greaterThanOrEqualTo(4.5),
+      contrast(icon.color!, MooverColors.surface),
+      greaterThanOrEqualTo(3),
     );
     expect(
       tester.getSemantics(button),
-      isSemantics(tooltip: 'Clock-in', isButton: true, hasTapAction: true),
+      isSemantics(label: 'Clock-in', isButton: true, hasTapAction: true),
     );
 
     await tester.tap(tab('Akun'));
     await tester.pumpAndSettle();
-    await tester.tap(label);
+    await tester.tap(button);
     await tester.pumpAndSettle();
     expect(find.byType(AttendanceScreen), findsOneWidget);
     await tester.tap(find.byTooltip('Kembali'));
@@ -1535,14 +1537,15 @@ void main() {
       point: null,
     );
     await tester.pumpAndSettle();
-    final done = tester.widget<IconButton>(
-      find.descendant(of: nav, matching: find.byType(IconButton)),
+    final out = find.byTooltip('Clock-out');
+    expect(
+      tester
+          .widget<Icon>(find.descendant(of: out, matching: find.byType(Icon)))
+          .color,
+      MooverColors.textMuted,
+      reason: 'nonaktif',
     );
-    expect(done.onPressed, isNull);
-    await tester.tap(
-      find.descendant(of: nav, matching: find.text('Clock-out')),
-      warnIfMissed: false,
-    );
+    await tester.tap(out, warnIfMissed: false);
     await tester.pumpAndSettle();
     expect(find.byType(AttendanceScreen), findsNothing);
     handle.dispose();

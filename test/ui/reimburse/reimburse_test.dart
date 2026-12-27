@@ -16,7 +16,7 @@ import '../trip/trip_flow_test.dart' show app, tap;
 Future<void> openTab(WidgetTester tester, {double textScale = 1}) async {
   await tester.pumpWidget(app(textScale: textScale));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Reimburse').last);
+  await tester.tap(find.byTooltip('Reimburse'));
   await tester.pumpAndSettle();
 }
 
@@ -86,12 +86,12 @@ void main() {
       'RMB-202610-0002',
       'RMB-202610-0001',
     ]);
-    await tap(tester, find.widgetWithText(ChoiceChip, 'Dibayar 1'));
-    expect(find.text('1 item'), findsOneWidget);
+    await tap(tester, find.widgetWithText(ChoiceChip, 'Diproses 2'));
+    expect(find.text('2 item'), findsOneWidget);
     expect(
       find.descendant(
         of: find.byType(MooverReimburseItem),
-        matching: find.text('Rp 20.000'),
+        matching: find.text('Rp 300.000'),
       ),
       findsOneWidget,
     );
@@ -232,7 +232,7 @@ void main() {
     await reimburseStore.load();
     reimburseStore.items = [];
     await tester.pumpWidget(app());
-    await tester.tap(find.text('Reimburse').last);
+    await tester.tap(find.byTooltip('Reimburse'));
     await tester.pumpAndSettle();
     expect(find.text('Belum ada pengajuan'), findsOneWidget);
     expect(find.text('Reimburse terakhir', skipOffstage: false), findsNothing);
@@ -441,5 +441,47 @@ void main() {
     await deleteAllReceiptPhotos();
     expect(nota.existsSync(), isFalse);
     expect(db.existsSync(), isTrue, reason: 'DB tidak ikut terhapus');
+  });
+
+  testWidgets('filter ringkas (2026-12-27): banner "2 pengajuan ditolak" '
+      'menampilkan yang Ditolak saja, chip Selesai terpilih', (tester) async {
+    Reimbursement r(String id, ReimburseStatus st, int amount) => (
+      id: id,
+      number: 'RMB-203001-$id',
+      draft: (
+        date: DateTime(2030, 1, 2),
+        category: 'CAT-UJI',
+        categoryLabel: 'Uji',
+        amount: amount,
+        description: 'Uji',
+        tripNumber: null,
+        receiptPhotos: const <String>[],
+      ),
+      status: st,
+      timeline: const [],
+      transfer: null,
+    );
+    reimburseStore.items = [
+      r('0001', ReimburseStatus.rejected, 11000),
+      r('0002', ReimburseStatus.rejected, 22000),
+      r('0003', ReimburseStatus.paid, 33000),
+      r('0004', ReimburseStatus.submitted, 44000),
+    ];
+    await openTab(tester);
+    await tap(tester, find.textContaining('2 pengajuan ditolak'));
+    expect([
+      for (final t in tester.widgetList<MooverReimburseItem>(
+        find.byType(MooverReimburseItem),
+      ))
+        t.amount,
+    ], unorderedEquals(['Rp 11.000', 'Rp 22.000']));
+    expect(
+      tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Selesai 3'))
+          .selected,
+      isTrue,
+    );
+    await tap(tester, find.widgetWithText(ChoiceChip, 'Selesai 3'));
+    expect(find.byType(MooverReimburseItem), findsNWidgets(3));
   });
 }

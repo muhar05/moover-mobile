@@ -901,85 +901,68 @@ void main() {
       ),
     );
 
-    testWidgets('mengambang (2026-11-15): jarak dari tepi, radius lg, '
-        'tepi hairline, bayangan', (tester) async {
+    testWidgets('gaya Instagram (2026-12-27): rata selebar layar, garis '
+        'atas tipis, tanpa bayangan/sudut bulat, di atas inset sistem', (
+      tester,
+    ) async {
       tester.view.padding = const FakeViewPadding(bottom: 48);
       addTearDown(tester.view.reset);
       await tester.pumpWidget(nav());
       final bar = find.byType(MooverBottomNavigation);
-      final material = find
-          .descendant(of: bar, matching: find.byType(Material))
-          .first;
-      final rect = tester.getRect(material);
+      final rect = tester.getRect(bar);
       final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
-      final inset = tester.view.padding.bottom / tester.view.devicePixelRatio;
-      expect(rect.left, MooverSpace.lg);
-      expect(rect.right, screen.width - MooverSpace.lg);
-      expect(rect.bottom, screen.height - inset - MooverSpace.md);
-      final m = tester.widget<Material>(material);
-      expect(m.color, MooverColors.surface);
       expect(
-        m.shape,
-        RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(MooverRadius.lg),
-          side: const BorderSide(color: MooverColors.hairline),
-        ),
+        (rect.left, rect.right, rect.bottom),
+        (0, screen.width, screen.height),
       );
+      final m = tester.widget<Material>(
+        find.descendant(of: bar, matching: find.byType(Material)).first,
+      );
+      expect(m.color, MooverColors.surface);
+      final border = tester
+          .widgetList<DecoratedBox>(
+            find.descendant(of: bar, matching: find.byType(DecoratedBox)),
+          )
+          .map((d) => d.decoration)
+          .whereType<BoxDecoration>()
+          .firstWhere((d) => d.border != null);
+      expect((border.border! as Border).top.color, MooverColors.hairline);
+      expect(border.boxShadow, isNull);
+      expect(border.borderRadius, isNull);
+      // Ikon tetap di atas gesture bar sistem.
+      final inset = tester.view.padding.bottom / tester.view.devicePixelRatio;
       expect(
-        find.descendant(
-          of: bar,
-          matching: find.byWidgetPredicate(
-            (w) =>
-                w is DecoratedBox &&
-                w.decoration is BoxDecoration &&
-                (w.decoration as BoxDecoration).boxShadow != null,
-          ),
-        ),
-        findsOneWidget,
+        tester.getRect(find.byType(Icon).first).bottom,
+        lessThan(screen.height - inset),
       );
     });
 
-    testWidgets('tab aktif (2026-11-29): sel biru = area ketuk, ikon + '
-        'label putih w800; lain transparan, muted w600', (tester) async {
+    testWidgets('ikon saja: aktif = ikon tebal primary, lain ink; label = '
+        'tooltip + TalkBack; target sentuh ≥48', (tester) async {
+      final handle = tester.ensureSemantics();
       await tester.pumpWidget(nav(selected: 1));
-      TextStyle style(String t) => tester.widget<Text>(find.text(t)).style!;
+      expect(find.text('Satu'), findsNothing, reason: 'tanpa teks label');
+      final icons = tester.widgetList<Icon>(find.byType(Icon)).toList();
       expect(
-        (style('Dua').color, style('Dua').fontWeight),
-        (MooverColors.surface, FontWeight.w800),
+        (icons[0].icon, icons[0].color),
+        (Icons.home_outlined, MooverColors.text),
       );
       expect(
-        (style('Satu').color, style('Satu').fontWeight),
-        (MooverColors.textMuted, FontWeight.w600),
-      );
-      Color iconColor(int i) =>
-          tester.widgetList<Icon>(find.byType(Icon)).elementAt(i).color!;
-      expect(iconColor(1), MooverColors.surface);
-      expect(iconColor(0), MooverColors.textMuted);
-      final cells = find.byType(AnimatedContainer);
-      expect(
-        tester
-            .widgetList<AnimatedContainer>(cells)
-            .map((c) => (c.decoration! as BoxDecoration).color),
-        [MooverColors.primary.withValues(alpha: 0), MooverColors.primary],
+        (icons[1].icon, icons[1].color),
+        (Icons.person, MooverColors.primary),
       );
       expect(
-        tester.getRect(cells.last),
-        tester.getRect(find.byType(InkWell).last),
+        contrast(MooverColors.primary, MooverColors.surface),
+        greaterThanOrEqualTo(3),
       );
+      expect(find.byTooltip('Dua'), findsOneWidget);
       expect(
-        (tester.widget<AnimatedContainer>(cells.last).decoration!
-                as BoxDecoration)
-            .borderRadius,
-        tester.widget<InkWell>(find.byType(InkWell).last).borderRadius,
+        tester.getSemantics(find.byTooltip('Dua')),
+        isSemantics(label: 'Dua', isButton: true, isSelected: true),
       );
-      expect(
-        contrast(MooverColors.surface, MooverColors.primary),
-        greaterThanOrEqualTo(4.5),
-      );
-      expect(
-        tester.getSize(find.byType(InkWell).first).height,
-        greaterThanOrEqualTo(56),
-      );
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      handle.dispose();
     });
   });
 

@@ -215,7 +215,7 @@ void main() {
   testWidgets('tab Trip: Riwayat → S13, Cari & filter → S12', (tester) async {
     tall(tester);
     await tester.pumpWidget(app());
-    await tester.tap(find.text('Trip').last);
+    await tester.tap(find.byTooltip('Trip'));
     await tester.pumpAndSettle();
     await tap(tester, find.byType(MooverTripItem).first);
     expect(find.byType(TripSummaryScreen), findsOneWidget);

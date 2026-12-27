@@ -7,10 +7,25 @@ class _ReimburseTab extends StatefulWidget {
   State<_ReimburseTab> createState() => _ReimburseTabState();
 }
 
-class _ReimburseTabState extends State<_ReimburseTab> {
-  ReimburseStatus? _status;
+/// Filter ringkas (pemilik project 2026-12-27): 3 chip, bukan 5 status.
+enum _Filter {
+  all('Semua', null),
+  processing('Diproses', {ReimburseStatus.submitted, ReimburseStatus.approved}),
+  done('Selesai', {ReimburseStatus.paid, ReimburseStatus.rejected}),
+  // Dari banner "N pengajuan ditolak"; chip Selesai tetap terpilih.
+  rejected('Ditolak', {ReimburseStatus.rejected});
 
-  void filter(ReimburseStatus? status) => setState(() => _status = status);
+  const _Filter(this.label, this.statuses);
+  final String label;
+  final Set<ReimburseStatus>? statuses;
+
+  bool has(Reimbursement r) => statuses?.contains(r.status) ?? true;
+}
+
+class _ReimburseTabState extends State<_ReimburseTab> {
+  _Filter _filter = _Filter.all;
+
+  void showRejected() => setState(() => _filter = _Filter.rejected);
 
   @override
   Widget build(BuildContext context) =>
@@ -21,18 +36,16 @@ class _ReimburseTabState extends State<_ReimburseTab> {
     final all = reimburseStore.items;
     final items = [
       for (final r in all ?? <Reimbursement>[])
-        if (_status == null || r.status == _status) r,
+        if (_filter.has(r)) r,
     ];
-    int count(ReimburseStatus? s) => [
-      for (final r in all ?? <Reimbursement>[])
-        if (s == null || r.status == s) r,
-    ].length;
-    Widget chip(String label, ReimburseStatus? status) {
-      final selected = _status == status;
+    int count(_Filter f) => (all ?? <Reimbursement>[]).where(f.has).length;
+    Widget chip(_Filter f) {
+      final selected =
+          _filter == f || (f == _Filter.done && _filter == _Filter.rejected);
       return ChoiceChip(
-        label: Text('$label ${count(status)}'),
+        label: Text('${f.label} ${count(f)}'),
         selected: selected,
-        onSelected: (_) => setState(() => _status = status),
+        onSelected: (_) => setState(() => _filter = f),
         selectedColor: MooverColors.primary,
         backgroundColor: MooverColors.surface,
         checkmarkColor: MooverColors.surface,
@@ -100,8 +113,9 @@ class _ReimburseTabState extends State<_ReimburseTab> {
                 child: Row(
                   spacing: MooverSpace.sm,
                   children: [
-                    chip('Semua', null),
-                    for (final s in ReimburseStatus.values) chip(s.label, s),
+                    chip(_Filter.all),
+                    chip(_Filter.processing),
+                    chip(_Filter.done),
                   ],
                 ),
               ),
@@ -188,9 +202,9 @@ class _RejectedBanner extends StatelessWidget {
               ),
             );
           } else {
-            context.findAncestorStateOfType<_ReimburseTabState>()?.filter(
-              ReimburseStatus.rejected,
-            );
+            context
+                .findAncestorStateOfType<_ReimburseTabState>()
+                ?.showRejected();
           }
         },
         child: Padding(

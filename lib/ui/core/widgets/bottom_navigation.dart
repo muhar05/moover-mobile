@@ -10,10 +10,10 @@ typedef MooverNavAction = ({
   VoidCallback? onPressed,
 });
 
-/// Navigasi bawah gaya Instagram (pemilik project 2026-12-27): rata selebar
-/// layar, garis tipis di atas, hanya ikon (label = tooltip + TalkBack),
-/// tab aktif = ikon tebal primary. [action] (clock-in/out) sejajar di tengah,
-/// tidak menonjol.
+/// Navigasi bawah (pemilik project 2026-12-27): ikon saja gaya Instagram
+/// (label = tooltip + TalkBack), tab aktif = ikon tebal primary, [action]
+/// (clock-in/out) sejajar di tengah. Tetap melayang: kartu bersudut bulat
+/// dengan jarak dari tepi layar, bukan menempel ke bezel.
 class MooverBottomNavigation extends StatelessWidget {
   const MooverBottomNavigation({
     super.key,
@@ -55,17 +55,38 @@ class MooverBottomNavigation extends StatelessWidget {
         ),
       );
     }
-    return Material(
-      color: MooverColors.surface,
-      child: DecoratedBox(
-        decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: MooverColors.hairline)),
+    final radius = BorderRadius.circular(MooverRadius.lg);
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          MooverSpace.lg,
+          MooverSpace.sm,
+          MooverSpace.lg,
+          MooverSpace.md,
         ),
-        child: SafeArea(
-          top: false,
-          child: SizedBox(
-            height: height,
-            child: Row(children: [for (final c in cells) Expanded(child: c)]),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            boxShadow: [
+              BoxShadow(
+                color: MooverColors.text.withValues(alpha: 0.08),
+                blurRadius: 24,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Material(
+            color: MooverColors.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: radius,
+              side: const BorderSide(color: MooverColors.hairline),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: SizedBox(
+              height: height,
+              child: Row(children: [for (final c in cells) Expanded(child: c)]),
+            ),
           ),
         ),
       ),

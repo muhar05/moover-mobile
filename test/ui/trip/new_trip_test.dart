@@ -166,10 +166,15 @@ void main() {
     await tapInForm(tester, 'Simpan trip');
     expect(find.byType(NewTripScreen), findsNothing);
     final number = firstNumberToday();
+    // Nomor trip tidak ditampilkan (2026-12-27).
     expect(
-      find.textContaining('$number disimpan di perangkat'),
+      find.text(
+        'Trip disimpan di perangkat (belum dikirim ke server). '
+        'Tampil di Jadwal hari ini.',
+      ),
       findsOneWidget,
     );
+    expect(find.textContaining(number), findsNothing);
     expect(find.textContaining('berhasil'), findsNothing);
     expect(extraTrips.value.single.number, number);
     final (origin, destination) = tripPoints[number]!;
@@ -203,7 +208,7 @@ void main() {
           .points,
       [origin, bend, destination],
     );
-    expect(find.text(number), findsOneWidget);
+    expect(find.text(number), findsNothing, reason: 'nomor disembunyikan');
     expect(find.text('Gedung A'), findsOneWidget);
     for (final t in ['1 penumpang', 'Penumpang Uji', 'Divisi Uji']) {
       expect(find.text(t), findsOneWidget, reason: t);

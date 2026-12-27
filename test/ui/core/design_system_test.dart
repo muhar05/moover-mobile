@@ -901,39 +901,41 @@ void main() {
       ),
     );
 
-    testWidgets('gaya Instagram (2026-12-27): rata selebar layar, garis '
-        'atas tipis, tanpa bayangan/sudut bulat, di atas inset sistem', (
-      tester,
-    ) async {
+    testWidgets('melayang (2026-12-27): jarak dari tepi dan bezel, radius '
+        'lg, tepi hairline, bayangan; di atas inset sistem', (tester) async {
       tester.view.padding = const FakeViewPadding(bottom: 48);
       addTearDown(tester.view.reset);
       await tester.pumpWidget(nav());
       final bar = find.byType(MooverBottomNavigation);
-      final rect = tester.getRect(bar);
+      final material = find
+          .descendant(of: bar, matching: find.byType(Material))
+          .first;
+      final rect = tester.getRect(material);
       final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
-      expect(
-        (rect.left, rect.right, rect.bottom),
-        (0, screen.width, screen.height),
-      );
-      final m = tester.widget<Material>(
-        find.descendant(of: bar, matching: find.byType(Material)).first,
-      );
-      expect(m.color, MooverColors.surface);
-      final border = tester
-          .widgetList<DecoratedBox>(
-            find.descendant(of: bar, matching: find.byType(DecoratedBox)),
-          )
-          .map((d) => d.decoration)
-          .whereType<BoxDecoration>()
-          .firstWhere((d) => d.border != null);
-      expect((border.border! as Border).top.color, MooverColors.hairline);
-      expect(border.boxShadow, isNull);
-      expect(border.borderRadius, isNull);
-      // Ikon tetap di atas gesture bar sistem.
       final inset = tester.view.padding.bottom / tester.view.devicePixelRatio;
+      expect(rect.left, MooverSpace.lg);
+      expect(rect.right, screen.width - MooverSpace.lg);
+      expect(rect.bottom, screen.height - inset - MooverSpace.md);
+      final m = tester.widget<Material>(material);
+      expect(m.color, MooverColors.surface);
       expect(
-        tester.getRect(find.byType(Icon).first).bottom,
-        lessThan(screen.height - inset),
+        m.shape,
+        RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(MooverRadius.lg),
+          side: const BorderSide(color: MooverColors.hairline),
+        ),
+      );
+      expect(
+        find.descendant(
+          of: bar,
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w is DecoratedBox &&
+                w.decoration is BoxDecoration &&
+                (w.decoration as BoxDecoration).boxShadow != null,
+          ),
+        ),
+        findsOneWidget,
       );
     });
 

@@ -121,7 +121,7 @@ class _TripHistoryScreenState extends State<TripHistoryScreen> {
             onChanged: (_) => setState(() {}),
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
-              hintText: 'Cari tempat atau nomor trip',
+              hintText: 'Cari tempat',
               prefixIcon: const Icon(LucideIcons.search),
               suffixIcon: _query.text.isEmpty
                   ? null
@@ -241,12 +241,10 @@ class TripSummaryScreen extends StatelessWidget {
           MooverSpace.xl + MediaQuery.paddingOf(context).bottom,
         ),
         children: [
-          spread(
-            StatusBadge(label: status, tone: tone),
-            Text(
-              trip.number,
-              style: muted?.copyWith(fontFeatures: tabularFigures),
-            ),
+          // Nomor trip tidak ditampilkan (pemilik project 2026-12-27).
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: StatusBadge(label: status, tone: tone),
           ),
           const SizedBox(height: MooverSpace.md),
           if (result?.rating case final rating?)

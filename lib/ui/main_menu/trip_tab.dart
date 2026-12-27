@@ -134,7 +134,7 @@ Future<void> _addTrip(BuildContext context) async {
     await showSuccess(
       context,
       title: 'Trip tambahan dibuat',
-      message: '${trip.number} tampil di Jadwal hari ini.',
+      message: 'Tampil di Jadwal hari ini.',
     );
     return;
   }
@@ -143,7 +143,7 @@ Future<void> _addTrip(BuildContext context) async {
     ..showSnackBar(
       SnackBar(
         content: Text(
-          '${trip.number} disimpan di perangkat (belum dikirim ke server). '
+          'Trip disimpan di perangkat (belum dikirim ke server). '
           'Tampil di Jadwal hari ini.',
         ),
         action: SnackBarAction(

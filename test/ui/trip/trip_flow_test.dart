@@ -358,7 +358,11 @@ void main() {
   ) async {
     await openFirst(tester);
     expect(find.byType(TripDetailScreen), findsOneWidget);
-    expect(find.text(first.number), findsOneWidget);
+    expect(
+      find.text(first.number),
+      findsNothing,
+      reason: 'nomor disembunyikan',
+    );
     expect(find.text('Terjadwal'), findsOneWidget);
 
     await tap(tester, find.text('Mulai trip'));
@@ -397,7 +401,11 @@ void main() {
     await tap(tester, find.byType(CheckboxListTile));
     await tap(tester, end);
     expect(find.byType(QrFeedbackScreen), findsOneWidget);
-    expect(find.text(first.number), findsOneWidget);
+    expect(
+      find.text(first.number),
+      findsNothing,
+      reason: 'nomor disembunyikan',
+    );
     expect(activeTrip.value, isNull);
     expect(
       find.textContaining(RegExp('berhasil', caseSensitive: false)),
@@ -485,9 +493,11 @@ void main() {
     final handle = tester.ensureSemantics();
     await tester.pumpWidget(app(home: QrFeedbackScreen(trip: first)));
     expect(find.byType(QrImageView), findsOneWidget);
+    expect(find.bySemanticsLabel('QR feedback trip'), findsOneWidget);
     expect(
-      find.bySemanticsLabel('QR feedback trip ${first.number}'),
-      findsOneWidget,
+      find.text(first.number),
+      findsNothing,
+      reason: 'nomor disembunyikan',
     );
     final painter =
         tester
@@ -896,11 +906,12 @@ void main() {
 
     await reveal(find.text('Kendaraan'));
     expect(tester.takeException(), isNull);
-    for (final t in [
-      first.number,
-      '1j 15m',
-      '${vehicle.model} · ${vehicle.plate}',
-    ]) {
+    expect(
+      find.text(first.number),
+      findsNothing,
+      reason: 'nomor disembunyikan',
+    );
+    for (final t in ['1j 15m', '${vehicle.model} · ${vehicle.plate}']) {
       expect(find.text(t), findsOneWidget, reason: t);
     }
     expect(find.text('Mulai ${formatHm(started)} WIB'), findsOneWidget);

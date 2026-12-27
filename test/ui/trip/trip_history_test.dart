@@ -140,7 +140,7 @@ void main() {
     await tester.pumpWidget(
       app(home: TripSummaryScreen(trip: byStatus('Selesai'))),
     );
-    expect(find.text('TRP-20261008-0003'), findsOneWidget);
+    expect(find.text('TRP-20261008-0003'), findsNothing);
     expect(find.text('Selesai'), findsOneWidget);
     expect(
       tester.getSemantics(find.text('Feedback penumpang')),
@@ -219,7 +219,7 @@ void main() {
     await tester.pumpAndSettle();
     await tap(tester, find.byType(MooverTripItem).first);
     expect(find.byType(TripSummaryScreen), findsOneWidget);
-    expect(find.text('TRP-20261008-0003'), findsOneWidget);
+    expect(find.text('TRP-20261008-0003'), findsNothing);
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tap(tester, find.text('Cari & filter'));

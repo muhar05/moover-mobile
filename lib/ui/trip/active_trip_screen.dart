@@ -665,7 +665,6 @@ class _EndSheetState extends State<_EndSheet> {
               color: MooverColors.textMuted,
             ),
           ),
-          row('Trip', trip.number),
           row(
             'Mulai → sekarang',
             '${formatHm(widget.active.startedAt)} → '
@@ -773,7 +772,7 @@ class QrFeedbackScreen extends StatelessWidget {
                   data: feedbackQrOf(trip),
                   padding: EdgeInsets.zero,
                   backgroundColor: MooverColors.surface,
-                  semanticsLabel: 'QR feedback trip ${trip.number}',
+                  semanticsLabel: 'QR feedback trip',
                   eyeStyle: const QrEyeStyle(
                     eyeShape: QrEyeShape.square,
                     color: MooverColors.text,
@@ -786,14 +785,6 @@ class QrFeedbackScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: MooverSpace.lg),
-            Text(
-              trip.number,
-              textAlign: TextAlign.center,
-              style: textTheme.titleMedium?.copyWith(
-                fontFeatures: tabularFigures,
-              ),
-            ),
-            const SizedBox(height: MooverSpace.sm),
             Center(
               child: StatusBadge(
                 label: waitingFeedback.$1,
@@ -858,7 +849,6 @@ class _TripInfo extends StatelessWidget {
               })
             else
               _infoRow(context, 'Total rute', 'Belum tersedia'),
-            _infoRow(context, 'Nomor trip', active.trip.number),
             _infoRow(
               context,
               'Durasi',

@@ -14,7 +14,6 @@ class _HomeTabState extends State<_HomeTab> {
   @override
   void initState() {
     super.initState();
-    // Diperbarui tiap menit (jam per detik dihapus 2026-11-24).
     _timer = Timer.periodic(
       const Duration(minutes: 1),
       (_) => setState(() => _now = DateTime.now()),
@@ -35,19 +34,15 @@ class _HomeTabState extends State<_HomeTab> {
       header: _NavyHeader(
         markTop: 10,
         children: [
-          // Lonceng notifikasi dihapus sampai fiturnya ada (pemilik project
-          // 2026-12-26; Q-T2, S22).
           Row(
             children: [
               Expanded(
-                // Sapaan + nama dibaca sebagai satu judul.
                 child: MergeSemantics(
                   child: Semantics(
                     header: true,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Sapaan sky di navy 9,54:1.
                         Text(
                           '$greet,',
                           style: textTheme.bodyMedium?.copyWith(
@@ -74,7 +69,7 @@ class _HomeTabState extends State<_HomeTab> {
               clockOut,
               extraTrips,
               tripStatus,
-              appData, // jam operasional + target dari API
+              appData,
             ]),
             builder: (context, _) {
               final inAt = clockIn.value?.at;
@@ -91,21 +86,16 @@ class _HomeTabState extends State<_HomeTab> {
                     ? 'Belum clock-in hari ini.'
                     : 'Clock-in ${formatHm(inAt)} WIB',
                 clockedIn: inAt != null,
-                // Dari /app/reference (2026-12-17); demo 07.30–16.30, 30.
                 operatingHours: 'Jam operasional ${appData.operatingHours}',
                 progress: done / appData.tripTarget,
                 progressLabel: '$done/${appData.tripTarget} trip',
-                // Tombol Clock-in/out pindah ke tengah navigasi (pemilik
-                // project 2026-11-29).
               );
             },
           ),
         ],
       ),
       children: [
-        // Ringkasan di atas jadwal (pemilik project 2026-11-29).
         _TodaySummary(now: _now),
-        // Kartu jadwal membuka S07/S08 (2026-10-13); status ikut simulasi.
         ListenableBuilder(
           listenable: Listenable.merge([tripStatus, extraTrips]),
           builder: (context, _) => _Section(
@@ -114,22 +104,16 @@ class _HomeTabState extends State<_HomeTab> {
             children: [
               for (final (i, t) in todayTrips().indexed)
                 _TripItem(t, next: i == 0, onTap: () => openTrip(context, t)),
-              // DESIGN.md S03 empty state; maskot Tidur (2026-12-26).
               if (todayTrips().isEmpty)
                 const EmptyView(message: 'Belum ada jadwal hari ini'),
             ],
           ),
         ),
-        // "Reimburse terakhir" dihapus dari Beranda (pemilik project
-        // 2026-11-29). Konflik: KAK §5.1.3 meminta ringkasan status
-        // reimburse terakhir di Home; status tetap ada di tab Reimburse.
       ],
     );
   }
 }
 
-/// Buka S04 (clock-in/[out]). Server: "berhasil" + maskot setelah 201
-/// (D10); tanpa sesi: simulasi, bukan "berhasil".
 Future<void> _punch(BuildContext context, {required bool out}) async {
   final messenger = ScaffoldMessenger.of(context);
   final punch = await Navigator.of(context).push<Punch>(
@@ -137,7 +121,6 @@ Future<void> _punch(BuildContext context, {required bool out}) async {
   );
   if (punch == null || !context.mounted) return;
   final kind = out ? 'Clock-out' : 'Clock-in';
-  // Login: sudah diterima server (201) dan status sudah diisi; D10.
   if (session.driver != null) {
     await showSuccess(
       context,
@@ -159,7 +142,6 @@ Future<void> _punch(BuildContext context, {required bool out}) async {
     );
 }
 
-/// Ringkasan setelah clock-out (V2.1) + status kehadiran (§4.7).
 class _ClockedOutCard extends StatelessWidget {
   const _ClockedOutCard(this.log, {super.key});
 
@@ -176,10 +158,10 @@ class _ClockedOutCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(MooverRadius.lg),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(18), // V2.1
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 14, // V2.1
+          spacing: 14,
           children: [
             Row(
               spacing: MooverSpace.md,
@@ -255,7 +237,6 @@ void _openTimeLog(BuildContext context) =>
     Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => const TimeLogScreen()));
 
-/// Sapaan menurut jam (V2.1: <11 pagi, <15 siang, <19 sore, sisanya malam).
 String greeting(int hour) => hour < 11
     ? 'Selamat pagi'
     : hour < 15
@@ -266,32 +247,33 @@ String greeting(int hour) => hour < 11
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
-/// Jam berjalan, format D4 dengan detik: "09.05.07".
 String formatClock(DateTime t) =>
     '${_two(t.hour)}.${_two(t.minute)}.${_two(t.second)}';
 
-/// Format D4 dengan hari: "Jumat, 9 Okt 2026".
 String formatDate(DateTime t) {
   const days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
   const months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', //
-    'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Agu',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des',
   ];
   return '${days[t.weekday - 1]}, ${t.day} ${months[t.month - 1]} ${t.year}';
 }
 
-/// Sudah End Trip: Menunggu Feedback / Selesai (dibatalkan tidak).
 bool _finished(Trip t) =>
     const {'Selesai', 'Menunggu Feedback'}.contains(statusOf(t).$1);
 
-/// Trip hari ini yang sudah End Trip.
 List<Trip> _doneToday() => todayTrips().where(_finished).toList();
 
-/// Ringkasan kerja hari ini (pemilik project 2026-11-29): trip selesai,
-/// estimasi km, penumpang, jam kerja. Selesai = End Trip (Menunggu Feedback
-/// / Selesai). Km dari rute jalan, bukan jarak tempuh GPS.
-/// ponytail: dihitung di perangkat dari data simulasi; ganti ringkasan dari
-/// server saat API Terverifikasi.
 class _TodaySummary extends StatefulWidget {
   const _TodaySummary({required this.now});
 
@@ -311,7 +293,6 @@ class _TodaySummaryState extends State<_TodaySummary> {
   String _key = '';
   Future<num?> _meters = Future.value(0);
 
-  /// Rute diambil ulang hanya bila daftar trip selesai berubah.
   Future<num?> _metersFor(List<Trip> done) {
     final key = done.map((t) => t.number).join(',');
     if (key != _key) {
@@ -370,8 +351,6 @@ class _TodaySummaryState extends State<_TodaySummary> {
                   value: '$passengers',
                   note: 'diantar hari ini',
                 ),
-                // Setelah clock-out total ada di kartu header: tidak dobel
-                // (pemilik project 2026-11-29).
                 if (clockOut.value == null)
                   (
                     icon: LucideIcons.clock500,
@@ -390,12 +369,8 @@ class _TodaySummaryState extends State<_TodaySummary> {
   );
 }
 
-/// [value] null = memuat dari API: skeleton (D10).
 typedef _Stat = ({IconData icon, String title, String? value, String note});
 
-/// Petak 2×2 seperti kartu statistik dashboard web (pemilik project
-/// 2026-11-29); petak pertama disorot. Satu kolom bila sempit (320 dp,
-/// teks 200%).
 class _StatGrid extends StatelessWidget {
   const _StatGrid(this.stats);
 
@@ -407,7 +382,6 @@ class _StatGrid extends StatelessWidget {
       final tiles = [
         for (final (i, s) in stats.indexed) _StatTile(s, highlight: i == 0),
       ];
-      // ponytail: ambang 300 dp empiris, seperti tile tab Trip.
       final scale = MediaQuery.textScalerOf(context).scale(1);
       if (constraints.maxWidth / scale < 300) {
         return Column(
@@ -426,7 +400,6 @@ class _StatGrid extends StatelessWidget {
                 spacing: 10,
                 children: [
                   for (final t in tiles.skip(i).take(2)) Expanded(child: t),
-                  // Petak ganjil tetap selebar setengah.
                   if (i + 1 == tiles.length) const Spacer(),
                 ],
               ),
@@ -437,9 +410,6 @@ class _StatGrid extends StatelessWidget {
   );
 }
 
-/// Judul, angka besar + ikon 3D, keterangan; dibaca satu item. Semua petak
-/// putih (pemilik project 2026-12-26, gradien dihapus); [highlight] = tepi
-/// primary (7,59:1 di putih), selebihnya hairline. Teks 16,4:1 / 6,13:1.
 class _StatTile extends StatelessWidget {
   const _StatTile(this.stat, {this.highlight = false});
 
@@ -453,8 +423,8 @@ class _StatTile extends StatelessWidget {
     const muted = MooverColors.textMuted;
     return MergeSemantics(
       child: Container(
-        constraints: const BoxConstraints(minHeight: 128), // web min-h 128
-        padding: const EdgeInsets.all(14), // seperti kartu trip
+        constraints: const BoxConstraints(minHeight: 128),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: MooverColors.surface,
           border: highlight
@@ -515,9 +485,6 @@ class _StatTile extends StatelessWidget {
   }
 }
 
-/// Ikon "3D" seperti ArtIcon dashboard web (art-tile/art-tile-inv): gradien,
-/// kilap atas, sisi tebal, bayangan jatuh, miring −8°. Dekoratif.
-/// ponytail: tanpa inset shadow (tidak ada di Flutter); kilap = radial.
 class _ArtIcon extends StatelessWidget {
   const _ArtIcon(this.icon);
 
@@ -528,7 +495,7 @@ class _ArtIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const white = MooverColors.surface;
-    final radius = BorderRadius.circular(size * 0.28); // web rounded-[28%]
+    final radius = BorderRadius.circular(size * 0.28);
     return ExcludeSemantics(
       child: Padding(
         padding: const EdgeInsets.only(bottom: 5, right: MooverSpace.xs),
@@ -554,7 +521,6 @@ class _ArtIcon extends StatelessWidget {
                   blurRadius: 18,
                   spreadRadius: -6,
                 ),
-                // Sisi tebal: bayangan padat 5 dp ke bawah.
                 const BoxShadow(color: MooverColors.navy, offset: Offset(0, 5)),
               ],
             ),

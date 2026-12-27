@@ -1,13 +1,9 @@
 part of 'trip_detail_screen.dart';
 
-/// Status trip yang sudah lewat (§4.7), urutan chip filter S12.
 const pastStatuses = ['Selesai', 'Menunggu Feedback', 'Dibatalkan'];
 
-/// Hari trip dari nomor TRP-YYYYMMDD-NNNN (belum Terverifikasi).
-/// ponytail: ganti dengan tanggal server saat API trip Terverifikasi.
 DateTime tripDay(Trip t) => DateTime.parse(t.number.substring(4, 12));
 
-/// Filter S12: [query] asal/tujuan/nomor; [range] inklusif per hari.
 List<Trip> filterTrips(
   List<Trip> trips, {
   String query = '',
@@ -28,9 +24,6 @@ List<Trip> filterTrips(
 
 String _shortDate(DateTime d) => formatDate(d).split(', ').last;
 
-/// S12 Trip History (KAK §5.1.8), V2.1. Usulan aktif.
-/// ponytail: bulan kalender bahasa Inggris (flutter_localizations butuh
-/// persetujuan pubspec).
 class TripHistoryScreen extends StatefulWidget {
   const TripHistoryScreen({super.key});
 
@@ -90,7 +83,6 @@ class _TripHistoryScreenState extends State<TripHistoryScreen> {
         status: status,
         range: _range,
       ).length;
-      // Seperti chip Time Log: 14,5:1 / tepi muted 5,76:1 (D9).
       return ChoiceChip(
         label: Text('$label $count'),
         selected: selected,
@@ -207,9 +199,6 @@ class _TripHistoryScreenState extends State<TripHistoryScreen> {
   }
 }
 
-/// S13 Detail Trip & Feedback (KAK §5.1.8), V2.1. Usulan aktif.
-/// ponytail: QR Menunggu Feedback (Q-B5), penumpang, durasi, peta, dan
-/// kendaraan (Q-B8) belum ada.
 class TripSummaryScreen extends StatelessWidget {
   const TripSummaryScreen({super.key, required this.trip});
 
@@ -269,7 +258,6 @@ class TripSummaryScreen extends StatelessWidget {
               tone: StatusTone.warn,
             ),
             const SizedBox(height: MooverSpace.md),
-            // Penumpang belum sempat scan (pemilik project 2026-12-26).
             OutlinedButton.icon(
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
@@ -284,10 +272,10 @@ class TripSummaryScreen extends StatelessWidget {
           const SizedBox(height: MooverSpace.md),
           Card(
             child: Padding(
-              padding: const EdgeInsets.all(18), // V2.1
+              padding: const EdgeInsets.all(18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 14, // V2.1
+                spacing: 14,
                 children: [
                   Wrap(
                     spacing: MooverSpace.xl,
@@ -325,8 +313,6 @@ class TripSummaryScreen extends StatelessWidget {
   }
 }
 
-/// Feedback penumpang (V2.1). Sky 9,54:1, putih 14,5:1, bintang berisi amber
-/// 10,2:1 (kosong 3,65:1); nilai dibaca dari teks "N dari 5".
 class _Feedback extends StatelessWidget {
   const _Feedback({required this.rating, this.comment});
 
@@ -343,7 +329,7 @@ class _Feedback extends StatelessWidget {
           borderRadius: BorderRadius.circular(MooverRadius.lg),
         ),
         child: Padding(
-          padding: const EdgeInsets.all(18), // V2.1
+          padding: const EdgeInsets.all(18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: MooverSpace.md,
@@ -359,7 +345,7 @@ class _Feedback extends StatelessWidget {
                   ExcludeSemantics(
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
-                      spacing: 3, // V2.1
+                      spacing: 3,
                       children: [
                         for (var i = 1; i <= 5; i++)
                           CustomPaint(
@@ -399,7 +385,6 @@ class _Feedback extends StatelessWidget {
   }
 }
 
-/// Catatan status S13 di bidang tone (teks tone ≥4,5:1, D6).
 class _Note extends StatelessWidget {
   const _Note({required this.title, required this.body, required this.tone});
 
@@ -441,9 +426,6 @@ class _Note extends StatelessWidget {
   }
 }
 
-/// Bintang berisi (pemilik project 2026-12-01). Lucide tidak punya varian
-/// berisi dan Material Icons tidak dipakai, jadi digambar: isi + garis bulat
-/// tipis agar sudutnya selembut ikon Lucide.
 @visibleForTesting
 class StarPainter extends CustomPainter {
   const StarPainter(this.color);

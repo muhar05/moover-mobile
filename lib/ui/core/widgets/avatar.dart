@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../themes/theme.dart';
 
-/// Avatar inisial [name], ring gradient blue700 → cyan (V2.1). Dekoratif;
-/// inisial blue700 di blueTint 6,67:1. Foto: Belum ditentukan (Q-B6).
 class MooverAvatar extends StatelessWidget {
   const MooverAvatar({
     super.key,

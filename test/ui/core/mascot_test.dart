@@ -38,7 +38,6 @@ void main() {
         const Size(90, 90 * MooverMascot.aspect),
       );
     }
-    // Dekoratif: pesan ada di teks layar, maskot tidak dibaca TalkBack.
     expect(tester.getSemantics(find.byType(MooverMascot)).label, isEmpty);
     handle.dispose();
   });
@@ -48,7 +47,7 @@ void main() {
     final a = _anim(tester).value;
     await tester.pump(const Duration(milliseconds: 600));
     expect(_anim(tester).value, isNot(a));
-    await tester.pump(MooverMascot.period * 3); // berulang, tidak berhenti
+    await tester.pump(MooverMascot.period * 3);
     expect(tester.hasRunningAnimations, isTrue);
 
     await tester.pumpWidget(
@@ -88,7 +87,6 @@ void main() {
       ),
     );
     await tester.tap(find.text('buka'));
-    // Maskot berulang: pumpAndSettle tidak selesai; pump bertahap.
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }

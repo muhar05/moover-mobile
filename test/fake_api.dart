@@ -1,8 +1,5 @@
 import 'package:moover/ui/login/session.dart';
 
-// Server palsu untuk tes: bentuk respons = server asli (diuji langsung
-// 2026-12-08, akun DRV001). Tidak ada panggilan jaringan di tes.
-
 const fakePn = 'DRV001';
 const fakePassword = 'uji-sandi-aman';
 const fakeEmployeePn = 'EMP001';
@@ -40,7 +37,6 @@ ApiResponse err(int status, String code, String message, [List? fields]) => (
   },
 );
 
-// Bentuk = respons server asli 2026-12-17 (nilai fiktif).
 const fakeVehicleJson = {
   'id': 'VH-001',
   'model': 'Mobil Uji Zenix',
@@ -66,17 +62,14 @@ const fakeSupportJson = {
   'contacts': <Object?>[],
 };
 
-/// Catatan panggilan: (method, path, json, token).
 typedef Call = (String, String, Object?, String?);
 
 class FakeApi {
   final calls = <Call>[];
   bool offline = false;
 
-  /// URI lengkap panggilan terakhir (query page/page_size).
   String? lastUri;
 
-  /// Respons khusus per path; null = perilaku bawaan.
   final overrides = <String, ApiResponse Function(Object? json)>{};
 
   Future<ApiResponse> call(
@@ -135,7 +128,6 @@ class FakeApi {
         return (status: 200, body: fakeReferenceJson);
       case '/app/support':
         return (status: 200, body: fakeSupportJson);
-      // Akun uji tanpa data (bentuk = server 2026-12-24).
       case '/app/attendance/today':
         return (
           status: 200,
@@ -153,7 +145,6 @@ class FakeApi {
   }
 }
 
-/// Penyimpanan memori pengganti flutter_secure_storage.
 class MemoryStore {
   String? value;
   SessionStore get store => (

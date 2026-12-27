@@ -1,11 +1,7 @@
 part of 'trip_detail_screen.dart';
 
-/// Titik dan nama tempat hasil [LocationPickerScreen].
 typedef PickedLocation = ({LatLng point, String name});
 
-/// Nama tempat dari titik peta; null = tidak ditemukan. Tes menggantinya.
-/// API Moover GET /app/geo/reverse (proxy Nominatim di server, 2026-12-17);
-/// 404 = tidak ditemukan → app memakai "Titik lat, lng".
 @visibleForTesting
 Future<String?> Function(LatLng) reverseGeocode = (p) async {
   try {
@@ -23,9 +19,6 @@ Future<String?> Function(LatLng) reverseGeocode = (p) async {
   }
 };
 
-/// Cari tempat dari teks (Indonesia, maks. 8). Tes menggantinya.
-/// API Moover GET /app/geo/search (cache 24 jam di server, 2026-12-17);
-/// server meminta 3–120 karakter.
 @visibleForTesting
 Future<List<PickedLocation>> Function(String) searchPlaces = (q) async =>
     placesFromApi(
@@ -35,7 +28,6 @@ Future<List<PickedLocation>> Function(String) searchPlaces = (q) async =>
       ),
     );
 
-/// `MPlace[]` dari server; entri rusak dilewati.
 @visibleForTesting
 List<PickedLocation> placesFromApi(Object? json) => [
   if (json is List)
@@ -47,9 +39,6 @@ List<PickedLocation> placesFromApi(Object? json) => [
         (point: LatLng(lat.toDouble(), lng.toDouble()), name: name),
 ];
 
-/// Pilih lokasi S11 (KAK §9.2); nama otomatis dari titik (pemilik project
-/// 2026-10-14), offline = koordinat. GPS: Q-T4, Belum ditentukan.
-/// ponytail: cari saat tombol Cari (server antre 1 req/dtk ke Nominatim).
 class LocationPickerScreen extends StatefulWidget {
   const LocationPickerScreen({super.key, required this.title, this.initial});
 
@@ -66,17 +55,14 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
   bool _failed = false;
   bool _busy = false;
 
-  /// Hasil yang dipilih; dihapus bila peta digeser sesudahnya.
   PickedLocation? _chosen;
 
-  /// null = daftar hasil tertutup; [_searching] = sedang mencari.
   List<PickedLocation>? _results;
   bool _searching = false;
   String? _searchError;
 
   Future<void> _search(String q) async {
     if (q.trim().isEmpty) return;
-    // Batas server 3–120 karakter (422 bila kurang).
     if (q.trim().length < 3) {
       setState(() {
         _results = const [];
@@ -203,7 +189,6 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                       interactionOptions: const InteractionOptions(
                         flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
                       ),
-                      // Peta digeser setelah memilih hasil: titik baru.
                       onPositionChanged: (_, gesture) {
                         if (gesture && _chosen != null) {
                           setState(() => _chosen = null);
@@ -220,7 +205,6 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                     ],
                   ),
                 ),
-                // Pin tetap di tengah; ujung bawah pin = titik terpilih.
                 const IgnorePointer(
                   child: Center(
                     child: Padding(
@@ -234,14 +218,11 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                   ),
                 ),
                 if (_failed) _mapError(context),
-                // Daftar hasil menutupi peta (peta tetap ada untuk [_choose]).
                 if (results != null)
                   Positioned.fill(
                     child: Material(
                       color: MooverColors.surface,
                       child: _searching
-                          // Maskot Memuat/Kosong/Terkendala (pemilik project
-                          // 2026-12-20). Scroll: keyboard terbuka + teks 200%.
                           ? const Center(
                               child: MooverMascot(mood: MascotMood.loading),
                             )
@@ -272,10 +253,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
               ],
             ),
           ),
-          // Keyboard terbuka: sembunyikan agar peta/hasil tetap muat.
           if (MediaQuery.viewInsetsOf(context).bottom == 0 && results == null)
-            // Teks besar: panel digulir. ponytail: batas 40% empiris
-            // (320dp, teks 200%).
             ConstrainedBox(
               constraints: BoxConstraints(
                 maxHeight: MediaQuery.sizeOf(context).height * 0.4,

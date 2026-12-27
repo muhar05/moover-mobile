@@ -7,7 +7,6 @@ import 'ui/core/widgets/widgets.dart';
 import 'ui/splash/splash_screen.dart';
 
 void main() {
-  // Lisensi OFL font yang dibundel.
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks([
       'Plus Jakarta Sans',
@@ -16,7 +15,7 @@ void main() {
   // Wajib sebelum connection.start(): plugin & observer butuh binding; tanpa
   // ini main() melempar galat dan app tertahan di splash (2026-12-20).
   WidgetsFlutterBinding.ensureInitialized();
-  connection.start(); // banner offline
+  connection.start();
   runApp(const MainApp());
 }
 
@@ -28,9 +27,7 @@ class MainApp extends StatelessWidget {
     return MaterialApp(
       title: 'Moover',
       theme: mooverTheme(),
-      // Banner offline di atas semua layar (2026-12-20).
       builder: (context, child) => MooverOfflineBanner(child: child!),
-      // Splash memulihkan sesi tersimpan (2026-12-08).
       home: const SplashScreen(),
     );
   }

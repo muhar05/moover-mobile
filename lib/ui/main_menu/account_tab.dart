@@ -1,6 +1,5 @@
 part of 'main_menu_screen.dart';
 
-// ponytail: versi hardcode dari pubspec; otomatis butuh package_info_plus.
 const appVersion = '0.1.0';
 
 typedef _Menu = (IconData icon, String title, String subtitle);
@@ -16,9 +15,6 @@ void _openProfile(BuildContext context) => Navigator.of(context).push(
   ),
 );
 
-/// S17 Akun: menu S17 + V2.1 Settings (pemilik project 2026-10-10).
-/// Pemilik project 2026-12-01: "Informasi profil" (dobel dengan kartu) dan
-/// "Ubah kata sandi" (belum ada, Q-B8) dihapus; grup Akun jadi "Kerja".
 class _AccountTab extends StatelessWidget {
   const _AccountTab();
 
@@ -38,11 +34,9 @@ class _AccountTab extends StatelessWidget {
     );
     final ok = await showModalBottomSheet<bool>(
       context: context,
-      // Tinggi mengikuti isi (teks 200% melebihi batas 9/16 bawaan).
       isScrollControlled: true,
       backgroundColor: MooverColors.surface,
       shape: const RoundedRectangleBorder(
-        // V2.1: 28, komposisi optik sheet (di atas lg).
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (context) => SingleChildScrollView(
@@ -81,7 +75,7 @@ class _AccountTab extends StatelessWidget {
               ),
             ),
             ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 290), // V2.1
+              constraints: const BoxConstraints(maxWidth: 290),
               child: Text(
                 'Pastikan Anda sudah clock-out. Anda memerlukan Employee ID '
                 'untuk masuk kembali.',
@@ -95,7 +89,7 @@ class _AccountTab extends StatelessWidget {
             ),
             const SizedBox(height: MooverSpace.xs),
             Row(
-              spacing: 10, // V2.1
+              spacing: 10,
               children: [
                 Expanded(
                   child: OutlinedButton(
@@ -109,7 +103,6 @@ class _AccountTab extends StatelessWidget {
                   ),
                 ),
                 Expanded(
-                  // Putih di err 6,54:1.
                   child: FilledButton(
                     onPressed: () => Navigator.pop(context, true),
                     style: FilledButton.styleFrom(
@@ -133,8 +126,8 @@ class _AccountTab extends StatelessWidget {
     );
     if (ok != true || !context.mounted) return;
     final nav = Navigator.of(context);
-    await session.logout(); // hapus sesi tersimpan + POST /app/auth/logout
-    clearRouteCache(); // akun berikutnya tidak memakai cache akun ini
+    await session.logout();
+    clearRouteCache();
     pickedUp.value = const {};
     clearServerTrips();
     clockIn.value = clockOut.value = null;
@@ -187,25 +180,20 @@ class _AccountTab extends StatelessWidget {
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
-                            // Employee ID (login, support) menggantikan
-                            // email; email di S18 (2026-12-01).
                             Text(
                               'PN ${driverPn()}',
-                              // Tanpa batas baris: di teks 200% ID tetap
-                              // terbaca utuh (dipakai untuk login/support).
                               style: textTheme.bodyMedium?.copyWith(
                                 fontSize: 13,
                                 color: MooverColors.textMuted,
                                 fontFeatures: tabularFigures,
                               ),
                             ),
-                            // Chip nomor polisi, tone live 6,9:1.
                             Container(
                               margin: const EdgeInsets.only(
                                 top: MooverSpace.xs,
                               ),
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 9, // V2.1
+                                horizontal: 9,
                                 vertical: 3,
                               ),
                               decoration: ShapeDecoration(
@@ -266,12 +254,11 @@ class _AccountTab extends StatelessWidget {
       children: [
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 18, // V2.1: jarak antargrup
+          spacing: 18,
           children: [
             const _RatingCard(),
             const _MenuGroup('Kerja', StatusTone.info, _work),
             const _MenuGroup('Bantuan', StatusTone.live, _support),
-            // Khusus logout (err 5,86:1); destructive Belum ditentukan.
             FilledButton.icon(
               onPressed: () => _logout(context),
               style: FilledButton.styleFrom(
@@ -309,7 +296,6 @@ class _AccountTab extends StatelessWidget {
   }
 }
 
-/// Grup menu V2.1 Settings; tiap baris satu tombol bagi pembaca layar.
 class _MenuGroup extends StatelessWidget {
   const _MenuGroup(this.title, this.tone, this.items);
 
@@ -325,12 +311,11 @@ class _MenuGroup extends StatelessWidget {
       spacing: MooverSpace.sm,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6), // V2.1
+          padding: const EdgeInsets.symmetric(horizontal: 6),
           child: Semantics(
             header: true,
             child: Text(
               title.toUpperCase(),
-              // Dibaca sebagai kata, bukan dieja.
               semanticsLabel: title,
               style: textTheme.labelMedium?.copyWith(
                 fontSize: 12,
@@ -376,7 +361,7 @@ class _MenuGroup extends StatelessWidget {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: MooverSpace.lg,
-                          vertical: 14, // V2.1
+                          vertical: 14,
                         ),
                         child: Row(
                           spacing: 14,
@@ -437,9 +422,6 @@ class _MenuGroup extends StatelessWidget {
   }
 }
 
-/// Rating rata-rata dari feedback penumpang (KAK §7.1 "Rating layanan").
-/// Pemilik project 2026-12-01. Dihitung dari trip yang punya rating.
-/// ponytail: dari data demo; ganti nilai server saat API Terverifikasi.
 class _RatingCard extends StatelessWidget {
   const _RatingCard();
 

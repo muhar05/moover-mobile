@@ -7,7 +7,6 @@ import 'package:moover/ui/support/support_screen.dart';
 
 import '../core/design_system_test.dart' show contrast;
 
-// Nilai non-mock: terbukti datang dari parameter.
 final sample = <SupportContact>[
   (
     icon: LucideIcons.mail,

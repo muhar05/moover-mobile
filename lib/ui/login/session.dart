@@ -5,18 +5,11 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-/// Sesi login driver lewat API backend (docs/openapi.yaml, tag `mobile`).
-/// Pemilik project 2026-12-08: login API dulu (endpoint lain menyusul), sesi
-/// disimpan (flutter_secure_storage), label "Personal Number (PN)", akun
-/// selain driver ditolak. Token tidak pernah ditulis ke log.
-
-/// Base URL API; ganti lewat `--dart-define=MOOVER_API=...`.
 const apiBase = String.fromEnvironment(
   'MOOVER_API',
   defaultValue: 'https://moover-api.dinulfatahryan.my.id/api/v1',
 );
 
-/// Profil `MProfile` (snake_case dari server).
 typedef Driver = ({
   String id,
   String employeeId,
@@ -44,7 +37,6 @@ Map<String, Object?> driverToJson(Driver d) => {
   'photo_url': d.photoUrl,
 };
 
-/// Error `MApiError`; [status] 0 = tidak terhubung.
 class ApiException implements Exception {
   const ApiException(
     this.status,
@@ -72,18 +64,12 @@ class ApiException implements Exception {
   final int status;
   final String code;
 
-  /// Bahasa Indonesia dari server, siap tampil.
   final String message;
 
-  /// field (snake_case) → pesan; untuk pesan di bawah isian.
   final Map<String, String> fieldErrors;
 
-  /// `request_id` server: dicocokkan backend dengan log server.
   final String? requestId;
 
-  /// Pesan + alasan per field ("Data tidak valid. Foto selfie wajib
-  /// diunggah."), untuk layar tanpa pesan di bawah isian.
-  /// Galat server (5xx): kode laporan agar driver bisa melapor ke admin.
   String get detail => [
     message,
     for (final m in fieldErrors.values) m.endsWith('.') ? m : '$m.',
@@ -91,19 +77,16 @@ class ApiException implements Exception {
   ].join(' ');
 
   @override
-  String toString() => 'ApiException($status $code)'; // tanpa data pengguna
+  String toString() => 'ApiException($status $code)';
 }
 
 typedef ApiResponse = ({int status, Object? body});
 
-/// Form multipart: isian teks + file (field, path). Field file boleh
-/// berulang (nota reimburse 1–5 file).
 typedef Multipart = ({
   Map<String, String> fields,
   List<(String, String)> files,
 });
 
-/// Satu panggilan HTTP (JSON atau [Multipart]); tes menggantinya.
 typedef HttpCall = Future<ApiResponse> Function(
   String method,
   Uri uri, {
@@ -112,7 +95,6 @@ typedef HttpCall = Future<ApiResponse> Function(
   Multipart? form,
 });
 
-/// Penyimpanan kunci–nilai; tes memakai memori.
 typedef SessionStore = ({
   Future<String?> Function() read,
   Future<void> Function(String) write,
@@ -131,7 +113,6 @@ class Session extends ChangeNotifier {
   String? _access, _refresh;
   DateTime? _expires;
 
-  /// Driver yang sedang login; null = belum/sudah logout.
   Driver? get driver => _driver;
 
   @visibleForTesting
@@ -140,8 +121,6 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Splash: pulihkan sesi tersimpan. Token kedaluwarsa diperbarui; gagal
-  /// karena offline = sesi tetap (diperbarui di request berikutnya).
   Future<void> restore() async {
     try {
       final raw = await _store.read();
@@ -155,12 +134,10 @@ class Session extends ChangeNotifier {
     try {
       await _renew();
     } on ApiException catch (e) {
-      if (e.status != 0) await _clear(); // refresh ditolak: login ulang
+      if (e.status != 0) await _clear();
     }
   }
 
-  /// POST /app/auth/login. Akun selain driver ditolak (pemilik project
-  /// 2026-12-08); server sendiri menolak akun dashboard (NO_APP_ACCESS).
   Future<void> login(String personalNumber, String password) async {
     final body = await _call('POST', '/app/auth/login', {
       'employee_id': personalNumber.trim(),
@@ -186,7 +163,6 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// POST /app/auth/logout lalu hapus sesi; gagal jaringan tetap keluar.
   Future<void> logout() async {
     final token = _access;
     await _clear();
@@ -198,8 +174,6 @@ class Session extends ChangeNotifier {
     }
   }
 
-  /// Request terautentikasi (dipakai endpoint berikutnya). 401 = refresh
-  /// sekali lalu ulangi; refresh ditolak = sesi dihapus.
   Future<Object?> authed(
     String method,
     String path, {
@@ -216,9 +190,6 @@ class Session extends ChangeNotifier {
     }
   }
 
-  /// Semua halaman list `MPage` ([path] tanpa page/page_size), 100 per
-  /// halaman. ponytail: maks. [maxPages] halaman (riwayat difilter di HP);
-  /// lebih dari itu: muat per halaman saat digulir + filter di server.
   Future<List<Object?>> allPages(String path, {int maxPages = 20}) async {
     final sep = path.contains('?') ? '&' : '?';
     final all = <Object?>[];
@@ -273,11 +244,11 @@ class Session extends ChangeNotifier {
         json: json,
         token: token,
         form: form,
-      ).timeout(Duration(seconds: form == null ? 20 : 40)); // upload foto
+      ).timeout(Duration(seconds: form == null ? 20 : 40));
     } on ApiException {
       rethrow;
     } on Object {
-      throw ApiException.offline; // SocketException, timeout, TLS
+      throw ApiException.offline;
     }
     if (r.status >= 200 && r.status < 300) return r.body;
     throw ApiException.fromBody(r.status, r.body);
@@ -314,7 +285,6 @@ class Session extends ChangeNotifier {
   }
 }
 
-/// Satu sesi untuk app; tes menggantinya.
 Session session = Session();
 
 SessionStore _secureStore() {
@@ -327,7 +297,6 @@ SessionStore _secureStore() {
   );
 }
 
-/// HTTP sungguhan (dart:io). Publik hanya untuk tes multipart lokal.
 @visibleForTesting
 Future<ApiResponse> ioCall(
   String method,
@@ -361,8 +330,6 @@ Future<ApiResponse> ioCall(
   }
 }
 
-/// multipart/form-data (RFC 7578). Tipe file dari ekstensi: .png, selain itu
-/// JPEG (kamera). Nama file tanpa folder HP.
 Future<void> _writeMultipart(HttpClientRequest req, Multipart form) async {
   final boundary = 'moover-${DateTime.now().microsecondsSinceEpoch}';
   req.headers.contentType = ContentType(

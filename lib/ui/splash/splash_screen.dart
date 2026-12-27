@@ -6,7 +6,6 @@ import '../landing/landing_screen.dart';
 import '../login/session.dart';
 import '../main_menu/main_menu_screen.dart';
 
-/// Gradient Splash: ink → navy → blue500 (V2.1, 2026-10-10).
 const splashGradient = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
@@ -14,9 +13,6 @@ const splashGradient = LinearGradient(
   stops: [0, 0.6, 1],
 );
 
-/// S00 Splash ±1,2 dtk lalu Landing; reduced motion tanpa animasi/jeda.
-/// Pemilik project 2026-12-08: sesi tersimpan dipulihkan selama animasi;
-/// ada sesi = langsung Main Menu, tanpa Landing/Login.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -56,7 +52,7 @@ class _SplashScreenState extends State<SplashScreen>
   Future<void> _goToLanding() async {
     if (_left || !mounted) return;
     _left = true;
-    await _restored; // biasanya selesai sebelum animasi (baca Keystore)
+    await _restored;
     if (!mounted) return;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final loggedIn = session.driver != null;
@@ -82,8 +78,6 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
-    // ponytail: tinggi 64 dp; ganti bila DESIGN.md menetapkan. Bidang putih
-    // (9,4:1; vs g500 4,38:1): logo di gradient 1,1–2,1:1.
     Widget logo = const DecoratedBox(
       decoration: BoxDecoration(
         color: MooverColors.surface,

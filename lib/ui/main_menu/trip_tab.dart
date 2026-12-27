@@ -1,7 +1,5 @@
 part of 'main_menu_screen.dart';
 
-/// Tab Trip V2.1 (pemilik project 2026-10-10). Available = clock-in,
-/// belum clock-out (2026-10-10), bukan toggle manual.
 class _TripTab extends StatelessWidget {
   const _TripTab();
 
@@ -26,7 +24,7 @@ class _TripTab extends StatelessWidget {
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 6, // V2.1
+          spacing: 6,
           children: [
             Wrap(
               alignment: WrapAlignment.spaceBetween,
@@ -38,7 +36,6 @@ class _TripTab extends StatelessWidget {
                   header: true,
                   child: Text('Trip', style: _titleStyle(context)),
                 ),
-                // D7: teks + warna; Available mengikuti clock-in.
                 clockedIn
                     ? const StatusBadge(label: 'Available', tone: StatusTone.ok)
                     : const StatusBadge(
@@ -63,11 +60,6 @@ class _TripTab extends StatelessWidget {
           available: clockedIn,
           onAdd: () => _addTrip(context),
         ),
-        // Dihapus agar Riwayat naik ke layar pertama: "Trip tambahan untuk"
-        // (2026-11-29), "Kendaraan Anda" (ada di Akun → Kendaraan, S19) dan
-        // "Tips berkendara" (teks statis) (pemilik project 2026-12-01).
-        // Riwayat per tanggal; cari/filter di S12, item → S13 (2026-10-13).
-        // Hanya [_historyPreview] terbaru; sisanya lewat "Lihat semua" (S12).
         ListenableBuilder(
           listenable: Listenable.merge([tripStatus, extraTrips]),
           builder: (context, _) {
@@ -131,11 +123,8 @@ class _TripTab extends StatelessWidget {
   }
 }
 
-/// Jumlah trip di pratinjau Riwayat tab Trip (pemilik project 2026-12-01).
 const _historyPreview = 5;
 
-/// Buka S11. Server: "berhasil" + maskot (D10); tanpa sesi: simulasi.
-/// Aksi lanjut Perlu konfirmasi (Q-B1).
 Future<void> _addTrip(BuildContext context) async {
   final messenger = ScaffoldMessenger.of(context);
   final trip = await Navigator.of(context)

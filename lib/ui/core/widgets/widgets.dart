@@ -1,4 +1,3 @@
-// Komponen reusable Moover. Cukup impor file ini.
 export 'agenda_card.dart';
 export 'avatar.dart';
 export 'bottom_navigation.dart';

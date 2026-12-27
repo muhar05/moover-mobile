@@ -3,13 +3,6 @@ import 'package:flutter/material.dart';
 import '../themes/theme.dart';
 import 'spread.dart';
 
-/// Kartu Agenda di header navy Beranda (V2.1). Tanpa jam besar (pemilik
-/// project 2026-11-24) dan rute (2026-10-10). Di [fill]: putih 11,6:1, sky
-/// 7,6:1, amber 8,1:1, bar 6,9:1. Tanpa aksi: Clock-in/out pindah ke tengah
-/// navigasi (pemilik project 2026-11-29).
-/// [clockedIn]: pill cyan (8,63:1 di navy, 6,9:1 di kartu). Bar = [progress]
-/// target trip harian, angkanya di [progressLabel] (pemilik project
-/// 2026-11-29; sebelumnya posisi jam operasional).
 class MooverAgendaCard extends StatelessWidget {
   const MooverAgendaCard({
     super.key,
@@ -25,7 +18,6 @@ class MooverAgendaCard extends StatelessWidget {
   final String clockInStatus;
   final String operatingHours;
 
-  /// 0–1; bar dekoratif, maknanya dibaca dari [progressLabel].
   final double progress;
   final String progressLabel;
   final bool clockedIn;
@@ -69,7 +61,7 @@ class MooverAgendaCard extends StatelessWidget {
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 10, // V2.1: pill ringkas 4×10
+                    horizontal: 10,
                     vertical: MooverSpace.xs,
                   ),
                   child: Text(
@@ -82,8 +74,7 @@ class MooverAgendaCard extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 14), // V2.1: gap 14
-            // ponytail: V2.1 gradient blue500 → cyan; cyan polos cukup.
+            const SizedBox(height: 14),
             ExcludeSemantics(
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(3),

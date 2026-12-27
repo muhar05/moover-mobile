@@ -16,8 +16,6 @@ double contrast(Color a, Color b) {
   return (max(la, lb) + 0.05) / (min(la, lb) + 0.05);
 }
 
-/// Seperti pumpAndSettle, tetapi selesai walau maskot Main Menu (jadwal
-/// kosong) beranimasi terus.
 Future<void> settle(WidgetTester tester) async {
   for (var i = 0; i < 30; i++) {
     await tester.pump(const Duration(milliseconds: 100));
@@ -84,7 +82,6 @@ void main() {
   testWidgets('PN + sandi benar: POST /app/auth/login, sesi tersimpan, ke '
       'Main Menu', (tester) async {
     await tester.pumpWidget(app());
-    // Spasi di PN diabaikan (trim), sama dengan validator.
     await login(tester, ' $fakePn ', fakePassword);
     expect(find.byType(MainMenuScreen), findsOneWidget);
     expect(find.byType(LoginScreen), findsNothing);
@@ -93,7 +90,6 @@ void main() {
     expect(json, {'employee_id': fakePn, 'password': fakePassword});
     expect(session.driver?.employeeId, fakePn);
     expect(store.value, contains('"refresh_token":"segar-1"'));
-    // Kata sandi tidak ikut disimpan.
     expect(store.value, isNot(contains(fakePassword)));
   });
 
@@ -109,7 +105,6 @@ void main() {
     expect(find.byType(MainMenuScreen), findsNothing);
     expect(session.driver, isNull);
     expect(store.value, isNull);
-    // Token pegawai langsung diakhiri di server.
     expect(api.calls.map((c) => c.$2), contains('/app/auth/logout'));
   });
 
@@ -273,7 +268,6 @@ void main() {
       tester.getRect(card).top,
       moreOrLessEquals(tester.getRect(header).bottom - 36),
     );
-    // Login di footer tetap (tidak digulir), di tepi bawah.
     expect(
       find.descendant(
         of: find.byType(SingleChildScrollView),

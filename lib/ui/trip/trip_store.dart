@@ -8,12 +8,6 @@ import '../main_menu/main_menu_screen.dart' show formatDate;
 import '../main_menu/mock_data.dart';
 import '../time_log/time_log_screen.dart' show formatHm;
 
-/// Trip Tipe A + hasil simulasi di SQLite (pemilik project 2026-10-14).
-/// ponytail: tanpa server/sinkronisasi/reset harian; ganti klien API saat
-/// U11–U17 Terverifikasi (offline: Q-T5).
-
-/// Isian S11 (KAK §5.1.6), satu penumpang. Format penumpang (K5) dan
-/// [origin] (Q-T4) Perlu konfirmasi. Titik dari peta (2026-10-14).
 typedef NewTrip = ({
   String passengerName,
   String passengerDivision,
@@ -21,15 +15,12 @@ typedef NewTrip = ({
   String destination,
   LatLng originPoint,
   LatLng destinationPoint,
-  // Alamat lengkap tujuan, diketik manual, opsional (2026-10-14).
   String? destinationAddress,
 });
 
-/// Path DB; tes memakai [inMemoryDatabasePath]. Terpisah dari reimburse.
 @visibleForTesting
 String tripDbPath = 'trip.db';
 
-/// Nilai DB status hasil simulasi; Terjadwal = tanpa baris.
 const _statuses = {
   'on_trip': onTrip,
   'waiting_feedback': waitingFeedback,
@@ -38,17 +29,14 @@ const _statuses = {
 
 class TripStore {
   Future<Database>? _db;
-  Database? _opened; // untuk [reset]
+  Database? _opened;
   Future<void>? _loaded;
 
-  // Future disimpan (bukan Database): pemanggil serentak memakai satu DB.
   Future<Database> _open() => _db ??= _openNew();
 
   Future<Database> _openNew() async => _opened = await openDatabase(
     tripDbPath,
     version: 5,
-    // Sudah satu instance lewat [_db]; tanpa ini sqflite memakai ulang DB
-    // lain dengan path sama (tes: ':memory:' reimburse).
     singleInstance: false,
     onCreate: (db, _) async {
       for (final sql in [
@@ -61,7 +49,6 @@ class TripStore {
         await db.execute(sql);
       }
     },
-    // v1 (tanpa titik peta) di HP demo: trip lama tetap, tanpa peta.
     onUpgrade: (db, from, _) async {
       if (from < 2) {
         for (final sql in _addPoints) {
@@ -78,7 +65,6 @@ class TripStore {
     },
   );
 
-  /// Muat sekali dari DB; nilai di memori menang.
   Future<void> load() => _loaded ??= _load();
 
   Future<void> _load() async {
@@ -142,15 +128,12 @@ class TripStore {
         ));
       }
       tripReports.value = {...reports, ...tripReports.value};
-      // Terakhir: pendengar [tripStatus] membaca [tripResults].
       tripStatus.value = {...statuses, ...tripStatus.value};
     } on Exception catch (e) {
-      // App tetap jalan dengan data mock; simulasi hanya di memori.
       debugPrint('Trip gagal dimuat dari perangkat: $e');
     }
   }
 
-  /// Simpan trip Tipe A baru (Terjadwal) ke jadwal hari ini.
   Future<Trip> add(NewTrip n) async {
     await load();
     final db = await _open();
@@ -158,7 +141,6 @@ class TripStore {
     String two(int v) => v.toString().padLeft(2, '0');
     final day = '${now.year}-${two(now.month)}-${two(now.day)}';
     final prefix = 'TRP-${day.replaceAll('-', '')}-';
-    // Rute disimpan "Asal → Tujuan": panah di isian akan memecah rute.
     String clean(String v) => v.trim().replaceAll('→', '-');
     final trip = await db.transaction((tx) async {
       final taken = {
@@ -167,7 +149,6 @@ class TripStore {
           r['number']! as String,
       }.where((number) => number.startsWith(prefix)).length;
       final row = {
-        // Format nomor mock web (belum Terverifikasi); server menerbitkan.
         'number': '$prefix${(taken + 1).toString().padLeft(4, '0')}',
         'trip_date': day,
         'pickup_time': '${two(now.hour)}:${two(now.minute)}',
@@ -189,7 +170,6 @@ class TripStore {
     return trip;
   }
 
-  /// Dari [setTripStatus]; [startedAt] memulihkan trip berjalan.
   Future<void> saveState(
     String number,
     TripStatus status,
@@ -197,7 +177,6 @@ class TripStore {
     DateTime? startedAt,
   ) async {
     try {
-      // Muat dulu: data DB hanya digabung sekali, sebelum perubahan baru.
       await load();
       final db = await _open();
       await db.insert('trip_state', {
@@ -215,7 +194,6 @@ class TripStore {
     }
   }
 
-  /// Dari [setTripStops]: seluruh daftar tujuan trip ditulis ulang.
   Future<void> saveStops(String number, List<TripStop> stops) async {
     try {
       await load();
@@ -243,7 +221,6 @@ class TripStore {
     }
   }
 
-  /// Dari [addTripReport]. Gagal simpan: laporan tetap di memori.
   Future<void> saveReport(String number, TripReport r) async {
     try {
       await load();
@@ -281,9 +258,7 @@ class TripStore {
 
 final tripStore = TripStore();
 
-/// Skema SQLite (lihat docs/TRIP_DATA.md).
 const tripSchema = [
-  // Trip tambahan Tipe A (S11). Semua isian wajib (KAK §5.1.6).
   '''
 CREATE TABLE trip (
   number TEXT PRIMARY KEY,
@@ -309,7 +284,6 @@ CREATE TABLE trip_state (
 )''',
 ];
 
-/// Migrasi v2: titik peta trip Tipe A (kosong untuk trip v1).
 const _addPoints = [
   'ALTER TABLE trip ADD COLUMN origin_lat REAL',
   'ALTER TABLE trip ADD COLUMN origin_lng REAL',
@@ -317,7 +291,6 @@ const _addPoints = [
   'ALTER TABLE trip ADD COLUMN destination_lng REAL',
 ];
 
-/// Migrasi v3: tujuan S09; seq 0 = tujuan awal, arrived_at null = belum.
 const _addStops = '''
 CREATE TABLE trip_stop (
   trip_number TEXT NOT NULL,
@@ -329,14 +302,11 @@ CREATE TABLE trip_stop (
   PRIMARY KEY (trip_number, seq)
 )''';
 
-/// Migrasi v4: alamat manual opsional (Tipe A dan tujuan S09).
 const _addAddress = [
   'ALTER TABLE trip ADD COLUMN destination_address TEXT',
   'ALTER TABLE trip_stop ADD COLUMN address TEXT',
 ];
 
-/// Migrasi v5: laporan kendala trip berjalan ke admin (2026-11-24).
-/// Status tindak lanjut admin: Belum ditentukan (butuh server).
 const _addReports = '''
 CREATE TABLE trip_report (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -347,7 +317,6 @@ CREATE TABLE trip_report (
   reported_at TEXT NOT NULL
 )''';
 
-/// Juga mengisi [tripPoints] dan [tripPassengers].
 Trip _tripFromRow(Map<String, Object?> r) {
   final trip = _tripOf(r);
   tripPassengers[trip.number] = [
@@ -381,23 +350,17 @@ Trip _tripOf(Map<String, Object?> r) => (
   tone: StatusTone.neutral,
 );
 
-// ---- Trip dari server (pemilik project 2026-12-24: data trip mengikuti
-// server staging). Login = server; tanpa sesi (tes) = demo + SQLite. ----
-
-/// Trip hari ini + riwayat dari server; null = belum dimuat / gagal.
 final serverTrips = ValueNotifier<({List<Trip> today, List<Trip> history})?>(
   null,
 );
 
-/// Ada sesi: trip, aksi, dan posisi lewat API.
 bool get tripsOnServer => session.driver != null;
 
-/// GET /app/trips/today + riwayat. Gagal (offline): data lama tetap.
 Future<void> loadServerTrips() async {
   try {
     final [today, history] = await Future.wait([
       session.authed('GET', '/app/trips/today'),
-      session.allPages('/app/trips'), // riwayat lengkap untuk cari/filter
+      session.allPages('/app/trips'),
     ]);
     serverTrips.value = (
       today: [for (final j in today! as List) applyTrip(_map(j))],
@@ -408,15 +371,12 @@ Future<void> loadServerTrips() async {
   }
 }
 
-/// Logout: akun berikutnya tidak melihat trip akun ini.
 void clearServerTrips() {
   serverTrips.value = null;
   activeTrip.value = null;
   tripStatus.value = const {};
 }
 
-/// POST /app/trips/{number}/[action] → MTrip baru di layar. Gagal =
-/// [ApiException] (pesan server siap tampil), layar tidak berubah.
 Future<Trip> tripAction(Trip t, String action, [Object? json]) async {
   final j = await session.authed(
     'POST',
@@ -434,7 +394,6 @@ Future<Trip> tripAction(Trip t, String action, [Object? json]) async {
   return trip;
 }
 
-/// POST /app/trips (Tipe A, wajib clock-in) → masuk jadwal hari ini.
 Future<Trip> createServerTrip(NewTrip n) async {
   Map<String, num> coords(LatLng p) => {'lat': p.latitude, 'lng': p.longitude};
   final j = await session.authed(
@@ -463,7 +422,6 @@ Future<Trip> createServerTrip(NewTrip n) async {
   return trip;
 }
 
-/// POST laporan kendala; tersimpan di layar setelah server menerima.
 Future<void> reportToServer(Trip t, TripReport r) async {
   await session.authed(
     'POST',
@@ -502,13 +460,10 @@ LatLng? _point(Object? c) => switch (c) {
 DateTime? _time(Object? v) =>
     v is String ? DateTime.tryParse(v)?.toLocal() : null;
 
-/// `MTrip` → [Trip] + titik, penumpang, tujuan, hasil, laporan, status, dan
-/// trip berjalan di notifier layar.
 @visibleForTesting
 Trip applyTrip(Map<String, Object?> j) {
   final number = j['number']! as String;
   final at = _time(j['scheduled_at']) ?? DateTime.now();
-  // Rute "Asal → Tujuan": panah di nama akan memecah rute.
   String clean(Object? v) => '${v ?? '-'}'.replaceAll('→', '-');
   final passengers = [
     for (final p in (j['passengers'] as List?) ?? const [])
@@ -578,7 +533,6 @@ Trip applyTrip(Map<String, Object?> j) {
   } else if (active?.trip.number == number) {
     activeTrip.value = null;
   }
-  // Terakhir: pendengar [tripStatus] membaca data di atas.
   tripStatus.value = {...tripStatus.value, number: status};
   return trip;
 }

@@ -7,9 +7,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../themes/theme.dart';
 
-/// Status jaringan untuk banner offline (pemilik project 2026-12-20).
-/// connectivity_plus hanya memberi petunjuk ("Wi-Fi tersambung" belum tentu
-/// ada internet); request tetap menangani galat sendiri.
 class Connection extends ChangeNotifier with WidgetsBindingObserver {
   Connection({
     Stream<List<ConnectivityResult>> Function()? changes,
@@ -22,7 +19,6 @@ class Connection extends ChangeNotifier with WidgetsBindingObserver {
   StreamSubscription<List<ConnectivityResult>>? _sub;
   bool _online = true;
 
-  /// false = tidak ada jaringan sama sekali (Wi-Fi & data mati).
   bool get online => _online;
 
   void start() {
@@ -32,7 +28,6 @@ class Connection extends ChangeNotifier with WidgetsBindingObserver {
     unawaited(_refresh());
   }
 
-  /// Android 8+: perubahan saat di latar tidak terkirim; cek saat kembali.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) unawaited(_refresh());
@@ -61,13 +56,8 @@ class Connection extends ChangeNotifier with WidgetsBindingObserver {
   }
 }
 
-/// Satu untuk app; tes menggantinya.
 Connection connection = Connection();
 
-/// Banner "Tidak ada koneksi internet" di atas semua layar; hilang saat
-/// tersambung lagi. Putih di [background] (≥4,5:1, diuji). Tanpa animasi.
-/// Dipasang di MaterialApp.builder (di luar Navigator) sehingga tidak masuk
-/// pohon semantik: TalkBack diberi tahu lewat pengumuman saat status berubah.
 class MooverOfflineBanner extends StatefulWidget {
   const MooverOfflineBanner({super.key, required this.child});
 
@@ -77,7 +67,6 @@ class MooverOfflineBanner extends StatefulWidget {
   static const offlineText = 'Tidak ada koneksi internet';
   static const onlineText = 'Koneksi internet tersambung kembali';
 
-  /// Pengumuman TalkBack; tes menggantinya.
   static void Function(BuildContext context, String message) announce =
       (context, message) => SemanticsService.sendAnnouncement(
         View.of(context),
@@ -153,8 +142,6 @@ class _MooverOfflineBannerState extends State<MooverOfflineBanner> {
             ),
           ),
         ),
-        // Banner sudah memakai ruang status bar: layar di bawahnya tidak
-        // perlu menambah padding atas lagi.
         Expanded(
           child: MediaQuery.removePadding(
             context: context,

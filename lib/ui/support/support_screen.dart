@@ -6,19 +6,14 @@ import '../core/themes/theme.dart';
 import '../core/widgets/widgets.dart';
 import '../main_menu/mock_data.dart';
 
-/// Buka [Uri] di app bawaan; false = gagal. Diganti di tes. Dipakai S21
-/// dan atribusi peta. url_launcher disetujui pemilik project 2026-10-20.
 Future<bool> Function(Uri) openExternal = (uri) async {
   try {
     return await launchUrl(uri, mode: LaunchMode.externalApplication);
   } on Exception {
-    return false; // mis. tidak ada aplikasi yang bisa membuka
+    return false;
   }
 };
 
-/// S21 Hubungi Support (KAK §5.1.13), dibuka dari Akun (S17).
-/// ponytail: [contacts] MOCK/DEMO; kontak asli Perlu konfirmasi (Q-B8).
-/// Jam layanan Belum ditentukan.
 class SupportScreen extends StatelessWidget {
   const SupportScreen({super.key, required this.contacts});
 
@@ -34,7 +29,7 @@ class SupportScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    const tone = StatusTone.live; // sama dengan grup Bantuan di Akun
+    const tone = StatusTone.live;
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -50,7 +45,6 @@ class SupportScreen extends StatelessWidget {
           MooverSpace.xl + MediaQuery.paddingOf(context).bottom,
         ),
         children: [
-          // Kontak kosong dari server (diatur admin, 2026-12-17).
           if (contacts.isEmpty)
             const EmptyView(
               message: 'Kontak support belum tersedia. Hubungi admin kantor.',
@@ -78,10 +72,10 @@ class SupportScreen extends StatelessWidget {
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
                               horizontal: MooverSpace.lg,
-                              vertical: 14, // sama dengan baris menu Akun
+                              vertical: 14,
                             ),
                             child: Row(
-                              spacing: 14, // sama dengan baris menu Akun
+                              spacing: 14,
                               children: [
                                 Container(
                                   width: 40,

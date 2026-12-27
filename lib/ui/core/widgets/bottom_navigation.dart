@@ -4,20 +4,12 @@ import '../themes/theme.dart';
 
 typedef MooverNavItem = ({String label, IconData icon, IconData selectedIcon});
 
-/// Tombol bulat di tengah navigasi; [onPressed] null = nonaktif.
 typedef MooverNavAction = ({
   String label,
   IconData icon,
   VoidCallback? onPressed,
 });
 
-/// Navigasi bawah mengambang (pemilik project 2026-11-15). Aktif: sel biru
-/// selebar area ketuk, ikon + label putih w800 7,59:1 (pemilik project
-/// 2026-11-29); tak aktif w600 6,13:1. Label maks. 130% agar 4 tab muat di
-/// 320dp. Reduced motion: tanpa animasi.
-///
-/// [action]: tombol bulat menonjol di tengah, gaya tombol QRIS app bank
-/// (pemilik project 2026-11-29). Ikon putih di primary 7,59:1.
 class MooverBottomNavigation extends StatelessWidget {
   const MooverBottomNavigation({
     super.key,
@@ -34,7 +26,6 @@ class MooverBottomNavigation extends StatelessWidget {
 
   static const actionSize = 60.0;
 
-  /// Tinggi tombol tengah di atas tepi bar.
   static const actionRaise = 24.0;
 
   @override
@@ -56,8 +47,6 @@ class MooverBottomNavigation extends StatelessWidget {
     ];
     final action = this.action;
     if (action != null) {
-      // Slot tengah: label di bawah tombol bulat (Stack di bawah), ikut
-      // bisa diketuk. Semantik cukup dari tombol bulat (tooltip).
       tabs.insert(
         tabs.length ~/ 2,
         Expanded(
@@ -65,14 +54,13 @@ class MooverBottomNavigation extends StatelessWidget {
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: action.onPressed,
-              // Kolom seperti tab: label sebaris dengan label tab lain.
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 56),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const SizedBox(height: 33), // = pill 30 + jarak 3
+                    const SizedBox(height: 33),
                     _label(
                       context,
                       action.label,
@@ -121,7 +109,6 @@ class MooverBottomNavigation extends StatelessWidget {
     );
     return SafeArea(
       top: false,
-      // Padding di dalam SafeArea: jarak bawah di atas gesture bar.
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
           MooverSpace.lg,
@@ -131,8 +118,6 @@ class MooverBottomNavigation extends StatelessWidget {
         ),
         child: action == null
             ? bar
-            // Stack setinggi tombol yang menonjol agar seluruh lingkaran
-            // bisa diketuk.
             : Stack(
                 alignment: Alignment.topCenter,
                 children: [
@@ -150,7 +135,6 @@ class MooverBottomNavigation extends StatelessWidget {
                       foregroundColor: MooverColors.surface,
                       disabledBackgroundColor: MooverColors.hairline,
                       disabledForegroundColor: MooverColors.textMuted,
-                      // Cincin putih memisahkan tombol dari bar dan konten.
                       side: const BorderSide(
                         color: MooverColors.surface,
                         width: 4,
@@ -206,7 +190,6 @@ class _NavButton extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: radius,
-          // Indikator aktif = bentuk sorotan ketuk, diisi primary.
           child: AnimatedContainer(
             duration: duration,
             curve: Curves.easeOutCubic,
@@ -227,7 +210,7 @@ class _NavButton extends StatelessWidget {
                     color: color,
                   ),
                 ),
-                const SizedBox(height: 3), // V2.1: jarak ikon–label
+                const SizedBox(height: 3),
                 _label(
                   context,
                   item.label,

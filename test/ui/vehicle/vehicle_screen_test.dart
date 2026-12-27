@@ -7,7 +7,6 @@ import 'package:moover/ui/vehicle/vehicle_screen.dart';
 
 import '../core/design_system_test.dart' show contrast;
 
-// Nilai non-mock: terbukti datang dari parameter.
 const sample = (
   model: 'Mobil Uji',
   plate: 'B 9 UJI',
@@ -31,7 +30,7 @@ void main() {
   ) async {
     final handle = tester.ensureSemantics();
     await tester.pumpWidget(app(sample));
-    expect(find.text('Kendaraan'), findsOneWidget); // judul
+    expect(find.text('Kendaraan'), findsOneWidget);
     for (final (label, value) in [
       ('Model', sample.model),
       ('Nomor polisi', sample.plate),
@@ -71,7 +70,6 @@ void main() {
     addTearDown(tester.view.reset);
     for (final v in [sample, null]) {
       await tester.pumpWidget(app(v, textScale: 2));
-      // Maskot bergerak terus: pumpAndSettle tidak pernah selesai.
       await tester.pump(const Duration(seconds: 1));
       expect(tester.takeException(), isNull, reason: '$v');
     }

@@ -9,9 +9,6 @@ import 'package:moover/ui/trip/trip_tracker.dart';
 
 import '../core/design_system_test.dart' show contrast;
 
-// Marker posisi driver S08 (pemilik project 2026-12-04): meluncur mulus ke
-// titik GPS baru dan berputar mengikuti arah; reduced motion = lompat.
-
 TripPosition pos(double lat, double lng, [double? heading]) => (
   at: DateTime(2030),
   lat: lat,
@@ -54,7 +51,6 @@ void main() {
     expect(mid.longitude, inExclusiveRange(106.8, 106.81));
     await tester.pump(DriverMarkerLayer.glide);
     expect(marker(tester).point, const LatLng(-6.21, 106.81));
-    // Gerak tidak berhenti sebelum titik GPS berikutnya (tiap 3 dtk).
     expect(
       DriverMarkerLayer.glide,
       greaterThanOrEqualTo(TripTracker.readEvery),
@@ -81,8 +77,8 @@ void main() {
   });
 
   test('belok lewat jalur terpendek', () {
-    expect(nearestTurn(350, 10), 370); // +20°, bukan −340°
-    expect(nearestTurn(10, 350), -10); // −20°
+    expect(nearestTurn(350, 10), 370);
+    expect(nearestTurn(10, 350), -10);
     expect(nearestTurn(90, 180), 180);
     expect(nearestTurn(0, 0), 0);
   });
@@ -91,8 +87,6 @@ void main() {
     await tester.pumpWidget(map(pos(-6.2, 106.8, 0)));
     await tester.pumpWidget(map(pos(-6.2, 106.8001, 90)));
     await tester.pump(DriverMarkerLayer.glide);
-    // Transform terdekat di atas mobil (flutter_map punya Transform
-    // sendiri di luar marker).
     final m = tester
         .widget<Transform>(
           find
@@ -103,7 +97,6 @@ void main() {
               .first,
         )
         .transform;
-    // 90°: sumbu x menunjuk ke bawah (cos 0, sin 1).
     expect(m.entry(0, 0), closeTo(0, 1e-9));
     expect(m.entry(1, 0), closeTo(1, 1e-9));
   });
@@ -116,7 +109,6 @@ void main() {
       matching: find.byType(DriverCar),
     );
     expect(car, findsOneWidget);
-    // Panjang > lebar: memanjang searah gerak (diputar oleh heading).
     final size = tester.getSize(car);
     expect(size.height, greaterThan(size.width));
     expect(
@@ -126,22 +118,20 @@ void main() {
       ),
       findsNothing,
     );
-    // Bodi primary, tepi putih: terlihat di tile terang (≥3:1 non-teks).
     expect(
       tester.renderObject(
         find.descendant(of: car, matching: find.byType(CustomPaint)),
       ),
-      // Versi detail 2026-12-24: bodi gradient (primary di tengah sisi).
       paints
-        ..path() // bayangan
-        ..rrect(color: MooverColors.text) // ban
+        ..path()
+        ..rrect(color: MooverColors.text)
         ..something(
           (m, args) =>
               m == #drawPath &&
               (args[1] as Paint).color == MooverColors.surface &&
               (args[1] as Paint).style == PaintingStyle.stroke,
-        ) // tepi putih bodi
-        ..rrect(color: MooverColors.primary), // spion
+        )
+        ..rrect(color: MooverColors.primary),
     );
     expect(
       contrast(MooverColors.primary, MooverColors.blueTint),
@@ -187,7 +177,6 @@ void main() {
 
     setUp(() {
       asked = [];
-      // Rute jalan palsu: lewat satu titik belok di tengah.
       fetchRoute = (pts) async {
         asked.add(pts);
         final [a, b] = pts;
@@ -238,7 +227,6 @@ void main() {
         'tanpa menebak dari jarak', (tester) async {
       await tester.pumpWidget(layer(pos(-6.2, 106.8)));
       await tester.pump();
-      // Di titik jemput tapi belum ditandai: tetap ke jemput.
       await tester.pumpWidget(layer(pos(-6.2101, 106.8101)));
       await tester.pump(DriverMarkerLayer.glide);
       expect(line(tester).last, pickup);
@@ -253,10 +241,10 @@ void main() {
     ) async {
       await tester.pumpWidget(layer(pos(-6.2, 106.8)));
       await tester.pump();
-      await tester.pumpWidget(layer(pos(-6.2005, 106.8))); // ±55 m
+      await tester.pumpWidget(layer(pos(-6.2005, 106.8)));
       await tester.pump(DriverMarkerLayer.glide);
       expect(asked, hasLength(1));
-      await tester.pumpWidget(layer(pos(-6.203, 106.8))); // ±330 m
+      await tester.pumpWidget(layer(pos(-6.203, 106.8)));
       await tester.pump(DriverMarkerLayer.glide);
       expect(asked, hasLength(2));
     });

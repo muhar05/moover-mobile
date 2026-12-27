@@ -11,11 +11,8 @@ import '../time_log/time_log_screen.dart' show formatHm;
 import 'reimburse_form_screen.dart';
 import 'reimburse_store.dart';
 
-/// Format D4 tanpa hari: "8 Okt 2026".
 String shortDate(DateTime d) => formatDate(d).split(', ').last;
 
-/// Buka S15. Server: setelah diterima ("terkirim"); demo: tanpa "berhasil"
-/// (D10), disimpan di perangkat.
 Future<void> openReimburseForm(
   BuildContext context, {
   Reimbursement? resubmit,
@@ -49,10 +46,6 @@ Future<void> openReimburseForm(
     );
 }
 
-/// S16 Detail & Timeline Reimburse (KAK §5.1.16, §6.4). Usulan aktif.
-/// Login: rincian dari GET /app/reimbursements/{id} saat dibuka; tanpa sesi:
-/// SQLite perangkat. Notifikasi status: Q-T2. ponytail: bukti transfer
-/// hanya "Terlampir", file belum bisa dibuka.
 class ReimburseDetailScreen extends StatefulWidget {
   const ReimburseDetailScreen({super.key, required this.id});
 
@@ -146,7 +139,7 @@ class _ReimburseDetailScreenState extends State<ReimburseDetailScreen> {
           ],
           Card(
             child: Padding(
-              padding: const EdgeInsets.all(18), // sama dengan kartu S07
+              padding: const EdgeInsets.all(18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: MooverSpace.md,
@@ -208,7 +201,6 @@ class _ReimburseDetailScreenState extends State<ReimburseDetailScreen> {
                     if (t.proof == null)
                       row('Bukti', 'Contoh (tanpa file)')
                     else ...[
-                      // Gambar tampil langsung; PDF/lainnya dibuka app HP.
                       if ((t.proofMime ?? '').startsWith('image/'))
                         ReceiptPhoto(t.proof, label: 'Bukti transfer'),
                       OutlinedButton.icon(
@@ -261,8 +253,6 @@ class _ReimburseDetailScreenState extends State<ReimburseDetailScreen> {
   }
 }
 
-/// Buka bukti transfer di app HP (browser / penampil PDF). Link berlaku
-/// 15 menit: kedaluwarsa = muat ulang detail.
 Future<void> _openProof(BuildContext context, String url) async {
   if (await openExternal(Uri.parse(url)) || !context.mounted) return;
   ScaffoldMessenger.of(context)
@@ -272,7 +262,6 @@ Future<void> _openProof(BuildContext context, String url) async {
     );
 }
 
-/// Catatan penolakan (KAK §5.5.2): err di errBg.
 class RejectionNote extends StatelessWidget {
   const RejectionNote(this.note, {super.key});
 
@@ -343,7 +332,7 @@ class _Step extends StatelessWidget {
                   width: 14,
                   height: 14,
                   decoration: ShapeDecoration(
-                    color: tone.foreground, // titik ≥3:1 di latar (D9)
+                    color: tone.foreground,
                     shape: const CircleBorder(),
                   ),
                 ),

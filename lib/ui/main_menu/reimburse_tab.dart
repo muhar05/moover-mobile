@@ -1,7 +1,5 @@
 part of 'main_menu_screen.dart';
 
-/// S14 Daftar Reimburse (KAK §5.1.16), gaya tab Trip V2.1. Usulan aktif.
-/// Data SQLite perangkat (pemilik project 2026-10-14).
 class _ReimburseTab extends StatefulWidget {
   const _ReimburseTab();
 
@@ -10,7 +8,6 @@ class _ReimburseTab extends StatefulWidget {
 }
 
 class _ReimburseTabState extends State<_ReimburseTab> {
-  // null = semua.
   ReimburseStatus? _status;
 
   void filter(ReimburseStatus? status) => setState(() => _status = status);
@@ -32,7 +29,6 @@ class _ReimburseTabState extends State<_ReimburseTab> {
     ].length;
     Widget chip(String label, ReimburseStatus? status) {
       final selected = _status == status;
-      // Terpilih: putih di primary 8,62:1; tidak: tepi muted 5,76:1 (D9).
       return ChoiceChip(
         label: Text('$label ${count(status)}'),
         selected: selected,
@@ -57,7 +53,6 @@ class _ReimburseTabState extends State<_ReimburseTab> {
       for (final r in all ?? <Reimbursement>[])
         if (r.status == ReimburseStatus.rejected) r,
     ];
-    // Bulan pengajuan, terbaru dulu (data sudah urut tanggal turun).
     final months = {for (final r in items) _monthOf(r.draft.date)};
 
     return _TabPage(
@@ -99,7 +94,6 @@ class _ReimburseTabState extends State<_ReimburseTab> {
                 'Pengajuan',
                 trailing: '${items.length} item',
               ),
-              // Satu baris digeser (pemilik project 2026-12-01).
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 clipBehavior: Clip.none,
@@ -136,11 +130,8 @@ class _ReimburseTabState extends State<_ReimburseTab> {
   }
 }
 
-/// "Okt 2026": kelompok bulan daftar reimburse (pemilik project 2026-12-01).
 String _monthOf(DateTime d) => shortDate(d).split(' ').skip(1).join(' ');
 
-/// Ringkasan nominal (pemilik project 2026-12-01), gaya petak Beranda.
-/// Diproses = Diajukan + Disetujui (belum ditransfer, KAK §6.7).
 class _ReimburseSummary extends StatelessWidget {
   const _ReimburseSummary(this.all);
 
@@ -172,8 +163,6 @@ class _ReimburseSummary extends StatelessWidget {
   }
 }
 
-/// Pengajuan Ditolak perlu diperbaiki (pemilik project 2026-12-01): ke S16
-/// (satu) atau filter Ditolak (lebih). Teks err di latar err 5,9:1 (D6).
 class _RejectedBanner extends StatelessWidget {
   const _RejectedBanner(this.rejected);
 
@@ -234,8 +223,6 @@ class _RejectedBanner extends StatelessWidget {
   }
 }
 
-/// Aksi Ajukan, ringkas satu baris (pemilik project 2026-12-01; sebelumnya
-/// kartu navy ±150 dp). Putih 14,5:1, sky 9,54:1, label navy di cyan 8,63:1.
 class _SubmitCard extends StatelessWidget {
   const _SubmitCard();
 
@@ -264,7 +251,7 @@ class _SubmitCard extends StatelessWidget {
           ),
         ),
         Text(
-          'Ajukan dengan foto nota.', // KAK §5.1.15
+          'Ajukan dengan foto nota.',
           style: textTheme.bodySmall?.copyWith(color: MooverColors.sky),
         ),
       ],
@@ -276,8 +263,6 @@ class _SubmitCard extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.all(MooverSpace.lg),
-        // Sempit (teks besar / 320 dp): tombol di bawah teks. ponytail: ambang
-        // 300 dp empiris, lebar konten ±353 dp di HP 393 dp.
         child: LayoutBuilder(
           builder: (context, c) =>
               c.maxWidth / MediaQuery.textScalerOf(context).scale(1) < 300

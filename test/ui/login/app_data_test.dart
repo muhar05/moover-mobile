@@ -6,9 +6,6 @@ import 'package:moover/ui/main_menu/mock_data.dart';
 
 import '../../fake_api.dart';
 
-// Data baca dari API (2026-12-17): profil, kendaraan, referensi, bantuan.
-// Respons palsu = bentuk server asli; belum dimuat = nilai demo.
-
 void main() {
   late FakeApi api;
   late AppData data;

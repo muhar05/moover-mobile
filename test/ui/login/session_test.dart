@@ -6,9 +6,6 @@ import 'package:moover/ui/login/session.dart';
 
 import '../../fake_api.dart';
 
-// Sesi login API (pemilik project 2026-12-08): simpan, pulihkan, refresh,
-// logout. Server palsu = bentuk respons server asli.
-
 void main() {
   late FakeApi api;
   late MemoryStore store;

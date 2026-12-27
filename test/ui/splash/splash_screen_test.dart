@@ -39,7 +39,7 @@ void main() {
     final handle = tester.ensureSemantics();
     await tester.pumpWidget(app(NavCount()));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600)); // fade selesai
+    await tester.pump(const Duration(milliseconds: 600));
     expect(find.byType(MooverLogo), findsOneWidget);
     expect(find.bySemanticsLabel('Moover'), findsOneWidget);
 
@@ -73,7 +73,6 @@ void main() {
       Color(0xFF06275C),
       Color(0xFF0A84D8),
     ]);
-    // Warna logo terbanyak ±#0040A0 di atas bidang putih.
     expect(
       contrast(const Color(0xFF0040A0), MooverColors.surface),
       greaterThanOrEqualTo(4.5),
@@ -99,7 +98,6 @@ void main() {
       expect(find.byType(SplashScreen), findsNothing);
       expect(nav.replaces, 1);
 
-      // Back sistem: tidak ada route di bawah Landing.
       expect(
         tester.state<NavigatorState>(find.byType(Navigator)).canPop(),
         isFalse,
@@ -135,7 +133,6 @@ void main() {
   ) async {
     final nav = NavCount();
     await tester.pumpWidget(app(nav, reduceMotion: true));
-    // Hanya logo; transisi route dan FAB bukan animasi logo.
     Finder logoWrap(Type t) => find.descendant(
       of: find.byType(SplashScreen),
       matching: find.ancestor(
@@ -145,8 +142,8 @@ void main() {
     );
     expect(logoWrap(FadeTransition), findsNothing);
     expect(logoWrap(ScaleTransition), findsNothing);
-    await tester.pump(); // post-frame: navigasi
-    await tester.pump(); // transisi Duration.zero
+    await tester.pump();
+    await tester.pump();
     expect(find.byType(LandingScreen), findsOneWidget);
     expect(find.byType(SplashScreen), findsNothing);
 
@@ -160,7 +157,6 @@ void main() {
     final nav = NavCount();
     await tester.pumpWidget(app(nav));
     await tester.pump(const Duration(milliseconds: 300));
-    // flutter_test menggagalkan test bila ticker/timer masih aktif.
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 2));
     expect(nav.replaces, 0);

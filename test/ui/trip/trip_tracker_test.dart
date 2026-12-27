@@ -4,10 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart' show LocationPermission;
 import 'package:moover/ui/trip/trip_tracker.dart';
 
-// Lokasi trip (U25, pemilik project 2026-12-04): tiap 5 menit selama trip
-// berjalan, antre saat gagal kirim, berhenti saat End/Cancel, izin ditolak
-// = tidak mengirim tapi trip tetap jalan.
-
 TripPosition at(DateTime t, [double lat = -6.2]) =>
     (at: t, lat: lat, lng: 106.8, accuracyM: 10, speedKmh: 30, heading: 90);
 
@@ -103,7 +99,6 @@ void main() {
       final t = tracker();
       await t.start('TRP-1');
       expect(t.state.value, TrackingState.serviceOff);
-      // Driver menyalakan GPS lalu Coba lagi.
       serviceOn = true;
       await t.retry();
       expect(t.state.value, TrackingState.sharing);
@@ -119,7 +114,7 @@ void main() {
     await t.start('TRP-1');
     gps.add(at(t0));
     await pumpEventQueue();
-    await t.start('TRP-1'); // pulih/rebuild: tetap jalan, interval tetap
+    await t.start('TRP-1');
     gps.add(at(t0.add(const Duration(minutes: 1))));
     await pumpEventQueue();
     expect(sent, hasLength(1));
@@ -165,9 +160,8 @@ void main() {
     t.watch(true);
     expect(asked.last, TripTracker.readEvery);
     expect(t.readInterval, const Duration(seconds: 3));
-    t.watch(true); // tidak membuka ulang bila tidak berubah
+    t.watch(true);
     expect(asked, hasLength(2));
-    // Titik setelah ganti interval tetap diterima (tanpa jeda).
     gps.add(at(t0.add(const Duration(seconds: 3)), -6.25));
     await pumpEventQueue();
     expect(t.position.value?.lat, -6.25);
@@ -183,8 +177,6 @@ void main() {
 
   test('ganti interval benar-benar membuka GPS baru (geolocator memakai ulang '
       'stream yang masih didengar)', () async {
-    // Meniru geolocator_android 5.2.1: stream disimpan selama masih ada
-    // pendengar; baru dibuat ulang (dengan interval baru) setelah kosong.
     StreamController<TripPosition>? cached;
     Duration? active;
     final t = TripTracker(

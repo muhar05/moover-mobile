@@ -5,14 +5,10 @@ import 'package:moover/ui/trip/trip_detail_screen.dart';
 
 import '../../fake_api.dart';
 
-// Peta lewat API Moover (2026-12-17): fungsi asli (bukan pengganti tes)
-// memanggil /app/geo/* dengan token; respons = server asli (diuji langsung).
-
 RoadRoute road(List<LatLng> p) => (line: p, meters: 1000, seconds: 60);
 
 void main() {
   late FakeApi api;
-  // Fungsi asli disimpan sebelum tes lain menggantinya.
   final realRoute = fetchRoute;
   final realReverse = reverseGeocode;
   final realSearch = searchPlaces;
@@ -62,7 +58,6 @@ void main() {
     api.overrides['/app/geo/route'] = (_) => err(404, 'NOT_FOUND', 'x');
     await realRoute([for (var i = 0; i < 30; i++) LatLng(i / 100, 0)]);
     expect(((api.calls.last.$3! as Map)['points'] as List).length, 25);
-    // Satu titik: tidak memanggil server (server minta 2–25).
     api.calls.clear();
     expect(await realRoute(const [LatLng(0, 0)]), isNull);
     expect(api.calls, isEmpty);
@@ -144,7 +139,7 @@ void main() {
       final again = await cachedRoute(a, load);
       expect(calls, 1);
       expect(identical(first, again), isTrue);
-      await cachedRoute(b, load); // urutan beda = rute beda
+      await cachedRoute(b, load);
       expect(calls, 2);
     });
 
@@ -188,8 +183,8 @@ void main() {
       for (var i = 0; i < 50; i++) {
         await cachedRoute(p(i), load);
       }
-      await cachedRoute(p(0), load); // dibuka lagi → jadi terbaru
-      await cachedRoute(p(50), load); // penuh: buang yang paling lama (p1)
+      await cachedRoute(p(0), load);
+      await cachedRoute(p(50), load);
       final before = calls;
       await cachedRoute(p(0), load);
       expect(calls, before, reason: 'p0 masih tersimpan');

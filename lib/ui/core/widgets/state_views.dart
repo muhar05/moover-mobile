@@ -3,21 +3,17 @@ import 'package:flutter/material.dart';
 import '../themes/theme.dart';
 import 'mascot.dart';
 
-/// Berhasil (D10): HANYA setelah server mengonfirmasi (pemilik project
-/// 2026-12-24). Sheet maskot "Berhasil" + pesan, ditutup dengan "Oke".
-/// Diumumkan TalkBack lewat judul sheet.
 Future<void> showSuccess(
   BuildContext context, {
   required String title,
   String? message,
 }) => showModalBottomSheet<void>(
   context: context,
-  // Setinggi isi (bukan maks. 9/16 layar): Oke tetap terlihat.
   isScrollControlled: true,
   showDragHandle: true,
   backgroundColor: MooverColors.surface,
   shape: const RoundedRectangleBorder(
-    borderRadius: BorderRadius.vertical(top: Radius.circular(28)), // V2.1
+    borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
   ),
   builder: (context) {
     final textTheme = Theme.of(context).textTheme;
@@ -51,7 +47,6 @@ Future<void> showSuccess(
               Text(
                 message,
                 textAlign: TextAlign.center,
-                // muted di putih 6,13:1.
                 style: textTheme.bodyMedium?.copyWith(
                   color: MooverColors.textMuted,
                 ),
@@ -68,8 +63,6 @@ Future<void> showSuccess(
   },
 );
 
-/// Disetujui (D10): pesan jelas + "Coba lagi". Maskot "Terkendala"
-/// (pemilik project 2026-12-20).
 class ErrorView extends StatelessWidget {
   const ErrorView({super.key, required this.message, required this.onRetry});
 
@@ -84,9 +77,6 @@ class ErrorView extends StatelessWidget {
   );
 }
 
-/// Disetujui (D10): satu kalimat. Ikon diganti maskot (pemilik project
-/// 2026-12-20): data kosong = Tidur, pencarian kosong = Kosong, tidak
-/// ditemukan = Bingung.
 class EmptyView extends StatelessWidget {
   const EmptyView({
     super.key,
@@ -136,7 +126,6 @@ class _StateMessage extends StatelessWidget {
   }
 }
 
-/// Disetujui (D10): skeleton statis (animasi Belum ditentukan), tanpa semantik.
 class SkeletonBox extends StatelessWidget {
   const SkeletonBox({super.key, this.width, required this.height});
 

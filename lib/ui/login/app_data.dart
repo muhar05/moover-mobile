@@ -7,22 +7,17 @@ import '../reimburse/reimburse_store.dart' show ReimburseCategory;
 import '../trip/trip_detail_screen.dart' show cancelReasons;
 import 'session.dart';
 
-/// Data baca dari API (pemilik project 2026-12-17): profil, kendaraan,
-/// referensi, bantuan. Dimuat sekali setelah login / sesi pulih, dikosongkan
-/// saat logout. Belum ada / gagal = nilai demo ([vehicle], [faqs], dst.)
-/// agar layar tetap jalan offline.
 class AppData extends ChangeNotifier {
   Map<String, Object?>? _me, _vehicle, _reference, _support;
   bool _vehicleMissing = false;
 
-  /// Muat keempat endpoint sekaligus; satu gagal tidak menggagalkan lainnya.
   Future<void> load() async {
     Future<Map<String, Object?>?> get(String path) async {
       try {
         return await session.authed('GET', path) as Map<String, Object?>?;
       } on ApiException catch (e) {
         if (path == '/app/me/vehicle' && e.status == 404) {
-          _vehicleMissing = true; // driver tanpa kendaraan default
+          _vehicleMissing = true;
         }
         debugPrint('Data $path belum dimuat: ${e.code}');
         return null;
@@ -48,15 +43,12 @@ class AppData extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Nomor HP driver (S18); null = tidak ada.
   String? get phone => _me?['phone'] as String? ?? session.driver?.phone;
 
-  /// Kendaraan default (S19, kartu Akun, S08). null = tidak ada kendaraan
-  /// (404 dari server). Foto: placeholder sampai `photo_url` dari server.
   Vehicle? get myVehicle {
     if (_vehicleMissing) return null;
     final v = _vehicle;
-    if (v == null) return vehicle; // belum dimuat: demo
+    if (v == null) return vehicle;
     return (
       model: v['model'] as String? ?? '',
       plate: v['plate_number'] as String? ?? '',
@@ -65,7 +57,6 @@ class AppData extends ChangeNotifier {
     );
   }
 
-  /// Jam operasional "08.00–17.00" (format D4). Demo: 07.30–16.30 (KAK).
   String get operatingHours {
     final h = _reference?['operating_hours'];
     if (h case {'start': final String start, 'end': final String end}) {
@@ -74,7 +65,6 @@ class AppData extends ChangeNotifier {
     return '07.30–16.30';
   }
 
-  /// Akhir jam operasional dalam menit (Lengkap/Tidak Lengkap, Time Log).
   int get shiftEndMinutes {
     final end = (_reference?['operating_hours'] as Map?)?['end'];
     if (end case final String e) {
@@ -90,8 +80,6 @@ class AppData extends ChangeNotifier {
   List<String> get cancelReasonList =>
       _strings(_reference?['cancel_reasons']) ?? cancelReasons;
 
-  /// Kategori reimburse (kode, label). Login: /app/reference (CAT-*);
-  /// tanpa sesi / belum dimuat: 4 kategori demo.
   List<(String, String)> get reimburseCategoryList =>
       switch (_reference?['reimbursement_categories']) {
         final List l when l.isNotEmpty => [
@@ -105,7 +93,6 @@ class AppData extends ChangeNotifier {
   List<String> get reportCategoryList =>
       _strings(_reference?['report_categories']) ?? reportCategories;
 
-  /// FAQ S20.
   List<Faq> get faqList => switch (_support?['faqs']) {
     final List l => [
       for (final f in l)
@@ -115,7 +102,6 @@ class AppData extends ChangeNotifier {
     _ => faqs,
   };
 
-  /// Kontak S21; kosong dari server = tampilan kosong.
   List<SupportContact> get contactList => switch (_support?['contacts']) {
     final List l => [
       for (final c in l)
@@ -133,7 +119,6 @@ class AppData extends ChangeNotifier {
 List<String>? _strings(Object? v) =>
     v is List ? [for (final s in v) ?s as String?] : null;
 
-/// Ikon + cara buka per jenis kontak (wa.me, mailto:, tel:).
 SupportContact? _contact(String type, String label, String value) {
   final digits = value.replaceAll(RegExp(r'[^0-9+]'), '');
   final (IconData icon, Uri uri) = switch (type) {
@@ -145,9 +130,8 @@ SupportContact? _contact(String type, String label, String value) {
     'phone' => (LucideIcons.phone, Uri(scheme: 'tel', path: digits)),
     _ => (LucideIcons.circleHelp, Uri()),
   };
-  if (uri.toString().isEmpty) return null; // jenis tidak dikenal
+  if (uri.toString().isEmpty) return null;
   return (icon: icon, label: label, value: value, uri: uri);
 }
 
-/// Satu untuk app; tes menggantinya.
 AppData appData = AppData();

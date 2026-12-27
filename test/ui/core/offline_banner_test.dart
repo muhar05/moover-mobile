@@ -8,9 +8,6 @@ import 'package:moover/ui/core/widgets/widgets.dart';
 
 import 'design_system_test.dart' show contrast;
 
-// Banner offline (pemilik project 2026-12-20): muncul di atas semua layar
-// saat tidak ada jaringan, hilang saat tersambung lagi.
-
 const msg = 'Tidak ada koneksi internet';
 
 void main() {
@@ -62,15 +59,12 @@ void main() {
     net.add([ConnectivityResult.none]);
     await tester.pump();
     expect(find.text(msg), findsOneWidget);
-    // Banner memakai ruang status bar: isi tidak menambah padding atas.
     expect(find.text('isi 0.0'), findsOneWidget);
     expect(
       tester.getTopLeft(find.text(msg)).dy,
       greaterThanOrEqualTo(24),
       reason: 'di bawah status bar',
     );
-    // TalkBack diberi tahu saat status berubah (banner di luar Navigator
-    // tidak masuk pohon semantik).
     expect(said, [msg]);
     expect(
       contrast(MooverColors.surface, MooverOfflineBanner.background),
@@ -81,7 +75,6 @@ void main() {
     await tester.pump();
     expect(find.text(msg), findsNothing);
     expect(said, [msg, 'Koneksi internet tersambung kembali']);
-    // Status sama berulang: tidak diumumkan lagi.
     net.add([ConnectivityResult.wifi]);
     await tester.pump();
     expect(said, hasLength(2));
@@ -103,7 +96,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(app());
-    now = [ConnectivityResult.none]; // berubah saat app di latar
+    now = [ConnectivityResult.none];
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump();
     await tester.pump();

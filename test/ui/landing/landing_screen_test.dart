@@ -29,7 +29,7 @@ Widget app({
 String title(int i) => LandingScreen.slides[i].$2;
 
 Future<void> expectSlide(WidgetTester tester, int i) async {
-  await tester.pump(); // frame pertama memulai jam crossfade
+  await tester.pump();
   await tester.pump(const Duration(seconds: 1));
   for (var j = 0; j < LandingScreen.slides.length; j++) {
     expect(
@@ -44,7 +44,6 @@ Finder dot(int i) => find.byWidgetPredicate(
   (w) => w is Semantics && w.properties.label == 'Slide ${i + 1} dari 3',
 );
 
-/// Titik bisa berada di bawah lipatan pada layar pendek: gulir dulu.
 Future<void> tapDot(WidgetTester tester, int i) async {
   await tester.ensureVisible(dot(i));
   await tester.tap(dot(i));
@@ -73,7 +72,6 @@ void main() {
     expect(find.byType(LoginScreen), findsOneWidget);
   });
 
-  // Lottie dihapus (2026-10-10): cek ketiadaan.
   test('Lottie dan driving.json sudah tidak ada', () {
     expect(File('assets/animations/driving.json').existsSync(), isFalse);
     expect(File('pubspec.yaml').readAsStringSync(), isNot(contains('lottie')));
@@ -99,7 +97,6 @@ void main() {
     for (final t in [title(0), LandingScreen.slides[0].$3]) {
       expect(contrast(color(t), MooverColors.navy), greaterThanOrEqualTo(4.5));
     }
-    // Titik aktif/nonaktif: nonteks ≥3:1 di navy.
     final dots = tester
         .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
         .map((d) => (d.decoration! as BoxDecoration).color!)
@@ -112,7 +109,6 @@ void main() {
       tester.getSize(find.byType(AnimatedContainer).first).width,
       greaterThan(tester.getSize(find.byType(AnimatedContainer).last).width),
     );
-    // Kartu ETA dihapus (2026-10-10).
     for (final t in [
       'Kantor Pusat',
       '3 penumpang · 12,4 km',

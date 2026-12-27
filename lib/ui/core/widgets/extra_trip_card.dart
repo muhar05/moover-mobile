@@ -4,11 +4,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../themes/theme.dart';
 import 'road_illustration.dart';
 
-/// Kartu "Butuh trip tambahan?" (V2.1, 2026-10-10). [available] = sudah
-/// clock-in (Q-B1/K2 belum di DESIGN.md): kartu navy + ilustrasi + tombol.
-/// Belum: satu baris petunjuk ringkas, tanpa ilustrasi (pemilik project
-/// 2026-12-01; kartu penuh dengan tombol nonaktif makan sepertiga layar).
-/// Putih di navy 14,5:1, sky 9,54:1; label navy di cyan 8,63:1.
 class MooverExtraTripCard extends StatelessWidget {
   const MooverExtraTripCard({
     super.key,
@@ -23,7 +18,6 @@ class MooverExtraTripCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     if (!available) {
-      // Bukan tombol: belum Available. Ink di blueTint (≥4,5, diuji).
       return MergeSemantics(
         child: Container(
           padding: const EdgeInsets.symmetric(
@@ -57,14 +51,13 @@ class MooverExtraTripCard extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: MooverColors.navy,
-        // V2.1: 26, komposisi optik kartu hero.
         borderRadius: BorderRadius.circular(26),
       ),
       child: Padding(
         padding: const EdgeInsets.all(MooverSpace.screen),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 14, // V2.1
+          spacing: 14,
           children: [
             const SizedBox(height: 120, child: MooverRoadIllustration()),
             Column(

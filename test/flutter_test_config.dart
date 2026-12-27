@@ -16,9 +16,6 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'fake_api.dart';
 
-/// Cache tile flutter_map (singleton, butuh path_provider) dibuat di sini,
-/// di luar waktu palsu testWidgets; bila di dalam tes, tes berikutnya macet.
-/// SQLite: FFI tanpa isolate + DB memori, seed ulang tiap tes. OSRM: lurus.
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   BuiltInMapCachingProvider.getOrCreateInstance(
     cacheDirectory: Directory.systemTemp.createTempSync('moover_tiles').path,
@@ -31,7 +28,6 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   setUp(tripStore.reset);
   setUp(clearRouteCache);
   setUp(() => fetchRoute = (_) async => null);
-  // Tanpa GPS/izin asli: izin ditolak, tidak ada yang dikirim.
   setUp(
     () => tripTracker = TripTracker(
       ensurePermission: () async => LocationPermission.denied,
@@ -40,8 +36,6 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
       send: (_, _) async {},
     ),
   );
-  // Tanpa jaringan/Keystore: server palsu (bentuk respons server asli) +
-  // penyimpanan memori. Tes mengganti [session] bila perlu.
   setUp(() {
     final api = FakeApi();
     session = Session(http: api.call, store: MemoryStore().store);

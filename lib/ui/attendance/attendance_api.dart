@@ -7,17 +7,8 @@ import 'package:latlong2/latlong.dart';
 import '../login/session.dart';
 import '../main_menu/mock_data.dart';
 
-/// Absensi lewat API (pemilik project 2026-12-24, server staging):
-/// GET /app/attendance/today, GET /app/attendance, POST clock-in/out
-/// (multipart, selfie ≤1 MB). Waktu = jam server; "berhasil" hanya setelah
-/// 201 (D10).
-
-/// Batas foto server.
 const maxPhotoBytes = 1024 * 1024;
 
-/// Lokasi HP untuk absensi (izin "saat app digunakan", sama dengan trip);
-/// null = izin ditolak / GPS mati / lewat 10 dtk: absensi tetap terkirim
-/// tanpa lokasi (server: lat/lng opsional). Tes menggantinya.
 Future<LatLng?> Function() currentPoint = () async {
   try {
     var permission = await Geolocator.checkPermission();
@@ -40,8 +31,6 @@ Future<LatLng?> Function() currentPoint = () async {
   }
 };
 
-/// Status hari ini + riwayat ke [clockIn]/[clockOut]/[serverTimeLogs].
-/// Gagal (offline): nilai lama tetap.
 Future<void> loadAttendance() async {
   try {
     final [today, history] = await Future.wait([
@@ -58,9 +47,6 @@ Future<void> loadAttendance() async {
   }
 }
 
-/// POST clock-in/out. [photoPath] null = simulasi tanpa kamera (debug):
-/// ditolak di sini, server mewajibkan foto. Gagal = [ApiException] dengan
-/// pesan siap tampil.
 Future<void> punch({
   required bool out,
   required String photoPath,
@@ -80,11 +66,9 @@ Future<void> punch({
     ),
   );
   applyAttendanceDay(j);
-  // Riwayat Time Log ikut baru (hari ini setelah clock-out).
   if (out) unawaited(loadAttendance());
 }
 
-/// `MAttendanceDay` → [clockIn]/[clockOut].
 @visibleForTesting
 void applyAttendanceDay(Object? j) {
   final (i, o) = _day(j);

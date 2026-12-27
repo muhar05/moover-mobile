@@ -31,8 +31,6 @@ part 'home_tab.dart';
 part 'reimburse_tab.dart';
 part 'trip_tab.dart';
 
-/// Main Menu 4 tab (§5.2, UD1 Usulan aktif). Data MOCK/DEMO. Gaya V2.1
-/// (pemilik project 2026-10-10).
 class MainMenuScreen extends StatefulWidget {
   const MainMenuScreen({super.key});
 
@@ -41,7 +39,6 @@ class MainMenuScreen extends StatefulWidget {
 }
 
 class _MainMenuScreenState extends State<MainMenuScreen> {
-  // Lucide (2026-10-11) tanpa varian berisi: terpilih = garis tebal + pill.
   static const _tabs = <MooverNavItem>[
     (
       label: 'Beranda',
@@ -59,24 +56,18 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
 
   int _index = 0;
 
-  // Pindah tab langsung, tanpa animasi (pemilik project 2026-12-03;
-  // fade-through 2026-11-29 dihapus). Data dari API: skeleton (D10).
   void _select(int i) => setState(() => _index = i);
 
   @override
   void initState() {
     super.initState();
     if (reimburseStore.items == null) reimburseStore.load();
-    tripStore.load(); // sekali; memulihkan trip tambahan dan status
-    // Profil, kendaraan, referensi, bantuan dari API (2026-12-17). Tanpa
-    // sesi (tes/demo): nilai demo.
-    // Absensi + trip dari server (2026-12-24).
+    tripStore.load();
     if (session.driver != null) {
       appData.load();
       loadAttendance();
       loadServerTrips();
     }
-    // Lokasi mengikuti trip berjalan: Start, End, dan pulih dari SQLite.
     activeTrip.addListener(_track);
     _track();
   }
@@ -89,16 +80,13 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
   @override
   void dispose() {
     activeTrip.removeListener(_track);
-    tripTracker.stop(); // logout
+    tripTracker.stop();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // Tanpa SafeArea: header navy sampai status bar. extendBody: isi tab
-      // terlihat di balik navigasi mengambang, bukan latar polos (pemilik
-      // project 2026-11-29); _TabPage menambah jarak bawah setinggi nav.
       extendBody: true,
       body: IndexedStack(
         index: _index,
@@ -107,18 +95,14 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
             const _HomeTab(),
             const _TripTab(),
             const _ReimburseTab(),
-            // Akun ikut data API (kendaraan, kontak, FAQ).
             ListenableBuilder(listenable: appData, builder: _account),
           ].indexed)
-            // Tab tersembunyi tidak beranimasi (maskot, skeleton): hemat
-            // baterai.
             TickerMode(enabled: i == _index, child: tab),
         ],
       ),
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // UD1 (Usulan aktif): banner trip berjalan, semua tab.
           ListenableBuilder(
             listenable: activeTrip,
             builder: (context, _) => switch (activeTrip.value) {
@@ -126,9 +110,6 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
               null => const SizedBox.shrink(),
             },
           ),
-          // Clock-in/out di tengah navigasi (pemilik project 2026-11-29),
-          // alur sama dengan tombol di Kartu Agenda. Nonaktif setelah
-          // clock-out (sekali sehari, mengikuti Beranda).
           ListenableBuilder(
             listenable: Listenable.merge([clockIn, clockOut]),
             builder: (context, _) {
@@ -156,7 +137,6 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
 // ignore: prefer_const_constructors
 Widget _account(BuildContext context, Widget? _) => _AccountTab();
 
-/// Banner trip berjalan (UD1) ke S08. Putih 14,9:1, sky 9,54:1.
 class _ActiveTripBanner extends StatelessWidget {
   const _ActiveTripBanner(this.trip);
 
@@ -209,7 +189,6 @@ class _ActiveTripBanner extends StatelessWidget {
   }
 }
 
-/// Menu yang belum ada (Q-B8 Perlu konfirmasi): bukan navigasi palsu.
 void _notYet(BuildContext context, String what) => ScaffoldMessenger.of(context)
   ..hideCurrentSnackBar()
   ..showSnackBar(SnackBar(content: Text('$what belum tersedia.')));
@@ -218,12 +197,9 @@ TextStyle? _titleStyle(BuildContext context) =>
     Theme.of(context).textTheme.headlineMedium
         ?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.56);
 
-/// Jarak atas konten di bawah status bar (V2.1: 52 ≈ status bar + 20).
 double _topInset(BuildContext context) =>
     MediaQuery.paddingOf(context).top + MooverSpace.screen;
 
-/// Kerangka tab: judul + [subtitle]/[header], lalu konten. Banner "Data
-/// contoh" (D10) dihapus (pemilik project 2026-10-10).
 class _TabPage extends StatelessWidget {
   const _TabPage({
     this.title,
@@ -239,8 +215,6 @@ class _TabPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListView(
-    // paddingOf.bottom = tinggi navigasi (extendBody): isi terakhir bisa
-    // digulir ke atas navigasi.
     padding: EdgeInsets.only(
       bottom: MooverSpace.xl + MediaQuery.paddingOf(context).bottom,
     ),
@@ -255,9 +229,8 @@ class _TabPage extends StatelessWidget {
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 6, // V2.1 (tab Trip)
+              spacing: 6,
               children: [
-                // container: subjudul tidak ikut dibaca sebagai judul.
                 Semantics(
                   container: true,
                   header: true,
@@ -273,7 +246,6 @@ class _TabPage extends StatelessWidget {
             ),
           ),
       Padding(
-        // 22: jarak header–konten V2.1.
         padding: const EdgeInsets.fromLTRB(
           MooverSpace.screen,
           22,
@@ -282,7 +254,6 @@ class _TabPage extends StatelessWidget {
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          // 28: jarak antarbagian, sengaja di antara xl dan xxl.
           spacing: 28,
           children: children,
         ),
@@ -291,7 +262,6 @@ class _TabPage extends StatelessWidget {
   );
 }
 
-/// Header navy V2.1; [overlap] menumpang di tepi bawahnya.
 class _NavyHeader extends StatelessWidget {
   const _NavyHeader({
     required this.children,
@@ -342,7 +312,7 @@ class _NavyHeader extends StatelessWidget {
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 18, // V2.1: jarak isi header
+              spacing: 18,
               children: [...children, ?overlap],
             ),
           ),
@@ -352,7 +322,6 @@ class _NavyHeader extends StatelessWidget {
   }
 }
 
-/// Judul bagian + kartu-kartu (trip, reimburse) ditumpuk dengan jarak.
 class _Section extends StatelessWidget {
   const _Section({required this.title, this.trailing, required this.children});
 
@@ -385,7 +354,6 @@ class _TripItem extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  // Hari ini = tujuan saja (alamat di S07, 2026-11-29); [history] = rute.
   Widget build(BuildContext context) {
     final (status, tone) = statusOf(trip);
     return MooverTripItem(
@@ -401,7 +369,6 @@ class _TripItem extends StatelessWidget {
   }
 }
 
-/// Kartu reimburse → S16.
 class _ReimburseItem extends StatelessWidget {
   const _ReimburseItem(this.item);
 

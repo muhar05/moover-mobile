@@ -10,36 +10,26 @@ import '../login/app_data.dart';
 import '../main_menu/main_menu_screen.dart' show formatClock, formatDate;
 import '../main_menu/mock_data.dart';
 
-/// Akhir jam operasional 16.30 dalam menit (KAK §5.1.2).
 const shiftEnd = 16 * 60 + 30;
-const _shiftMinutes = 9 * 60; // 07.30–16.30
+const _shiftMinutes = 9 * 60;
 
-/// KAK §6.8: Lengkap bila clock-out ≥ akhir jam operasional (server
-/// /app/reference; demo 16.30), selain itu Tidak Lengkap. K7 Perlu
-/// konfirmasi: clock-in terlambat belum dihitung.
 bool isComplete(TimeLog l) =>
     l.clockOut.at.hour * 60 + l.clockOut.at.minute >= appData.shiftEndMinutes;
 
-/// Label status kehadiran §4.7 + tone (D7).
 (String, StatusTone) attendanceStatus(TimeLog l) => isComplete(l)
     ? ('Lengkap', StatusTone.ok)
     : ('Tidak Lengkap', StatusTone.warn);
 
-/// "07.30" (D4 tanpa detik).
 String formatHm(DateTime t) => formatClock(t).substring(0, 5);
 
 Duration _worked(TimeLog l) => l.clockOut.at.difference(l.clockIn.at);
 
-/// Durasi "9j 05m" (format Belum ditentukan). Ucapan: [_spokenDuration].
 String formatDuration(Duration d) =>
     '${d.inHours}j ${(d.inMinutes % 60).toString().padLeft(2, '0')}m';
 
 String _spokenDuration(Duration d) =>
     '${d.inHours} jam ${d.inMinutes % 60} menit';
 
-/// S05 Time Log (KAK §5.1.3), V2.1 (pemilik project 2026-10-13). MOCK/DEMO.
-/// ponytail: tanpa segmen Trips/Time log (app 4 tab) dan filter tanggal
-/// (S05); tambahkan saat riwayat dari server.
 class TimeLogScreen extends StatefulWidget {
   const TimeLogScreen({super.key});
 
@@ -67,7 +57,6 @@ class _TimeLogScreenState extends State<TimeLogScreen> {
 
     Widget chip(String label, bool? value) {
       final selected = _complete == value;
-      // V2.1: terpilih navy + putih (14,9:1); tidak: tepi muted 5,76:1 (D9).
       return ChoiceChip(
         label: Text(label),
         selected: selected,
@@ -106,7 +95,7 @@ class _TimeLogScreenState extends State<TimeLogScreen> {
             complete: logs.where(isComplete).length,
             total: total,
           ),
-          const SizedBox(height: 14), // V2.1
+          const SizedBox(height: 14),
           Wrap(
             spacing: MooverSpace.sm,
             runSpacing: MooverSpace.sm,
@@ -129,7 +118,6 @@ class _TimeLogScreenState extends State<TimeLogScreen> {
   }
 }
 
-/// Ringkasan navy V2.1. Label sky 9,54:1, nilai putih 14,9:1.
 class _Summary extends StatelessWidget {
   const _Summary({
     required this.days,
@@ -175,7 +163,7 @@ class _Summary extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: MooverSpace.lg,
-          vertical: 14, // V2.1
+          vertical: 14,
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -203,12 +191,11 @@ class _DayCard extends StatelessWidget {
     final complete = isComplete(log);
     final worked = _worked(log);
     return Card(
-      // V2.1 radius 22; kartu biasa tetap 20 (keputusan 2026-10-10).
       child: Padding(
         padding: const EdgeInsets.all(MooverSpace.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 14, // V2.1
+          spacing: 14,
           children: [
             spread(
               Text(
@@ -224,7 +211,6 @@ class _DayCard extends StatelessWidget {
               clockOut: formatHm(log.clockOut.at),
               total: formatDuration(worked),
               totalSemanticsLabel: _spokenDuration(worked),
-              // V2.1: total merah bila tidak lengkap; err di putih 6,5:1.
               totalColor: complete
                   ? MooverColors.text
                   : StatusTone.err.foreground,
@@ -243,7 +229,6 @@ class _DayCard extends StatelessWidget {
                         1,
                       ),
                       child: ColoredBox(
-                        // ponytail: gradient/amber V2.1 jadi token polos.
                         color: complete
                             ? MooverColors.primary
                             : StatusTone.warn.foreground,
@@ -265,7 +250,6 @@ class _DayCard extends StatelessWidget {
               ),
               TextButton.icon(
                 onPressed: () => showProof(context, log),
-                // V2.1 tinggi 40; dinaikkan ke 48 (D9).
                 style: TextButton.styleFrom(
                   minimumSize: const Size(48, 48),
                   backgroundColor: MooverColors.blueTint,
@@ -285,7 +269,6 @@ class _DayCard extends StatelessWidget {
   }
 }
 
-/// Sheet Bukti kehadiran (V2.1). Foto null = contoh/simulasi.
 Future<void> showProof(BuildContext context, TimeLog log) =>
     showModalBottomSheet<void>(
       context: context,
@@ -328,7 +311,7 @@ class _ProofSheetState extends State<_ProofSheet> {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: MooverSpace.lg, // V2.1
+        spacing: MooverSpace.lg,
         children: [
           spread(
             Column(
@@ -366,7 +349,7 @@ class _ProofSheetState extends State<_ProofSheet> {
           ClipRRect(
             borderRadius: BorderRadius.circular(MooverRadius.card),
             child: AspectRatio(
-              aspectRatio: 16 / 10, // V2.1
+              aspectRatio: 16 / 10,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -381,7 +364,6 @@ class _ProofSheetState extends State<_ProofSheet> {
                       ),
                     )
                   else if (photo.startsWith('http'))
-                    // Server: URL presigned 15 menit (sheet dibuka sebentar).
                     Image.network(
                       photo,
                       fit: BoxFit.cover,
@@ -406,14 +388,13 @@ class _ProofSheetState extends State<_ProofSheet> {
                     left: MooverSpace.md,
                     bottom: MooverSpace.md,
                     child: DecoratedBox(
-                      // V2.1: ink 75%; putih di atasnya ≥7:1 di foto apa pun.
                       decoration: BoxDecoration(
                         color: MooverColors.text.withValues(alpha: 0.75),
                         borderRadius: BorderRadius.circular(MooverSpace.sm),
                       ),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 9, // V2.1
+                          horizontal: 9,
                           vertical: 5,
                         ),
                         child: Text(
@@ -430,9 +411,8 @@ class _ProofSheetState extends State<_ProofSheet> {
               ),
             ),
           ),
-          // Lokasi MOCK; radius kantor Belum ditentukan, tanpa klaim area.
           Row(
-            spacing: 10, // V2.1
+            spacing: 10,
             children: [
               const Icon(
                 LucideIcons.mapPin,

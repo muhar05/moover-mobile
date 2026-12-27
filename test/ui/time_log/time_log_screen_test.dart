@@ -24,7 +24,6 @@ TimeLog day(int inH, int inM, int outH, int outM) => (
 
 Finder cards() => find.byType(Card);
 
-/// Layar tinggi agar ListView membangun semua kartu.
 void tall(WidgetTester tester) {
   tester.view
     ..physicalSize = const Size(1200, 4000)
@@ -49,7 +48,6 @@ void main() {
   testWidgets('ringkasan, kartu per hari, filter status', (tester) async {
     tall(tester);
     await tester.pumpWidget(app());
-    // Data contoh: 3 hari, 2 lengkap, 9j00 + 6j35 + 9j00.
     expect(find.text('Hari tercatat'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
@@ -68,7 +66,6 @@ void main() {
       find.descendant(of: cards(), matching: find.text('6j 35m')),
       findsOneWidget,
     );
-    // Total kurang merah (V2.1); status tetap di badge teks.
     expect(
       tester.widget<Text>(find.text('6j 35m')).style!.color,
       StatusTone.err.foreground,
@@ -85,7 +82,7 @@ void main() {
   ) async {
     tall(tester);
     clockIn.value = (at: DateTime(2030, 1, 3, 7, 10), photo: null, point: null);
-    expect(timeLogs(), hasLength(3)); // belum clock-out: belum dihitung
+    expect(timeLogs(), hasLength(3));
 
     clockOut.value = (
       at: DateTime(2030, 1, 3, 15, 0),
@@ -119,7 +116,6 @@ void main() {
     );
     expect(find.text('Clock-in · 07.30'), findsOneWidget);
     expect(find.bySemanticsLabel('Foto contoh'), findsOneWidget);
-    // Radius area kantor Belum ditentukan.
     expect(find.textContaining('area'), findsNothing);
     expect(find.textContaining('simulasi'), findsOneWidget);
 
@@ -172,12 +168,11 @@ void main() {
 
   test('kontras warna Time Log ≥4,5:1', () {
     for (final (fg, bg) in [
-      (MooverColors.surface, MooverColors.navy), // chip terpilih, nilai
-      (MooverColors.sky, MooverColors.navy), // label ringkasan
-      (StatusTone.err.foreground, MooverColors.surface), // total kurang
-      (MooverColors.text, MooverColors.blueTint), // Lihat bukti
-      (MooverColors.textMuted, MooverColors.background), // label kolom isi
-      // Stempel foto: ink 75% di atas foto terang (kasus terburuk putih).
+      (MooverColors.surface, MooverColors.navy),
+      (MooverColors.sky, MooverColors.navy),
+      (StatusTone.err.foreground, MooverColors.surface),
+      (MooverColors.text, MooverColors.blueTint),
+      (MooverColors.textMuted, MooverColors.background),
       (
         MooverColors.surface,
         Color.alphaBlend(

@@ -6,7 +6,6 @@ import 'package:moover/ui/profile/profile_screen.dart';
 
 import '../core/design_system_test.dart' show contrast;
 
-// Nilai non-mock: terbukti datang dari parameter.
 Widget app({double textScale = 1}) => MaterialApp(
   theme: mooverTheme(),
   builder: (context, child) => MediaQuery(
@@ -25,7 +24,7 @@ void main() {
   testWidgets('S18 hanya baca: nama, PN, email; tanpa edit', (tester) async {
     final handle = tester.ensureSemantics();
     await tester.pumpWidget(app());
-    expect(find.text('Informasi profil'), findsOneWidget); // judul
+    expect(find.text('Informasi profil'), findsOneWidget);
     for (final (label, value) in [
       ('Nama', 'nama uji coba'),
       ('Personal Number (PN)', 'UJI-42'),

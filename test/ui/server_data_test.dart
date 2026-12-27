@@ -18,9 +18,6 @@ import 'package:moover/ui/trip/trip_store.dart';
 import '../fake_api.dart';
 import 'attendance/attendance_screen_test.dart' show fakeCamera;
 
-// Absensi + trip dari server (pemilik project 2026-12-24, staging). Bentuk
-// respons = server asli 2026-12-24 (nilai fiktif).
-
 Map<String, Object?> tripJson({
   String number = 'TRP-UJI-0001',
   String status = 'scheduled',
@@ -152,7 +149,6 @@ void main() {
         final f = form! as Multipart;
         expect(f.files, [('photo', photo.path)]);
         expect(f.fields, {'lat': '-6.2', 'lng': '106.8'});
-        // Waktu = jam server, bukan jam HP.
         expect(
           clockIn.value?.at,
           DateTime.parse('2030-01-02T07:31:00+07:00').toLocal(),
@@ -193,7 +189,6 @@ void main() {
         const ApiException(409, 'ALREADY', 'Sudah clock-in.').detail,
         'Sudah clock-in.',
       );
-      // 5xx: kode laporan untuk dicocokkan backend dengan log server.
       expect(
         ApiException.fromBody(500, {
           'status': 500,
@@ -211,7 +206,7 @@ void main() {
         clockOut: (at: DateTime(2030, 1, 2, h, m), photo: null, point: null),
       );
       expect(isComplete(day(16, 45)), isTrue, reason: 'demo 16.30');
-      await appData.load(); // fakeReferenceJson: 08:00–17:00
+      await appData.load();
       expect(isComplete(day(16, 45)), isFalse);
       expect(isComplete(day(17, 0)), isTrue);
     });
@@ -243,7 +238,6 @@ void main() {
       expect(tripPoints[t.number]?.$1, const LatLng(-6.24, 106.84));
       expect(tripPassengers[t.number]?.single.name, 'Penumpang Uji');
       expect(pastTrips().map((t) => t.number), ['TRP-UJI-0000']);
-      // Trip hari ini yang selesai muncul juga di riwayat server: sekali saja.
       api.overrides['/app/trips/today'] = (_) =>
           (status: 200, body: [tripJson(status: 'completed')]);
       api.overrides['/app/trips'] = (_) => (
@@ -367,7 +361,7 @@ void main() {
         final q = Uri.parse(api.lastUri!).queryParameters;
         asked.add('${q['page']}/${q['page_size']}');
         final page = int.parse(q['page']!);
-        final n = page < 3 ? 100 : 5; // 205 trip
+        final n = page < 3 ? 100 : 5;
         return (
           status: 200,
           body: {
@@ -590,7 +584,6 @@ void main() {
     await tester.tap(find.text('Kirim clock-in'));
     await settle();
     expect(find.text('Anda sudah clock-in hari ini.'), findsOneWidget);
-    // Maskot Tidur jadwal kosong boleh ada; yang dilarang maskot Berhasil.
     Finder success() => find.byWidgetPredicate(
       (w) => w is MooverMascot && w.mood == MascotMood.success,
     );
@@ -622,7 +615,7 @@ void main() {
         home: const MainMenuScreen(),
       ),
     );
-    await tester.runAsync(loadServerTrips); // FakeApi: 0 trip
+    await tester.runAsync(loadServerTrips);
     await tester.pump();
     final empty = find.widgetWithText(EmptyView, 'Belum ada jadwal hari ini');
     expect(empty, findsOneWidget);

@@ -21,7 +21,6 @@ Widget app({double textScale = 1}) => MaterialApp(
   home: const AttendanceScreen(),
 );
 
-/// Kanal camera palsu: 1 kamera depan; [create] melempar = izin ditolak.
 List<String> fakeCamera(
   WidgetTester tester, {
   Object? Function()? create,
@@ -43,7 +42,6 @@ List<String> fakeCamera(
           calls.add('create:${(call.arguments as Map)['cameraName']}');
           return create?.call() ?? {'cameraId': 1};
         case 'initialize':
-          // Kamera asli mengirim event "initialized" lewat kanal per kamera.
           scheduleMicrotask(
             () => messenger.handlePlatformMessage(
               'flutter.io/cameraPlugin/camera1',
@@ -76,7 +74,6 @@ List<String> fakeCamera(
   return calls;
 }
 
-/// Lembar bawah bisa di luar layar 800×600: gulir dulu.
 Future<void> tapText(WidgetTester tester, String text) async {
   await tester.ensureVisible(find.text(text));
   await tester.pump();
@@ -96,7 +93,6 @@ void main() {
     expect(find.text('Jam operasional'), findsOneWidget);
     expect(find.text('07.30–16.30'), findsOneWidget);
     expect(find.text('Lokasi simulasi'), findsOneWidget);
-    // Radius area Belum ditentukan: tanpa klaim "di dalam area".
     expect(find.textContaining('area'), findsNothing);
     expect(primary(tester).label, 'Ambil foto untuk lanjut');
     expect(primary(tester).onPressed, isNull);
@@ -108,7 +104,6 @@ void main() {
     final calls = fakeCamera(tester);
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
-    // Kamera di dalam app (bukan app kamera bawaan), kamera depan.
     expect(find.byType(CameraPreview), findsOneWidget);
     expect(calls, contains('create:front'));
     expect(find.textContaining('Foto diambil'), findsNothing);
@@ -143,7 +138,6 @@ void main() {
     expect(preview.contains(oval.topLeft), isTrue);
     expect(preview.contains(oval.bottomRight), isTrue);
     expect(oval.width, lessThan(preview.width / 2));
-    // Teks di atas preview: lapisan gelap, terbaca walau gambar putih penuh.
     final scrim = tester
         .widget<ColoredBox>(
           find
@@ -195,7 +189,6 @@ void main() {
       contrast(tester.widget<Text>(find.text(msg)).style!.color!, bg),
       greaterThanOrEqualTo(4.5),
     );
-    // Jepret = buka kamera lagi (mis. setelah izin diberikan).
     deny = false;
     await tester.tap(find.byTooltip('Ambil foto'));
     await tester.pumpAndSettle();
@@ -233,7 +226,7 @@ void main() {
 
       await tapText(tester, 'Simulasi tanpa kamera');
       await tapText(tester, 'Kirim clock-in');
-      expect(primary(tester).busy, isTrue); // D10: tidak bisa ditekan ulang
+      expect(primary(tester).busy, isTrue);
       expect(result, isNull);
       await tester.pump(const Duration(milliseconds: 700));
       await tester.pumpAndSettle();
@@ -280,7 +273,6 @@ void main() {
     expect(find.text('Clock-out'), findsOneWidget);
     await tapText(tester, 'Simulasi tanpa kamera');
     expect(primary(tester).label, 'Kirim clock-out');
-    // KAK §6.8: clock-out sebelum 16.30 = Tidak Lengkap; diberi tahu dulu.
     final early = now.hour * 60 + now.minute < 16 * 60 + 30;
     expect(
       find.textContaining('Tidak Lengkap'),

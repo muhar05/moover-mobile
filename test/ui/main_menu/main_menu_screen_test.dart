@@ -44,7 +44,6 @@ import '../core/design_system_test.dart' show contrast;
 
 const tabs = ['Beranda', 'Trip', 'Reimburse', 'Akun'];
 
-/// [reduceMotion]: animasi trip berulang, pumpAndSettle tak selesai.
 Widget app({
   Widget home = const MainMenuScreen(),
   double textScale = 1,
@@ -61,7 +60,6 @@ Widget app({
   home: home,
 );
 
-/// Header navy (Beranda, Akun), termasuk tab yang tidak tampil.
 Finder navyBox() => find.byElementPredicate(
   (e) =>
       e.widget is DecoratedBox &&
@@ -87,7 +85,6 @@ Future<void> openHistory(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// Keluar di bawah menu Akun: gulir dulu.
 Future<void> tapLogout(WidgetTester tester) async {
   await tester.ensureVisible(find.text('Keluar').first);
   await tester.pumpAndSettle();
@@ -105,7 +102,6 @@ int selectedTab(WidgetTester tester) => tester
     .selectedIndex;
 
 void main() {
-  // Status clock-in simulasi global (ValueNotifier): reset tiap tes.
   setUp(() => clockIn.value = clockOut.value = null);
 
   testWidgets('tepat empat tab dengan label yang ditentukan; awal Beranda', (
@@ -123,7 +119,7 @@ void main() {
         of: find.byType(MooverBottomNavigation),
         matching: find.byType(InkWell),
       ),
-      findsNWidgets(5), // 4 tab + tombol Clock-in tengah (2026-11-29)
+      findsNWidgets(5),
     );
   });
 
@@ -140,7 +136,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(selectedTab(tester), i);
       expect(find.text(content[label]!), findsOneWidget, reason: label);
-      // Banner MOCK/DEMO dihapus (2026-10-10), termasuk tab tak tampil.
       expect(
         find.byWidgetPredicate(
           (w) =>
@@ -168,7 +163,6 @@ void main() {
 
   testWidgets('state tab dipertahankan saat berpindah tab', (tester) async {
     await tester.pumpWidget(app());
-    // Segmen Hari ini/Riwayat dihapus (2026-10-10).
     await openHistory(tester);
     expect(find.text('Selesai'), findsOneWidget);
     double offset() => tester
@@ -200,7 +194,6 @@ void main() {
 
     final nav = tester.state<NavigatorState>(find.byType(Navigator));
     expect(nav.canPop(), isFalse, reason: 'Login/Landing masih di stack');
-    // Back sistem: tanpa route di bawah, app ditutup OS.
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(LoginScreen), findsNothing);
@@ -221,7 +214,7 @@ void main() {
     expect(find.byType(MainMenuScreen), findsOneWidget);
 
     await tapLogout(tester);
-    await tester.tap(find.text('Keluar').last); // tombol di sheet
+    await tester.tap(find.text('Keluar').last);
     await tester.pumpAndSettle();
     expect(find.byType(LoginScreen), findsOneWidget);
     expect(find.byType(MainMenuScreen), findsNothing);
@@ -242,7 +235,6 @@ void main() {
               (t.time, t.origin, t.destination, t.passengers, t.status, t.tone),
         )
         .toList();
-    // Kartu ringkas (2026-11-29): tujuan saja, alamat di S07.
     expect(home, [
       (
         '09.30 WIB',
@@ -283,7 +275,6 @@ void main() {
     );
 
     await openHistory(tester);
-    // Item milik header tanggal terdekat di atasnya (urutan vertikal).
     final headers = {
       for (final d in ['8 Okt 2026', '7 Okt 2026'])
         d: tester.getTopLeft(find.text(d)).dy,
@@ -320,14 +311,12 @@ void main() {
   ) async {
     final handle = tester.ensureSemantics();
     await tester.pumpWidget(app());
-    // Termasuk tab tak tampil (IndexedStack).
     expect(find.textContaining('→', skipOffstage: false), findsNothing);
     await openHistory(tester);
     expect(find.textContaining('→', skipOffstage: false), findsNothing);
     await tester.tap(tab('Beranda'));
     await tester.pumpAndSettle();
 
-    // V2.1 (2026-10-10): timeline hanya di Riwayat.
     expect(find.byType(MooverRouteTimeline), findsNothing);
     expect(
       tester.getSemantics(find.byType(MooverTripItem).first),
@@ -354,7 +343,6 @@ void main() {
       tester.getSemantics(find.byType(MooverTripItem).first),
       isSemantics(
         label:
-            // Urutan baca = urutan visual (rute lalu status, 2026-11-29).
             '14.00 WIB\n'
             'Dari Kantor Pusat ke Bandara (contoh)\nSelesai',
       ),
@@ -371,7 +359,6 @@ void main() {
     expect(agenda, findsOneWidget);
     Finder inAgenda(Finder f) => find.descendant(of: agenda, matching: f);
 
-    // Jam besar dihapus, dobel dengan status bar HP (2026-11-24).
     expect(
       inAgenda(
         find.byWidgetPredicate(
@@ -386,7 +373,7 @@ void main() {
       today,
       'Belum clock-in hari ini.',
       'Jam operasional 07.30–16.30',
-      '0/30 trip', // progres target harian dummy (2026-11-29)
+      '0/30 trip',
     ]) {
       expect(inAgenda(find.text(t)), findsOneWidget, reason: t);
     }
@@ -398,7 +385,6 @@ void main() {
           .widthFactor,
       0,
     );
-    // Jumlah trip terjadwal hanya di Jadwal hari ini (2026-11-29).
     expect(find.text('2 trip'), findsOneWidget);
     expect(inAgenda(find.byType(MooverRouteTimeline)), findsNothing);
     expect(inAgenda(find.text('Berikutnya')), findsNothing);
@@ -408,7 +394,6 @@ void main() {
     expect(y('Belum clock-in hari ini.'), lessThan(barY));
     expect(barY, lessThan(y('Jam operasional 07.30–16.30')));
 
-    // V2.1: kartu putih 8% di header navy, radius 20.
     final card =
         tester
                 .widget<DecoratedBox>(inAgenda(find.byType(DecoratedBox)).first)
@@ -419,7 +404,6 @@ void main() {
     final agendaRect = tester.getRect(agenda);
     expect(tester.getRect(navyBox().first).intersect(agendaRect), agendaRect);
 
-    // Kontras di navy dan kartu: teks ≥4,5, indikator ≥3.
     Color textColor(String t) =>
         tester.widget<Text>(inAgenda(find.text(t))).style!.color!;
     final cardBg = Color.alphaBlend(MooverAgendaCard.fill, MooverColors.navy);
@@ -437,10 +421,8 @@ void main() {
           reason: '$t / $stop',
         );
       }
-      // Isi bar progres (nonteks) ≥3.
       expect(contrast(MooverColors.cyan, stop), greaterThanOrEqualTo(3));
     }
-    // Pill amber: warna garis = teks (sudah ≥4,5 di atas).
     final pill = tester.widget<DecoratedBox>(
       find
           .ancestor(
@@ -454,7 +436,6 @@ void main() {
     expect(pillShape.side.color, MooverColors.amber);
     expect(textColor('Belum clock-in hari ini.'), MooverColors.amber);
 
-    // Clock-in pindah ke tengah navigasi (2026-11-29): kartu tanpa aksi.
     expect(
       inAgenda(find.byWidgetPredicate((w) => w is ButtonStyleButton)),
       findsNothing,
@@ -499,8 +480,6 @@ void main() {
       isSemantics(label: '$greet\n$demoDriverName', isHeader: true),
     );
 
-    // Avatar (2026-11-29) dan lonceng notifikasi (dihapus 2026-12-26,
-    // belum ada fungsinya) tidak ada di header.
     final inHeader = find.descendant(
       of: find.ancestor(of: home, matching: find.byType(Stack)).first,
       matching: find.byType(MooverAvatar),
@@ -510,7 +489,6 @@ void main() {
     expect(find.byIcon(LucideIcons.bell), findsNothing);
     expect(find.byType(Badge), findsNothing);
 
-    // Watermark 10% (V2.1), di-Clip navy, tanpa semantik.
     final marks = find.descendant(
       of: navyBox(),
       matching: find.byType(MooverMark, skipOffstage: false),
@@ -589,9 +567,7 @@ void main() {
     await tester.tap(tab('Akun'));
     await tester.pumpAndSettle();
 
-    // Kartu: Employee ID + nomor polisi; email pindah ke S18 (2026-12-01).
     const id = 'PN $demoEmployeeId';
-    // Tidak dipotong (dipakai untuk login/support).
     expect(tester.widget<Text>(find.text(id)).maxLines, isNull);
     expect(find.text(demoDriverEmail), findsNothing);
     expect(find.textContaining(vehicle.model), findsNothing);
@@ -610,7 +586,6 @@ void main() {
       ),
     );
 
-    // Rating rata-rata (KAK §7.1) dari feedback demo: satu trip, rating 4.
     String? tile(String t) => tester
         .getSemantics(
           find
@@ -625,7 +600,6 @@ void main() {
       tile('Rating layanan'),
       'Rating layanan\n4,0\ndari 1 feedback penumpang',
     );
-    // Riwayat demo: Selesai + Menunggu Feedback (Dibatalkan tidak).
     expect(tile('Trip selesai'), 'Trip selesai\n2\ntotal di riwayat');
 
     final logo = find.bySemanticsLabel('Moover');
@@ -635,8 +609,6 @@ void main() {
       greaterThan(tester.getCenter(find.text('Akun').first).dx),
     );
 
-    // Urutan menu (2026-12-01): Informasi profil (dobel kartu) dan Ubah
-    // kata sandi (belum ada) dihapus; grup Akun jadi Kerja.
     for (final gone in ['Informasi profil', 'Ubah kata sandi', 'AKUN']) {
       expect(find.text(gone), findsNothing, reason: gone);
     }
@@ -683,8 +655,6 @@ void main() {
     expect(iconColor('Time Log'), StatusTone.info.foreground);
     expect(iconColor('Hubungi support'), StatusTone.live.foreground);
 
-    // Semua menu punya layar (S05, S19–S21 dites terpisah); tidak ada
-    // lagi menu "belum tersedia" di Akun.
     for (final m in [...groups.values.expand((m) => m)]) {
       final row = find.text(m).last;
       expect(
@@ -762,7 +732,6 @@ void main() {
     await tester.pumpAndSettle();
     await tapLogout(tester);
     expect(tester.takeException(), isNull);
-    // Isi > 9/16 layar: sheet lebih tinggi, sisanya digulir.
     expect(
       tester.getSize(find.byType(BottomSheet)).height,
       greaterThan(568 * 9 / 16),
@@ -783,7 +752,6 @@ void main() {
     expect(find.byType(SegmentedButton<bool>), findsNothing);
     expect(find.text('Hari ini'), findsNothing);
 
-    // Available = sudah clock-in (2026-10-10); mock belum clock-in.
     expect(clockIn.value, isNull);
     expect(find.text('Belum clock-in hari ini.'), findsNothing);
     expect(find.byType(Switch), findsNothing);
@@ -800,7 +768,6 @@ void main() {
       findsOneWidget,
     );
 
-    // Dihapus (2026-12-01): kendaraan (ada di S19) dan tips statis.
     for (final t in [
       'Kendaraan Anda',
       vehicle.model,
@@ -810,7 +777,6 @@ void main() {
       expect(find.text(t, skipOffstage: false), findsNothing, reason: t);
     }
 
-    // Riwayat + trip pertama terlihat tanpa menggulir (layar 800×600).
     final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
     final firstTrip = find
         .descendant(
@@ -836,7 +802,6 @@ void main() {
 
   testWidgets('Riwayat tab Trip: maks. 5 trip terbaru + "Lihat semua" ke S12 '
       '(2026-12-01)', (tester) async {
-    // 3 riwayat mock + 3 trip hari ini yang selesai/dibatalkan = 6.
     final extra = [
       for (final (i, t) in tripsToday.indexed)
         (
@@ -918,8 +883,6 @@ void main() {
       greaterThanOrEqualTo(4.5),
     );
 
-    // Ajukan membuka S15 (2026-10-14); kartu ringkas satu baris
-    // (2026-12-01): tombol di kanan teks, tinggi ≤100 dp.
     final ajukan = find.text('Ajukan reimburse');
     expect(
       tester.getTopLeft(ajukan).dy,
@@ -944,7 +907,6 @@ void main() {
       ('Ajukan dengan foto nota.', MooverColors.navy),
       ('Ajukan reimburse', MooverColors.cyan),
     ]) {
-      // Label mewarisi foregroundColor.
       final c = tester
           .widget<RichText>(
             find.descendant(of: find.text(t), matching: find.byType(RichText)),
@@ -982,7 +944,6 @@ void main() {
       ),
     );
 
-    // Filter satu baris digeser, jumlah per status (2026-12-01).
     final chips = find.byType(ChoiceChip);
     expect(
       [
@@ -1052,8 +1013,6 @@ void main() {
     await tester.tap(tab('Reimburse'));
     await tester.pumpAndSettle();
 
-    // Seed: Diajukan 45.000, Disetujui 300.000, Dibayar 20.000, Ditolak.
-    // Judul petak (judul "Dibayar" juga ada di chip "Dibayar 1").
     String? read(String title) => tester
         .getSemantics(
           find
@@ -1066,13 +1025,11 @@ void main() {
         .label;
     expect(read('Diproses'), 'Diproses\nRp 345.000\n2 pengajuan menunggu');
     expect(read('Dibayar'), 'Dibayar\nRp 20.000\n1 pengajuan ditransfer');
-    // Ringkasan di atas filter dan daftar.
     expect(
       tester.getTopLeft(find.text('Diproses')).dy,
       lessThan(tester.getTopLeft(find.text('Pengajuan')).dy),
     );
 
-    // Banner Ditolak: di atas daftar, kontras, satu item → S16.
     const banner = '1 pengajuan ditolak, perlu diperbaiki';
     expect(find.text(banner), findsOneWidget);
     expect(
@@ -1088,9 +1045,8 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    // Per bulan: judul "Okt 2026" + total nominal bulan itu.
     expect(find.text('Okt 2026'), findsOneWidget);
-    expect(find.text('Rp 440.000'), findsOneWidget); // 45+300+20+75 ribu
+    expect(find.text('Rp 440.000'), findsOneWidget);
     expect(
       tester.getTopLeft(find.text('Okt 2026')).dy,
       lessThan(tester.getTopLeft(find.byType(MooverReimburseItem).first).dy),
@@ -1131,7 +1087,6 @@ void main() {
     ]) {
       expect(find.text(t, skipOffstage: false), findsNothing, reason: t);
     }
-    // Kartu tambah trip tetap ada.
     expect(find.byType(MooverExtraTripCard, skipOffstage: false), findsOne);
   });
 
@@ -1154,7 +1109,6 @@ void main() {
     }
 
     await tester.pumpWidget(app());
-    // Gulir semua tab: isi ListView lazy terbangun.
     for (final label in tabs) {
       await tester.tap(tab(label));
       await tester.pumpAndSettle();
@@ -1188,7 +1142,6 @@ void main() {
         ),
       ),
     );
-    // Ikon state view diganti maskot (2026-12-20): tanpa ikon sama sekali.
     expect(find.byType(Icon), findsNothing);
     expect(find.byType(MooverMascot), findsNWidgets(2));
   });
@@ -1229,7 +1182,6 @@ void main() {
     final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
     expect(scaffold.extendBody, isTrue);
     final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
-    // Daftar tab sampai bawah layar, bukan berhenti di atas navigasi.
     expect(
       tester.getRect(find.byType(ListView).hitTestable().first).bottom,
       screen.height,
@@ -1266,8 +1218,6 @@ void main() {
       'gulir terjaga', (tester) async {
     await tester.pumpWidget(app(reduceMotion: false));
     await tester.pump();
-    // Tanpa transisi antara Main Menu dan isi tab (fade-through dihapus);
-    // transisi rute di atas Main Menu bukan urusan tab.
     for (final t in [FadeTransition, ScaleTransition]) {
       expect(
         find.descendant(
@@ -1281,24 +1231,21 @@ void main() {
         reason: '$t',
       );
     }
-    // Gulir Beranda, pindah ke Trip: tampil di frame berikutnya.
     await tester.drag(
       find.byType(ListView).hitTestable().first,
       const Offset(0, -200),
     );
-    await tester.pump(const Duration(seconds: 1)); // gulir berhenti
+    await tester.pump(const Duration(seconds: 1));
     final y = tester.getTopLeft(find.text('Jadwal hari ini')).dy;
     await tester.tap(tab('Trip'));
     await tester.pump();
     expect(selectedTab(tester), 1);
-    // Satu frame setelah ketuk: isi Trip sudah utuh (tanpa pudar/skala).
     expect(find.text('Riwayat').hitTestable(), findsOneWidget);
     for (final o in tester.widgetList<Opacity>(
       find.ancestor(of: find.text('Riwayat'), matching: find.byType(Opacity)),
     )) {
       expect(o.opacity, 1);
     }
-    // Kembali ke Beranda: posisi gulir tetap.
     await tester.tap(tab('Beranda'));
     await tester.pump();
     expect(tester.getTopLeft(find.text('Jadwal hari ini')).dy, y);
@@ -1425,14 +1372,12 @@ void main() {
       find.descendant(of: agenda, matching: find.text('Clock-in $hhmm WIB')),
       findsOneWidget,
     );
-    // Sudah clock-in: tombol tengah jadi Clock-out, pill cyan (2026-10-13).
     expect(find.byTooltip('Clock-in'), findsNothing);
     expect(find.byTooltip('Clock-out'), findsOneWidget);
     expect(
       tester.widget<Text>(find.text('Clock-in $hhmm WIB')).style!.color,
       MooverColors.cyan,
     );
-    // D10: simulasi, bukan berhasil.
     expect(find.textContaining('simulasi'), findsOneWidget);
     expect(find.textContaining('berhasil'), findsNothing);
 
@@ -1465,7 +1410,7 @@ void main() {
     await tester.tap(find.byTooltip('Clock-out'));
     await tester.pumpAndSettle();
     expect(find.byType(AttendanceScreen), findsOneWidget);
-    expect(find.text('Clock-out'), findsOneWidget); // judul S04
+    expect(find.text('Clock-out'), findsOneWidget);
 
     await tester.tap(find.text('Simulasi tanpa kamera'));
     await tester.pump();
@@ -1476,7 +1421,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final out = clockOut.value!.at;
-    expect(clockIn.value!.at, DateTime(2030, 1, 2, 7, 5)); // tetap
+    expect(clockIn.value!.at, DateTime(2030, 1, 2, 7, 5));
     expect(agenda, findsNothing);
     expect(find.text('Anda sudah clock-out'), findsOneWidget);
     expect(find.text('07.05'), findsOneWidget);
@@ -1486,7 +1431,6 @@ void main() {
       clockOut: clockOut.value!,
     ));
     expect(find.widgetWithText(StatusBadge, status), findsOneWidget);
-    // D10: simulasi, bukan berhasil.
     expect(
       find.text(
         'Clock-out ${formatHm(out)} WIB tercatat di simulasi '
@@ -1496,7 +1440,6 @@ void main() {
     );
     expect(find.textContaining('berhasil'), findsNothing);
 
-    // Total jam kerja hanya di kartu header, bukan di ringkasan (2026-11-29).
     await tester.scrollUntilVisible(
       find.text('Penumpang'),
       300,
@@ -1505,7 +1448,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Jam kerja'), findsNothing);
     expect(find.text('Trip selesai'), findsOneWidget);
-    // Petak ganjil tetap setengah lebar.
     Finder tileOf(String t) =>
         find.ancestor(of: find.text(t), matching: find.byType(MergeSemantics));
     expect(
@@ -1543,12 +1485,10 @@ void main() {
     final bar = tester.getRect(
       find.descendant(of: nav, matching: find.byType(Material)).first,
     );
-    // Bulat, di tengah, menonjol di atas bar.
     expect(rect.width, rect.height);
     expect(rect.width, greaterThanOrEqualTo(56));
     expect(rect.center.dx, closeTo(bar.center.dx, 0.5));
     expect(rect.top, lessThan(bar.top));
-    // Label di slot tengah, sebaris dengan label tab.
     final label = find.descendant(of: nav, matching: find.text('Clock-in'));
     expect(
       tester.getCenter(label).dy,
@@ -1563,7 +1503,6 @@ void main() {
       tester.getCenter(tab('Reimburse')).dx,
       greaterThan(tester.getCenter(label).dx),
     );
-    // Ikon putih di primary 7,59:1; TalkBack: satu tombol berlabel.
     final style = tester
         .widget<IconButton>(
           find.descendant(of: nav, matching: find.byType(IconButton)),
@@ -1581,7 +1520,6 @@ void main() {
       isSemantics(tooltip: 'Clock-in', isButton: true, hasTapAction: true),
     );
 
-    // Tampil di semua tab; label tengah juga membuka S04.
     await tester.tap(tab('Akun'));
     await tester.pumpAndSettle();
     await tester.tap(label);
@@ -1590,7 +1528,6 @@ void main() {
     await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
 
-    // Setelah clock-out: nonaktif (sekali sehari, mengikuti Beranda).
     clockIn.value = (at: DateTime(2030, 1, 2, 7, 5), photo: null, point: null);
     clockOut.value = (
       at: DateTime(2030, 1, 2, 16, 30),
@@ -1645,12 +1582,10 @@ void main() {
       expect(semantics(tester, 'Jarak'), 'Jarak\n0 km\nEstimasi rute jalan');
       expect(semantics(tester, 'Penumpang'), 'Penumpang\n0\ndiantar hari ini');
       expect(semantics(tester, 'Jam kerja'), 'Jam kerja\n–\nBelum clock-in');
-      // Di atas Jadwal hari ini (pemilik project 2026-11-29).
       expect(
         tester.getTopLeft(find.text('Ringkasan hari ini')).dy,
         lessThan(tester.getTopLeft(find.text('Jadwal hari ini')).dy),
       );
-      // Reimburse terakhir dihapus dari Beranda (konflik KAK §5.1.3).
       await tester.drag(
         find.byType(Scrollable).hitTestable().first,
         const Offset(0, -3000),
@@ -1685,14 +1620,12 @@ void main() {
         'Trip selesai\n2\ndari 2 trip hari ini',
       );
       expect(semantics(tester, 'Penumpang'), 'Penumpang\n3\ndiantar hari ini');
-      // 2 × 12,4375 km; satu rute jalan per trip.
       expect(semantics(tester, 'Jarak'), 'Jarak\n24,9 km\nEstimasi rute jalan');
       expect(calls, [2, 2]);
       expect(
         semantics(tester, 'Jam kerja'),
         'Jam kerja\n2j 05m\nSejak clock-in ${formatHm(inAt)}',
       );
-      // Rebuild (tab lain) tidak mengambil rute ulang.
       await tester.tap(tab('Trip'));
       await tester.pumpAndSettle();
       await tester.tap(tab('Beranda'));
@@ -1706,7 +1639,7 @@ void main() {
     ) async {
       final handle = tester.ensureSemantics();
       tripStatus.value = {tripsToday[0].number: waitingFeedback};
-      await tester.pumpWidget(app()); // fetchRoute → null (offline)
+      await tester.pumpWidget(app());
       await showSummary(tester);
       expect(
         semantics(tester, 'Trip selesai'),
@@ -1775,7 +1708,6 @@ void main() {
                   )
                   .decoration!
               as BoxDecoration;
-      // Gradien dihapus (pemilik project 2026-12-26): semua putih.
       for (final t in ['Trip selesai', 'Jarak', 'Penumpang', 'Jam kerja']) {
         expect(box(t).gradient, isNull, reason: t);
         expect(box(t).color, MooverColors.surface, reason: t);
@@ -1784,7 +1716,7 @@ void main() {
       expect(hiBorder.color, MooverColors.primary);
       expect(
         contrast(hiBorder.color, MooverColors.surface),
-        greaterThanOrEqualTo(3), // non-teks D9
+        greaterThanOrEqualTo(3),
       );
       expect((box('Jarak').border! as Border).top.color, MooverColors.hairline);
 
@@ -1799,7 +1731,6 @@ void main() {
           )
           .style!
           .color!;
-      // Teks di petak putih ≥4,5 (petak tepi biru juga).
       for (final t in [
         'Trip selesai',
         '0',
@@ -1814,14 +1745,12 @@ void main() {
           reason: t,
         );
       }
-      // Ikon 3D: miring −8°, Lucide, di kanan angka; tidak dibaca.
       for (final t in ['Trip selesai', 'Jarak', 'Penumpang', 'Jam kerja']) {
         final rotate = find.descendant(
           of: tile(t),
           matching: find.byType(Transform),
         );
         expect(rotate, findsOneWidget, reason: t);
-        // Miring −8° seperti web (rotate-[-8deg]).
         final m = tester.widget<Transform>(rotate).transform;
         expect(
           atan2(m.entry(1, 0), m.entry(0, 0)),
@@ -1847,7 +1776,6 @@ void main() {
             .dx,
         greaterThan(tester.getCenter(find.text('0 km')).dx),
       );
-      // Ikon sama di semua petak (2026-12-26): art-tile biru, ikon putih.
       Color iconColor(String t) => tester
           .widget<Icon>(
             find.descendant(of: tile(t), matching: find.byType(Icon)),
@@ -1865,7 +1793,6 @@ void main() {
       await tester.pumpWidget(app(textScale: 2));
       await showSummary(tester);
       expect(tester.takeException(), isNull);
-      // Sempit: satu kolom.
       expect(
         tester.getTopLeft(tile('Jarak')).dx,
         tester.getTopLeft(tile('Trip selesai')).dx,
@@ -1936,16 +1863,13 @@ void main() {
     appData = AppData();
     addTearDown(() => appData = AppData());
     await tester.pumpWidget(app());
-    // Main Menu memuat data sendiri saat dibuka (ada sesi).
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.runAsync(() => appData.load());
     await tester.pumpAndSettle();
-    // Beranda: jam operasional + target dari /app/reference.
     expect(find.text('Jam operasional 08.00–17.00'), findsOneWidget);
     expect(find.text('0/2 trip'), findsOneWidget);
-    expect(find.text('Driver Uji'), findsWidgets); // nama dari sesi
+    expect(find.text('Driver Uji'), findsWidgets);
 
-    // Data server berubah lalu dimuat ulang: layar ikut tanpa dibuka ulang.
     api.overrides['/app/reference'] = (_) =>
         (status: 200, body: {...fakeReferenceJson, 'daily_trip_target': 5});
     await tester.runAsync(() => appData.load());
@@ -1954,7 +1878,7 @@ void main() {
 
     await tester.tap(tab('Akun'));
     await tester.pumpAndSettle();
-    expect(find.text('B 1111 UJI'), findsOneWidget); // nopol dari API
+    expect(find.text('B 1111 UJI'), findsOneWidget);
     expect(find.text('PN $fakePn'), findsOneWidget);
 
     await tester.tap(find.text('Kendaraan').last);
@@ -1991,8 +1915,8 @@ void main() {
     await tester.tap(card);
     await tester.pumpAndSettle();
     expect(find.byType(ProfileScreen), findsOneWidget);
-    expect(find.text('081200000000'), findsOneWidget); // Nomor HP
-    expect(find.text('Belum diisi'), findsOneWidget); // email kosong
+    expect(find.text('081200000000'), findsOneWidget);
+    expect(find.text('Belum diisi'), findsOneWidget);
   });
 
   testWidgets('Akun → kartu profil membuka S18 (email di sana)', (

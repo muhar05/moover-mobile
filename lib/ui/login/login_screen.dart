@@ -7,15 +7,9 @@ import '../core/widgets/widgets.dart';
 import '../main_menu/main_menu_screen.dart';
 import 'session.dart';
 
-// MOCK/DEMO: identitas cadangan layar lain sebelum endpoint profil dipakai
-// (dipakai bila belum ada sesi, mis. tes). Login sudah lewat API.
 const demoEmployeeId = 'DEMO001';
 const demoDriverName = 'Driver Demo';
 
-/// S02 Login (§6.3; V2.1 pemilik project 2026-10-10). Pemilik project
-/// 2026-12-08: login lewat API (POST /app/auth/login), label "Personal
-/// Number (PN)" mengikuti server, akun selain driver ditolak, sesi disimpan.
-/// Akun dari admin (KAK §5.1.1); lupa sandi Q-B8. Tepi input Slate (D9).
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -31,7 +25,6 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _busy = false;
   String? _message;
 
-  /// Pesan per isian dari server (422 field_errors).
   Map<String, String> _fieldErrors = const {};
 
   @override
@@ -58,7 +51,7 @@ class _LoginScreenState extends State<LoginScreen> {
         _fieldErrors = e.fieldErrors;
         _message = e.fieldErrors.isEmpty ? e.message : null;
       });
-      _formKey.currentState!.validate(); // tampilkan pesan server per isian
+      _formKey.currentState!.validate();
       return;
     }
     if (!mounted) return;
@@ -75,12 +68,11 @@ class _LoginScreenState extends State<LoginScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        backgroundColor: MooverColors.surface, // V2.1: halaman putih
+        backgroundColor: MooverColors.surface,
         body: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Header navy V2.1 (52 ≈ status bar + 20).
               ColoredBox(
                 color: MooverColors.navy,
                 child: Stack(
@@ -104,7 +96,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         children: [
                           Row(
                             children: [
-                              // V2.1: 44×44, dinaikkan ke 48 (D9).
                               SizedBox.square(
                                 dimension: 48,
                                 child: canPop
@@ -141,7 +132,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               const SizedBox.square(dimension: 48),
                             ],
                           ),
-                          const SizedBox(height: 28), // V2.1
+                          const SizedBox(height: 28),
                           Semantics(
                             header: true,
                             child: Text(
@@ -158,7 +149,6 @@ class _LoginScreenState extends State<LoginScreen> {
                           const SizedBox(height: MooverSpace.sm),
                           ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 300),
-                            // Sky di navy 9,54:1.
                             child: Text(
                               'Masuk dengan akun pegawai untuk melihat '
                               'jadwal hari ini.',
@@ -175,7 +165,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   ],
                 ),
               ),
-              // V2.1: kartu menumpang 36dp ke header (margin −36 16 0).
               Transform.translate(
                 offset: const Offset(0, -36),
                 child: Column(
@@ -206,7 +195,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         MooverSpace.xl,
                         MooverSpace.md,
                       ),
-                      // Slate di putih 6,13:1.
                       child: Text(
                         'Akun dibuat oleh admin.',
                         textAlign: TextAlign.center,
@@ -248,7 +236,6 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Widget _form(TextTheme textTheme) {
-    // Label + isian digabung: TalkBack membaca satu kontrol.
     Widget field(String label, Widget input) => MergeSemantics(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -335,8 +322,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   style: errorStyle?.copyWith(fontSize: 14),
                 ),
               ),
-            // "Isi akun demo" dihapus: kredensial asli tidak di kode
-            // (login API, pemilik project 2026-12-08).
           ],
         ),
       ),

@@ -6,8 +6,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:moover/ui/core/themes/theme.dart';
 import 'package:moover/ui/core/widgets/widgets.dart';
 
-// Hanya pasangan warna/komponen di sini; bukan uji layar/perangkat.
-
 double contrast(Color a, Color b) {
   final la = a.computeLuminance(), lb = b.computeLuminance();
   return (max(la, lb) + 0.05) / (min(la, lb) + 0.05);
@@ -76,13 +74,11 @@ void main() {
       ),
       'error/latar': (s.error, bg),
       'error/surface': (s.error, s.surface),
-      // NavigationBar: tak terpilih di atas surfaceContainer.
       'textMuted/surfaceContainer (nav bar)': (
         s.onSurfaceVariant,
         s.surfaceContainer,
       ),
       'onSurface/surfaceContainer (nav bar)': (s.onSurface, s.surfaceContainer),
-      // Dialog: di atas surfaceContainerHigh.
       'onSurface/surfaceContainerHigh (dialog)': (
         s.onSurface,
         s.surfaceContainerHigh,
@@ -91,7 +87,6 @@ void main() {
         s.primary,
         s.surfaceContainerHigh,
       ),
-      // Kartu agenda: di ujung terang gradient (blue700).
       'surface/blue700 (kartu agenda)': (
         MooverColors.surface,
         MooverColors.blue700,
@@ -100,18 +95,14 @@ void main() {
         MooverColors.sky,
         MooverColors.blue700,
       ),
-      // V2.1 header navy: teks utama, sekunder, tombol cyan.
       'surface/navy': (MooverColors.surface, MooverColors.navy),
       'sky/navy': (MooverColors.sky, MooverColors.navy),
-      // Pill amber "belum clock-in" di kedua ujung gradient.
       'amber/navy (pill clock-in)': (MooverColors.amber, MooverColors.navy),
       'amber/blue700 (pill clock-in)': (
         MooverColors.amber,
         MooverColors.blue700,
       ),
       'navy/cyan (tombol aksen)': (MooverColors.navy, MooverColors.cyan),
-      // Bottom nav: tak terpilih di putih; terpilih putih di sel primary
-      // (2026-11-29).
       'textMuted/surface (nav tak terpilih)': (
         MooverColors.textMuted,
         MooverColors.surface,
@@ -120,13 +111,11 @@ void main() {
         MooverColors.surface,
         MooverColors.primary,
       ),
-      // V2.1 tombol nonaktif (tema FilledButton).
       'textMuted/hairline (tombol nonaktif)': (
         MooverColors.textMuted,
         MooverColors.hairline,
       ),
       'surface/primary (segmen terpilih)': (MooverColors.surface, s.primary),
-      // Splash: logo (±#0040A0) di atas bidang putih.
       'logo/surface': (const Color(0xFF0040A0), MooverColors.surface),
       for (final t in StatusTone.values)
         'tone ${t.name}': (t.foreground, t.background),
@@ -170,16 +159,13 @@ void main() {
   });
 
   test('pasangan palet yang tidak boleh dipakai untuk teks (<4,5:1)', () {
-    // Alasan blue500/cyan bukan teks, dan tepi kontrol V2.1 diganti.
     const white = MooverColors.surface;
     expect(contrast(MooverColors.blue500, white), lessThan(4.5));
     expect(contrast(MooverColors.cyan, white), lessThan(3));
     expect(contrast(white, MooverColors.blue500), lessThan(4.5));
     expect(contrast(MooverColors.text, MooverColors.navy), lessThan(3));
-    // Tepi input/tombol sekunder V2.1 asli: <3:1 (gagal D9).
     expect(contrast(const Color(0xFFD5DCE7), white), lessThan(3));
     expect(contrast(const Color(0xFFC9D6EE), white), lessThan(3));
-    // Hijau ok V2.1 asli: <4,5:1 di tint-nya.
     expect(
       contrast(const Color(0xFF1A7F4B), StatusTone.ok.background),
       lessThan(4.5),
@@ -304,7 +290,6 @@ void main() {
       ],
       [12, 14, 16, 20, 24],
     );
-    // Radius kartu tetap 20 (keputusan C), bukan 24.
     final shape = mooverTheme().cardTheme.shape! as RoundedRectangleBorder;
     expect(shape.borderRadius, BorderRadius.circular(20));
   });
@@ -410,18 +395,15 @@ void main() {
       ),
     );
 
-    // Nonaktif lain: tampilan disabled V2.1, bukan blueTint.
     await tester.pumpWidget(
       harness(
         const Center(child: PrimaryButton(label: 'Kirim', onPressed: null)),
       ),
     );
-    // Warna dianimasikan: tunggu selesai.
     await tester.pumpAndSettle();
     expect(fill(), MooverColors.hairline);
     expect(label('Kirim').color, isNot(MooverColors.text));
 
-    // V2.1 (2026-10-10): 56 tinggi, radius 16, 16/w800; tetap saat busy.
     await tester.pumpWidget(
       harness(
         Center(
@@ -503,7 +485,6 @@ void main() {
       tester.getTopLeft(box).dy - tester.getBottomLeft(find.text('Label Q')).dy,
       6,
     );
-    // TalkBack: label satu kali, menempel pada isian.
     expect(find.bySemanticsLabel(RegExp('Label Q')), findsOneWidget);
     final node = tester.getSemantics(box).getSemanticsData();
     expect(
@@ -528,7 +509,6 @@ void main() {
   });
 
   group('komponen berparameter', () {
-    // Data non-mock: nilai dari parameter.
     Widget agenda({double progress = 0.5}) => MooverAgendaCard(
       date: 'Tanggal Q',
       progress: progress,
@@ -570,9 +550,7 @@ void main() {
       ]) {
         expect(find.text(t), findsOneWidget, reason: t);
       }
-      // V2.1 (2026-10-10): agenda tanpa rute.
       expect(find.byType(MooverRouteTimeline), findsNothing);
-      // Tanpa jam besar (2026-11-24).
       expect(
         find.descendant(
           of: find.byType(MooverAgendaCard),
@@ -679,7 +657,6 @@ void main() {
       final dest = tester.widget<Text>(find.text(long));
       expect(dest.style!.fontWeight, FontWeight.w800);
       expect((dest.maxLines, dest.overflow), (1, TextOverflow.ellipsis));
-      // Status dan penumpang sebaris di bawah tujuan.
       final badgeY = tester.getCenter(find.byType(StatusBadge)).dy;
       expect(tester.getCenter(find.text('9 orang')).dy, closeTo(badgeY, 2));
       expect(
@@ -694,7 +671,6 @@ void main() {
         greaterThanOrEqualTo(4.5),
       );
       expect(tester.getSize(find.byType(Card)).height, lessThanOrEqualTo(110));
-      // Panah dekoratif, hanya bila bisa diketuk.
       expect(find.byIcon(LucideIcons.chevronRight), findsOneWidget);
       expect(
         tester.getSemantics(find.byType(MooverTripItem)),
@@ -705,7 +681,6 @@ void main() {
       );
       await tester.pumpWidget(harness(item()));
       expect(find.byIcon(LucideIcons.chevronRight), findsNothing);
-      // Berikutnya: jam primary w800 + badge.
       await tester.pumpWidget(harness(item(next: true)));
       final time = tester.widget<Text>(find.text('06.45 WIB')).style!;
       expect(
@@ -719,7 +694,6 @@ void main() {
       );
       handle.dispose();
 
-      // 320 dp, teks 200%: jam di atas, tujuan 2 baris, tanpa overflow.
       tester.view
         ..physicalSize = const Size(960, 1704)
         ..devicePixelRatio = 3;
@@ -731,7 +705,6 @@ void main() {
         tester.getRect(find.text('06.45 WIB')).bottom,
         lessThanOrEqualTo(tester.getRect(find.text(long)).top),
       );
-      // Badge tidak terpecah per huruf: satu baris label.
       expect(
         tester.getSize(find.text('Status V')).height,
         lessThan(tester.getSize(find.text('06.45 WIB')).height * 1.5),
@@ -793,7 +766,6 @@ void main() {
         contrast(hint.style!.color!, MooverColors.blueTint),
         greaterThanOrEqualTo(4.5),
       );
-      // Ringkas: satu baris petunjuk, jauh di bawah kartu penuh (±280 dp).
       expect(
         tester.getSize(find.byType(MooverExtraTripCard)).height,
         lessThanOrEqualTo(72),
@@ -807,7 +779,6 @@ void main() {
 
     testWidgets('MooverExtraTripCard: mobil & marka bergerak; diam bila '
         'reduced motion atau tersembunyi', (tester) async {
-      // translate kedua = geser mobil; garis pertama setelah jalan = marka.
       (double car, double dash) frame() {
         final translates = <double>[], lines = <double>[];
         expect(
@@ -817,7 +788,7 @@ void main() {
                   of: find.byType(MooverExtraTripCard),
                   matching: find.byType(CustomPaint),
                 )
-                .first, // ilustrasi; berikutnya milik tombol
+                .first,
           ),
           paints..everything((m, a) {
             if (m == #translate) translates.add(a[0] as double);
@@ -842,7 +813,6 @@ void main() {
       );
 
       await tester.pumpWidget(card());
-      // Marka yang digeser dipotong di ujung jalan (viewBox 320×120).
       expect(
         tester.renderObject(
           find
@@ -874,8 +844,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(tester.binding.hasScheduledFrame, isTrue);
       await tester.pumpWidget(card(visible: false));
-      await tester
-          .pump(); // frame yang sudah dijadwalkan ticker sebelum berhenti
+      await tester.pump();
       expect(
         tester.binding.hasScheduledFrame,
         isFalse,
@@ -934,7 +903,7 @@ void main() {
 
     testWidgets('mengambang (2026-11-15): jarak dari tepi, radius lg, '
         'tepi hairline, bayangan', (tester) async {
-      tester.view.padding = const FakeViewPadding(bottom: 48); // gesture bar
+      tester.view.padding = const FakeViewPadding(bottom: 48);
       addTearDown(tester.view.reset);
       await tester.pumpWidget(nav());
       final bar = find.byType(MooverBottomNavigation);
@@ -993,7 +962,6 @@ void main() {
             .map((c) => (c.decoration! as BoxDecoration).color),
         [MooverColors.primary.withValues(alpha: 0), MooverColors.primary],
       );
-      // Sel aktif = seluruh area ketuk (sama dengan sorotan InkWell).
       expect(
         tester.getRect(cells.last),
         tester.getRect(find.byType(InkWell).last),
@@ -1008,7 +976,6 @@ void main() {
         contrast(MooverColors.surface, MooverColors.primary),
         greaterThanOrEqualTo(4.5),
       );
-      // Tinggi tab ≥56 (V2.1), di atas minimum 48 (D9).
       expect(
         tester.getSize(find.byType(InkWell).first).height,
         greaterThanOrEqualTo(56),
@@ -1053,7 +1020,6 @@ void main() {
             reason: '$t onDark=$onDark',
           );
         }
-        // Titik asal (isi) dan tujuan (cincin): elemen nonteks ≥3:1.
         final dots = tester
             .widgetList<Container>(find.byType(Container))
             .map((c) => c.decoration)
@@ -1088,7 +1054,6 @@ void main() {
         expect(tester.takeException(), isNull);
         final o = tester.getRect(find.text(longOrigin));
         final d = tester.getRect(find.text(longDest));
-        // Membungkus, tidak terpotong; tujuan di bawah asal.
         expect(o.height, greaterThan(60));
         expect(d.top, greaterThanOrEqualTo(o.bottom));
         expect(o.right, lessThanOrEqualTo(320));

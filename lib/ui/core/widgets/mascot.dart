@@ -4,39 +4,24 @@ import 'package:flutter/material.dart';
 
 import '../themes/theme.dart' show mooverFontFamily;
 
-/// Ekspresi maskot, dari lembar assets/maskot/maskot_moover.jpeg (pemilik
-/// project 2026-12-20).
 enum MascotMood {
-  /// Senang: Beranda, login.
   happy,
 
-  /// Bingung: 404 / tidak ditemukan.
   confused,
 
-  /// Tidur: data kosong.
   sleeping,
 
-  /// Terkendala: lapor admin.
   alert,
 
-  /// Berhasil: selesai.
   success,
 
-  /// Memuat: proses.
   loading,
 
-  /// Offline: putus koneksi.
   offline,
 
-  /// Kosong: pencarian tidak ada hasil.
   notFound,
 }
 
-/// Maskot Moover digambar ulang dengan kode (bukan gambar) agar bisa
-/// bergerak sederhana: melayang, berkedip, dan gerak per ekspresi. Reduced
-/// motion: diam. Dekoratif: tidak dibaca pembaca layar (pesan tetap di teks
-/// layar). ponytail: versi flat dari ilustrasi asli (tanpa tekstur/shading);
-/// ganti dengan aset vektor/Lottie dari desainer bila perlu lebih detail.
 class MooverMascot extends StatefulWidget {
   const MooverMascot({
     super.key,
@@ -47,15 +32,12 @@ class MooverMascot extends StatefulWidget {
 
   final MascotMood mood;
 
-  /// Lebar; tinggi = lebar × [aspect].
   final double size;
 
-  /// Lingkaran biru lembut di belakang (seperti lembar asli).
   final bool background;
 
   static const aspect = 140 / 120;
 
-  /// Satu siklus gerak.
   static const period = Duration(milliseconds: 2400);
 
   @override
@@ -75,7 +57,7 @@ class _MooverMascotState extends State<MooverMascot>
     if (MediaQuery.disableAnimationsOf(context)) {
       _t
         ..stop()
-        ..value = 0.25; // pose diam, mata terbuka
+        ..value = 0.25;
     } else if (!_t.isAnimating) {
       _t.repeat();
     }
@@ -99,8 +81,6 @@ class _MooverMascotState extends State<MooverMascot>
   );
 }
 
-// Warna ilustrasi dari lembar maskot (bukan token UI, seperti
-// road_illustration): kepala biru, jas navy, dasi ∞ biru muda.
 const _blue = Color(0xFF2F63B5);
 const _ink = Color(0xFF13233F);
 const _suit = Color(0xFF1D2D4A);
@@ -115,7 +95,6 @@ const _gold = Color(0xFFE3A33B);
 const _glow = Color(0xFFDCE8F6);
 const _drop = Color(0xFF8FBFEA);
 
-/// Pelukis maskot di kotak desain 120×140, diskalakan ke ukuran widget.
 @visibleForTesting
 class MascotPainter extends CustomPainter {
   MascotPainter(this.mood, this.t, {this.background = true})
@@ -161,7 +140,6 @@ class MascotPainter extends CustomPainter {
               ),
       );
     }
-    // Melayang naik-turun; tidur = bernapas.
     if (mood == MascotMood.sleeping) {
       final s = 1 + 0.015 * wave;
       canvas
@@ -198,7 +176,6 @@ class MascotPainter extends CustomPainter {
   }
 
   void _body(Canvas canvas) {
-    // Telinga di belakang kepala.
     for (final x in [21.0, 99.0]) {
       final ear = RRect.fromRectAndRadius(
         Rect.fromCenter(center: Offset(x, 54), width: 7, height: 13),
@@ -213,13 +190,11 @@ class MascotPainter extends CustomPainter {
       ..drawPath(pin, Paint()..color = _blue)
       ..save()
       ..clipPath(pin)
-      // Kilap kepala.
       ..drawCircle(
         const Offset(46, 30),
         26,
         Paint()..color = const Color(0x1FFFFFFF),
       );
-    // Jas dengan kerah V, kemeja putih, garis lapel.
     final suit = Path()
       ..moveTo(0, 72)
       ..lineTo(45, 80)
@@ -263,7 +238,6 @@ class MascotPainter extends CustomPainter {
     _tieKnot(canvas, const Offset(60, 88));
   }
 
-  /// Dasi kupu-kupu ∞ (logo Moover): lemniskat.
   void _tieKnot(Canvas canvas, Offset c) {
     final path = Path();
     for (var i = 0; i <= 48; i++) {
@@ -303,7 +277,6 @@ class MascotPainter extends CustomPainter {
       MascotMood.offline => const Offset(0.6, 2.4),
       _ => Offset.zero,
     };
-    // Pipi.
     for (final x in [36.0, 84.0]) {
       canvas.drawOval(
         Rect.fromCenter(center: Offset(x, 68), width: 11, height: 7),
@@ -322,7 +295,6 @@ class MascotPainter extends CustomPainter {
       }
     }
     _brows(canvas, v);
-    // Kacamata: lensa, jembatan, gagang ke telinga.
     final ring = _stroke..strokeWidth = 3.2;
     for (final c in _lens) {
       canvas.drawCircle(c, 12.5, ring);
@@ -507,7 +479,6 @@ class MascotPainter extends CustomPainter {
     }
   }
 
-  /// Sarung tangan kartun: telapak + ibu jari + manset.
   void _glove(Canvas canvas, Offset c, {double angle = 0}) {
     final shape = Path.combine(
       PathOperation.union,
@@ -535,10 +506,6 @@ class MascotPainter extends CustomPainter {
       ..restore();
   }
 
-  /// Jempol ke atas: kepalan miring (lipatan jari) + jempol di SISI atas
-  /// kepalan, condong keluar, + manset. Bukan batang di tengah atas: itu
-  /// terbaca jari tengah (pemilik project 2026-12-27). [mirror] = tangan
-  /// kanan (jempol condong ke kanan).
   void _thumb(Canvas canvas, Offset c, {bool mirror = false}) {
     final ink = _stroke..strokeWidth = 1.8;
     final fill = Paint()..color = _white;
@@ -546,7 +513,6 @@ class MascotPainter extends CustomPainter {
       ..save()
       ..translate(c.dx, c.dy);
     if (mirror) canvas.scale(-1, 1);
-    // Desain untuk tangan kiri (jempol condong ke kiri-atas).
     final cuff = RRect.fromRectAndRadius(
       const Rect.fromLTWH(-6, 8, 13, 6),
       const Radius.circular(2),
@@ -555,7 +521,6 @@ class MascotPainter extends CustomPainter {
       const Rect.fromLTWH(-7, -3, 15, 13),
       const Radius.circular(5),
     );
-    // Jempol: dari sisi kiri-atas kepalan, condong keluar, ujung bulat.
     final thumb = Path()
       ..moveTo(-6, 0)
       ..lineTo(-6.5, -8)
@@ -573,7 +538,6 @@ class MascotPainter extends CustomPainter {
       ..drawRRect(cuff, ink)
       ..drawPath(hand, fill)
       ..drawPath(hand, ink);
-    // Lipatan jari: tiga garis pendek di sisi kanan kepalan.
     final crease = _stroke..strokeWidth = 1.2;
     for (final y in [1.5, 4.5, 7.5]) {
       canvas.drawLine(Offset(3, y), Offset(7.5, y), crease);

@@ -14,8 +14,6 @@ import '../main_menu/mock_data.dart' show pastTrips, tripDestination;
 import 'reimburse_detail_screen.dart' show RejectionNote, shortDate;
 import 'reimburse_store.dart';
 
-/// Foto nota dari kamera belakang (galeri Q-B6 Perlu konfirmasi); null =
-/// dibatalkan. Tes menggantinya.
 Future<String?> Function() takeReceiptPhoto = () async =>
     (await ImagePicker().pickImage(
       source: ImageSource.camera,
@@ -23,9 +21,6 @@ Future<String?> Function() takeReceiptPhoto = () async =>
       imageQuality: 75,
     ))?.path;
 
-/// S15 Form Reimburse, baru/ajukan ulang (KAK §5.1.15, §6.4). Usulan aktif;
-/// SQLite (pemilik project 2026-10-14), tanpa "berhasil" (D10). Batas
-/// nominal dan galeri: Q-B6. Pop: nomor baru atau '' (ajukan ulang).
 class ReimburseFormScreen extends StatefulWidget {
   const ReimburseFormScreen({super.key, this.resubmit});
 
@@ -40,14 +35,11 @@ class _ReimburseFormScreenState extends State<ReimburseFormScreen> {
   late final _old = widget.resubmit?.draft;
   late DateTime _date = _old?.date ?? DateUtils.dateOnly(DateTime.now());
 
-  /// Kode kategori (demo: nama enum; server: CAT-*).
   late String? _category = _old?.category;
   late final _amount = TextEditingController(text: _old?.amount.toString());
   late final _description = TextEditingController(text: _old?.description);
   late String? _trip = _old?.tripNumber;
 
-  /// Foto nota 1–5 (server; pemilik project 2026-12-24): path file HP atau
-  /// URL nota lama. [_simulated] = foto simulasi (non-release, demo).
   late final _photos = [...?_old?.receiptPhotos];
   late bool _simulated = _old != null && _old.receiptPhotos.isEmpty;
   bool _photoMissing = false;
@@ -64,7 +56,6 @@ class _ReimburseFormScreenState extends State<ReimburseFormScreen> {
 
   Future<void> _pickDate() async {
     final today = DateUtils.dateOnly(DateTime.now());
-    // ponytail: batas tanggal mundur Belum ditentukan; 1 tahun ke belakang.
     final picked = await showDatePicker(
       context: context,
       initialDate: _date,
@@ -79,7 +70,7 @@ class _ReimburseFormScreenState extends State<ReimburseFormScreen> {
     setState(() => _cameraError = null);
     try {
       final photo = await takeReceiptPhoto();
-      if (photo == null) return; // dibatalkan
+      if (photo == null) return;
       if (await File(photo).length() > maxReceiptBytes) {
         if (mounted) {
           setState(
@@ -91,7 +82,6 @@ class _ReimburseFormScreenState extends State<ReimburseFormScreen> {
       final kept = await keepReceiptPhoto(photo);
       if (!mounted) return;
       setState(() {
-        // Nota lama dari server diganti seluruhnya saat difoto ulang.
         _photos
           ..removeWhere((p) => p.startsWith('http'))
           ..add(kept);
@@ -108,7 +98,6 @@ class _ReimburseFormScreenState extends State<ReimburseFormScreen> {
   }
 
   Future<void> _submit() async {
-    // Server mewajibkan file foto asli (simulasi hanya demo).
     final server = session.driver != null;
     final hasPhoto = _photos.isNotEmpty || (_simulated && !server);
     setState(() {
@@ -159,7 +148,7 @@ class _ReimburseFormScreenState extends State<ReimburseFormScreen> {
     final old = widget.resubmit;
     final note = old == null ? null : rejectionNote(old);
     final errorStyle = textTheme.bodySmall?.copyWith(
-      color: StatusTone.err.foreground, // 6,54:1 di putih
+      color: StatusTone.err.foreground,
     );
     return Scaffold(
       appBar: AppBar(
@@ -206,12 +195,11 @@ class _ReimburseFormScreenState extends State<ReimburseFormScreen> {
             MooverField(
               label: 'Kategori',
               child: DropdownButtonFormField<String>(
-                // Kategori lama sudah tidak ada di server: pilih ulang.
                 initialValue:
                     appData.reimburseCategoryList.any((c) => c.$1 == _category)
                     ? _category
                     : null,
-                isExpanded: true, // teks 200% di 320dp
+                isExpanded: true,
                 hint: const Text('Pilih kategori'),
                 decoration: const InputDecoration(
                   prefixIcon: Icon(LucideIcons.tag),
@@ -253,7 +241,7 @@ class _ReimburseFormScreenState extends State<ReimburseFormScreen> {
                 enabled: !_busy,
                 minLines: 2,
                 maxLines: 4,
-                maxLength: 200, // ponytail: batas panjang Belum ditentukan.
+                maxLength: 200,
                 textCapitalization: TextCapitalization.sentences,
                 decoration: const InputDecoration(
                   hintText: 'Untuk apa biaya ini',
@@ -346,7 +334,6 @@ class _ReimburseFormScreenState extends State<ReimburseFormScreen> {
                   ),
                 ),
               ),
-            // Emulator tanpa kamera; tidak ada di build release.
             if (!kReleaseMode && _photos.isEmpty && !_simulated)
               TextButton(
                 onPressed: () => setState(() {
@@ -391,7 +378,6 @@ class _ReimburseFormScreenState extends State<ReimburseFormScreen> {
   }
 }
 
-/// Foto nota / bukti: path file HP, URL server, atau null (contoh).
 class ReceiptPhoto extends StatelessWidget {
   const ReceiptPhoto(this.path, {super.key, this.label = 'Foto nota'});
 
@@ -409,7 +395,6 @@ class ReceiptPhoto extends StatelessWidget {
         color: MooverColors.blueTint,
         alignment: Alignment.center,
         child: path != null && path.startsWith('http')
-            // Server: URL presigned 15 menit.
             ? Image.network(
                 path,
                 fit: BoxFit.cover,
@@ -444,7 +429,6 @@ class ReceiptPhoto extends StatelessWidget {
                     size: 48,
                     color: MooverColors.primary,
                   ),
-                  // muted di blueTint 5,58:1.
                   Text(
                     'Foto nota contoh',
                     style: Theme.of(context).textTheme.bodySmall

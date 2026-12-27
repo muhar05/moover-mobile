@@ -2,9 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../themes/theme.dart';
 
-/// Badge status. Disetujui (D7): teks + warna; ukuran Usulan aktif (UD3).
-/// V2.1 w800 (pemilik project 2026-10-10). Kode → label (§4.7) belum ada.
-/// [StatusTone.live]: titik cyan dekoratif (<3:1).
 class StatusBadge extends StatelessWidget {
   const StatusBadge({super.key, required this.label, required this.tone});
 
@@ -17,7 +14,7 @@ class StatusBadge extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 24),
       padding: const EdgeInsets.symmetric(
         horizontal: MooverSpace.md,
-        vertical: 6, // V2.1: pill ringkas
+        vertical: 6,
       ),
       decoration: ShapeDecoration(
         color: tone.background,

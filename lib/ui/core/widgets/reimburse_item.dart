@@ -4,8 +4,6 @@ import '../themes/theme.dart';
 import 'spread.dart';
 import 'status_badge.dart';
 
-/// Kartu pengajuan reimburse (Beranda, tab Reimburse), satu item TalkBack.
-/// [number]: nomor S14; [onTap]: buka S16, null = hanya tampil.
 class MooverReimburseItem extends StatelessWidget {
   const MooverReimburseItem({
     super.key,
@@ -33,7 +31,7 @@ class MooverReimburseItem extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     return MergeSemantics(
       child: Card(
-        clipBehavior: Clip.antiAlias, // riak InkWell ikut sudut kartu
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: Padding(
@@ -41,7 +39,6 @@ class MooverReimburseItem extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // V2.1: tile ikon blueTint (ikon primary 6,67:1).
                 ExcludeSemantics(
                   child: Container(
                     width: 40,
@@ -64,7 +61,7 @@ class MooverReimburseItem extends StatelessWidget {
                         Text(
                           amount,
                           style: textTheme.titleMedium?.copyWith(
-                            fontFeatures: tabularFigures, // D2
+                            fontFeatures: tabularFigures,
                           ),
                         ),
                       ),

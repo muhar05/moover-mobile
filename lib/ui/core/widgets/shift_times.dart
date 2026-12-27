@@ -2,9 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../themes/theme.dart';
 
-/// Tiga kolom Masuk / Keluar / Total (V2.1). Nilai diformat pemanggil.
-/// [totalColor] ikut status; makna tetap dibawa badge teks (D7).
-/// [fill]: Ground menggantikan #F6F8FC V2.1.
 class MooverShiftTimes extends StatelessWidget {
   const MooverShiftTimes({
     super.key,
@@ -32,7 +29,7 @@ class MooverShiftTimes extends StatelessWidget {
           child: MergeSemantics(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 2, // V2.1
+              spacing: 2,
               children: [
                 Text(
                   label,
@@ -70,7 +67,7 @@ class MooverShiftTimes extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(
-          horizontal: 14, // V2.1
+          horizontal: 14,
           vertical: MooverSpace.md,
         ),
         child: row,

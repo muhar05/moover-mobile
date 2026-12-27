@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../themes/theme.dart';
 
-/// Tombol aksi utama. Disetujui (D10): [busy] = spinner + nonaktif.
 class PrimaryButton extends StatelessWidget {
   const PrimaryButton({
     super.key,
@@ -21,8 +20,6 @@ class PrimaryButton extends StatelessWidget {
     if (busy) {
       return FilledButton.icon(
         onPressed: null,
-        // Usulan aktif (2026-10-10): busy tetap terbaca; teks di blueTint
-        // 15,6:1, spinner 6,67:1. Nonaktif lain dari tema (V2.1).
         style: FilledButton.styleFrom(
           disabledBackgroundColor: MooverColors.blueTint,
           disabledForegroundColor: MooverColors.text,

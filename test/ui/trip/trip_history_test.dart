@@ -11,7 +11,6 @@ import 'trip_flow_test.dart' show app, tap;
 Trip byStatus(String status) =>
     tripHistory.firstWhere((t) => t.status == status);
 
-/// Layar tinggi agar ListView membangun semua kartu.
 void tall(WidgetTester tester) {
   tester.view
     ..physicalSize = const Size(1200, 4000)
@@ -151,7 +150,6 @@ void main() {
             '“Perjalanan nyaman dan tepat waktu. (contoh)”',
       ),
     );
-    // Bintang berisi, bukan garis (2026-12-01): 4 amber + 1 kosong.
     final feedback = find
         .ancestor(
           of: find.text('Feedback penumpang'),
@@ -191,7 +189,6 @@ void main() {
       isSemantics(label: 'Tiba\n14.50 WIB'),
     );
     expect(find.byType(MooverRouteTimeline), findsOneWidget);
-    // Tampilkan QR Perlu konfirmasi (Q-B5): belum ada aksi.
     expect(find.byType(ButtonStyleButton), findsNothing);
 
     await tester.pumpWidget(
@@ -203,7 +200,6 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Tiba'), findsOneWidget);
-    // Q-B5 diputuskan pemilik project 2026-12-26: QR bisa dibuka ulang.
     expect(find.text('Tampilkan QR feedback'), findsOneWidget);
 
     await tester.pumpWidget(
@@ -235,7 +231,6 @@ void main() {
     (tester) async {
       tall(tester);
       final (ended, canceledTrip) = (tripsToday[0], tripsToday[1]);
-      // Alur End/Cancel dari S08/S07 (lihat trip_flow_test).
       setTripStatus(ended, waitingFeedback, (
         start: '09.05 WIB',
         arrival: '09.40 WIB',
@@ -301,7 +296,7 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('Reset filter'),
       200,
-      scrollable: find.byType(Scrollable).first, // ListView, bukan TextField
+      scrollable: find.byType(Scrollable).first,
     );
     expect(tester.takeException(), isNull);
   });
@@ -325,7 +320,6 @@ void main() {
   test('kontras S13: kartu feedback navy, catatan tone', () {
     expect(contrast(MooverColors.surface, MooverColors.navy), greaterThan(4.5));
     expect(contrast(MooverColors.sky, MooverColors.navy), greaterThan(4.5));
-    // Bintang: elemen non-teks ≥3:1 (D9).
     expect(contrast(MooverColors.amber, MooverColors.navy), greaterThan(3));
     expect(contrast(MooverColors.blue500, MooverColors.navy), greaterThan(3));
     for (final tone in [StatusTone.warn, StatusTone.err]) {

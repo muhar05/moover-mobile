@@ -12,10 +12,6 @@ import 'package:moover/ui/time_log/time_log_screen.dart'
     show isComplete, shiftEnd;
 import 'package:moover/ui/trip/trip_detail_screen.dart' show cancelReasons;
 
-// Kontrak API usulan (docs/openapi.json): contoh harus sah menurut skemanya
-// sendiri dan sama dengan data dummy app, agar backend membangun endpoint
-// untuk data yang benar-benar dipakai layar.
-
 final Map<String, dynamic> spec = jsonDecode(
   File('docs/openapi.json').readAsStringSync(),
 ) as Map<String, dynamic>;
@@ -27,7 +23,6 @@ Map<String, dynamic> resolve(Map<String, dynamic> s) => switch (s[r'$ref']) {
   _ => s,
 };
 
-/// Properti yang dideklarasikan (lewat $ref dan allOf).
 Set<String> declared(Map<String, dynamic> s) {
   final r = resolve(s);
   return {
@@ -48,7 +43,6 @@ bool _isType(Object? v, String t) => switch (t) {
   _ => false,
 };
 
-/// Validator JSON Schema subset yang dipakai docs/openapi.json.
 List<String> errors(Object? v, Map<String, dynamic> s, String at) {
   if (s[r'$ref'] case final String r) {
     final t = schemas[r.split('/').last];
@@ -114,7 +108,6 @@ List<String> errors(Object? v, Map<String, dynamic> s, String at) {
   return out;
 }
 
-/// Cabang allOf: tanpa cek field asing (field tersebar antar cabang).
 List<String> _inner(Object? v, Map<String, dynamic> s, String at) {
   final r = resolve(s);
   return errors(v, {...r}..remove('properties'), at).followedBy([
@@ -125,7 +118,6 @@ List<String> _inner(Object? v, Map<String, dynamic> s, String at) {
   ]).toList();
 }
 
-/// (nama, contoh, skema) dari semua respons, body, dan skema.
 Iterable<(String, Object?, Map<String, dynamic>)> examples() sync* {
   for (final MapEntry(key: path, value: ops)
       in (spec['paths'] as Map).entries) {
@@ -169,7 +161,6 @@ const tripStatusCode = {
   'Dibatalkan': 'canceled',
 };
 
-/// "2026-10-09T09:30:00+07:00" → "09.30 WIB" (format app D4).
 String? wib(Object? iso) => iso == null
     ? null
     : '${(iso as String).substring(11, 16).replaceAll(':', '.')} WIB';
@@ -210,7 +201,6 @@ void sameTrip(Map api, Trip t) {
   expect(api['cancel_reason'], r?.reason, reason: n);
   expect(api['feedback']?['rating'], r?.rating, reason: n);
   expect(api['feedback']?['comment'], r?.comment, reason: n);
-  // QR demo = nomor trip (pemilik project 2026-11-02).
   expect(
     api['feedback_qr'],
     api['status'] == 'waiting_feedback' ? n : null,

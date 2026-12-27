@@ -4,9 +4,6 @@ import '../core/themes/theme.dart';
 import '../core/widgets/widgets.dart';
 import '../main_menu/mock_data.dart';
 
-/// S19 Informasi Kendaraan (KAK §5.1.10), dibuka dari Akun (S17). [vehicle]
-/// null = "Belum ada kendaraan". Foto PLACEHOLDER dekoratif.
-/// ponytail: data MOCK/DEMO; sumber data Perlu konfirmasi (Q-B8).
 class VehicleScreen extends StatelessWidget {
   const VehicleScreen({super.key, required this.vehicle});
 
@@ -37,7 +34,6 @@ class VehicleScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Latar putih: foto PLACEHOLDER berlatar putih.
                   Padding(
                     padding: const EdgeInsets.all(MooverSpace.lg),
                     child: Image.asset(
@@ -58,7 +54,7 @@ class VehicleScreen extends StatelessWidget {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: MooverSpace.lg,
-                          vertical: 14, // sama dengan baris menu Akun
+                          vertical: 14,
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,

@@ -4,15 +4,11 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../core/themes/theme.dart';
 import '../core/widgets/widgets.dart';
-import '../main_menu/mock_data.dart' show Trip;
 import 'trip_detail_screen.dart'
     show LocationPickerScreen, PickedLocation, RouteMap;
 import '../login/session.dart' show ApiException;
 import 'trip_store.dart';
 
-/// S11 Add New Trip Tipe A (KAK §5.1.6), Usulan aktif, SQLite (2026-10-14).
-/// Pembuat Perlu konfirmasi (Q-B1). Nama lokasi otomatis dari titik peta.
-/// Pop: [Trip] yang disimpan.
 class NewTripScreen extends StatefulWidget {
   const NewTripScreen({super.key});
 
@@ -55,7 +51,6 @@ class _NewTripScreenState extends State<NewTripScreen> {
             ? null
             : _address.text.trim(),
       );
-      // Login: server (wajib clock-in); tanpa sesi: SQLite demo.
       final trip = tripsOnServer
           ? await createServerTrip(n)
           : await tripStore.add(n);
@@ -81,7 +76,6 @@ class _NewTripScreenState extends State<NewTripScreen> {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final muted = textTheme.bodySmall?.copyWith(color: MooverColors.textMuted);
-    // Gaya isian Login (MooverField, 2026-11-24): label di atas, ikon kiri.
     Widget field(
       TextEditingController c,
       String label,
@@ -93,7 +87,7 @@ class _NewTripScreenState extends State<NewTripScreen> {
       child: TextFormField(
         controller: c,
         enabled: !_busy,
-        maxLength: 100, // ponytail: batas panjang Belum ditentukan.
+        maxLength: 100,
         textCapitalization: TextCapitalization.words,
         textInputAction: TextInputAction.next,
         decoration: InputDecoration(
@@ -104,7 +98,6 @@ class _NewTripScreenState extends State<NewTripScreen> {
         validator: (v) => (v ?? '').trim().isEmpty ? error : null,
       ),
     );
-    // Read-only: diisi dari pemilih lokasi, nama + titik selalu sepasang.
     Widget location(TextEditingController c, String label, String title) {
       Future<void> pick() async {
         final picked = await Navigator.of(context).push<PickedLocation>(
@@ -114,7 +107,7 @@ class _NewTripScreenState extends State<NewTripScreen> {
           ),
         );
         if (picked == null) return;
-        setState(() => _points[c] = picked.point); // preview rute
+        setState(() => _points[c] = picked.point);
         c.text = picked.name;
       }
 
@@ -162,7 +155,6 @@ class _NewTripScreenState extends State<NewTripScreen> {
               style: muted,
             ),
             const SizedBox(height: MooverSpace.xl),
-            // Format penumpang Perlu konfirmasi (K5); demo teks bebas.
             header('Penumpang'),
             const SizedBox(height: MooverSpace.md),
             field(
@@ -187,14 +179,12 @@ class _NewTripScreenState extends State<NewTripScreen> {
             const SizedBox(height: MooverSpace.lg),
             location(_destination, 'Tujuan', 'Pilih tujuan'),
             const SizedBox(height: MooverSpace.lg),
-            // Alamat manual opsional (pemilik project 2026-10-14).
             MooverField(
               label: 'Alamat lengkap tujuan (opsional)',
               child: TextFormField(
                 controller: _address,
                 enabled: !_busy,
-                maxLength:
-                    200, // disetujui pemilik project 2026-10-14 (sementara).
+                maxLength: 200,
                 maxLines: null,
                 textCapitalization: TextCapitalization.sentences,
                 decoration: const InputDecoration(
@@ -204,7 +194,6 @@ class _NewTripScreenState extends State<NewTripScreen> {
                 ),
               ),
             ),
-            // Preview rute (pemilik project 2026-10-14).
             if ((_points[_origin], _points[_destination]) case (
               final origin?,
               final destination?,
@@ -222,7 +211,7 @@ class _NewTripScreenState extends State<NewTripScreen> {
                 error,
                 textAlign: TextAlign.center,
                 style: textTheme.bodySmall?.copyWith(
-                  color: StatusTone.err.foreground, // ≥4,5:1 di latar (diuji)
+                  color: StatusTone.err.foreground,
                 ),
               ),
               const SizedBox(height: MooverSpace.sm),

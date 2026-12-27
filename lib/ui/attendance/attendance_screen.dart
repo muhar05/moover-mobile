@@ -17,10 +17,6 @@ import '../login/app_data.dart';
 import '../login/session.dart';
 import 'attendance_api.dart';
 
-/// S04 Absensi: clock-in/out foto + lokasi + waktu (KAK §5.1.2, §6.1).
-/// [clockOut] 2026-10-13; kamera in-app 2026-10-14. Login: dikirim ke API
-/// dengan lokasi GPS (2026-12-24); tanpa sesi (tes): simulasi, lokasi MOCK.
-/// ponytail: latar navy dan oval garis penuh, bukan pindai animasi V2.1.
 class AttendanceScreen extends StatefulWidget {
   const AttendanceScreen({super.key, this.clockOut = false});
 
@@ -37,14 +33,12 @@ class _AttendanceScreenState extends State<AttendanceScreen>
 
   DateTime? _shotAt;
 
-  /// File foto kamera; null bersama [_shotAt] = foto simulasi (emulator).
   String? _photoPath;
   String? _error;
   bool _busy = false;
 
   CameraController? _camera;
 
-  /// Login: kirim ke server. Lokasi diambil saat layar dibuka.
   final bool _server = session.driver != null;
   Future<LatLng?>? _point;
   String? _sendError;
@@ -69,7 +63,6 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     super.dispose();
   }
 
-  // Kamera dilepas saat app ke latar, dibuka lagi bila belum ada foto.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.inactive) {
@@ -92,7 +85,6 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     setState(() => _error = null);
     CameraController? camera;
     try {
-      // Kamera depan (selfie). Galeri tidak dipakai (Q-B6 Perlu konfirmasi).
       final cameras = await availableCameras();
       if (cameras.isEmpty) throw CameraException('no_camera', null);
       camera = CameraController(
@@ -101,7 +93,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           orElse: () => cameras.first,
         ),
         ResolutionPreset.medium,
-        enableAudio: false, // tanpa izin mikrofon
+        enableAudio: false,
       );
       await camera.initialize();
       if (!mounted) {
@@ -111,7 +103,6 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       setState(() => _camera = camera);
     } on Exception {
       await camera?.dispose();
-      // ponytail: tombol Pengaturan (S04) butuh dependency; tunggu izin.
       if (mounted) {
         setState(
           () => _error = 'Kamera tidak dapat dibuka. Izinkan akses kamera, lalu coba lagi.',
@@ -122,7 +113,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
 
   Future<void> _takePhoto() async {
     final camera = _camera;
-    if (camera == null) return _startCamera(); // "Coba lagi" setelah galat
+    if (camera == null) return _startCamera();
     if (camera.value.isTakingPicture) return;
     try {
       final photo = await camera.takePicture();
@@ -131,7 +122,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         _photoPath = photo.path;
         _shotAt = DateTime.now();
       });
-      _stopCamera(); // hemat baterai; Ulangi membuka lagi
+      _stopCamera();
     } on Exception {
       if (mounted) {
         setState(() => _error = 'Foto gagal diambil. Coba lagi.');
@@ -153,7 +144,6 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       _sendError = null;
     });
     if (!_server) {
-      // Simulasi jeda kirim agar state busy (D10) bisa ditinjau.
       await Future<void>.delayed(const Duration(milliseconds: 700));
       if (mounted) {
         Navigator.of(context)
@@ -170,12 +160,10 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       });
       return;
     }
-    // D10: hanya setelah server menerima (201); waktu = jam server.
     Navigator.of(context)
         .pop<Punch>(widget.clockOut ? clockOut.value : clockIn.value);
   }
 
-  /// Kirim ke server; null = diterima, selain itu pesan untuk driver.
   Future<String?> _send() async {
     final path = _photoPath;
     if (path == null) return 'Foto wajib diambil dengan kamera.';
@@ -186,7 +174,6 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       await punch(out: widget.clockOut, photoPath: path, point: await _point);
       return null;
     } on ApiException catch (e) {
-      // Kode saja ke log (tanpa data pengguna) untuk dilacak lewat adb.
       debugPrint('Absensi ditolak: ${e.status} ${e.code} ${e.requestId}');
       return e.detail;
     }
@@ -197,7 +184,6 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     final textTheme = Theme.of(context).textTheme;
     final shot = _shotAt;
     final kind = widget.clockOut ? 'clock-out' : 'clock-in';
-    // KAK §6.8: clock-out sebelum jam operasional berakhir = Tidak Lengkap.
     final early =
         widget.clockOut &&
         _now.hour * 60 + _now.minute < appData.shiftEndMinutes;
@@ -205,7 +191,6 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
         backgroundColor: MooverColors.navy,
-        // Layar cukup: kamera mengisi sisa; 320dp/teks 200%: semua digulir.
         body: CustomScrollView(
           slivers: [
             SliverFillRemaining(
@@ -255,7 +240,6 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                     ),
                   ),
                   Expanded(
-                    // Pemilik project 2026-10-14: preview penuh, oval panduan.
                     child: Container(
                       constraints: const BoxConstraints(minHeight: 280),
                       margin: const EdgeInsets.fromLTRB(
@@ -266,8 +250,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                       ),
                       clipBehavior: Clip.antiAlias,
                       decoration: BoxDecoration(
-                        color: const Color(0x14FFFFFF), // putih 8% (V2.1)
-                        borderRadius: BorderRadius.circular(28), // V2.1
+                        color: const Color(0x14FFFFFF),
+                        borderRadius: BorderRadius.circular(28),
                       ),
                       child: Stack(
                         children: [
@@ -304,7 +288,6 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                     now: _now,
                     point: _server ? _point : null,
                     error: _sendError,
-                    // Usulan aktif (UD2): aksi utama di bawah, ≥52dp.
                     warning: early
                         ? 'Sebelum ${appData.operatingHours.split('–').last}: '
                               'status kehadiran hari ini Tidak Lengkap.'
@@ -329,7 +312,6 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     );
   }
 
-  /// Bingkai wajah, diperkecil dari V2.1 agar Kirim muat tanpa gulir.
   static const _oval = SizedBox(
     width: 140,
     height: 176,
@@ -340,8 +322,6 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     ),
   );
 
-  /// Petunjuk + tombol. [scrim]: lapisan agar teks terbaca di atas preview
-  /// (diuji); tanpa preview sky 7,6:1.
   Widget _controls(
     BuildContext context,
     DateTime? shot, {
@@ -372,7 +352,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
               MooverSpace.lg,
             ),
             child: Column(
-              spacing: 14, // V2.1
+              spacing: 14,
               children: [
                 if (shot == null)
                   Text(
@@ -403,7 +383,6 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                 if (shot == null) ...[
                   IconButton(
                     tooltip: 'Ambil foto',
-                    // Nonaktif saat kamera siap-siap; galat: buka lagi.
                     onPressed: _camera == null && _error == null
                         ? null
                         : _takePhoto,
@@ -425,7 +404,6 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                       ),
                     ),
                   ),
-                  // Emulator tanpa kamera: simulasi, tidak ada di release.
                   if (!kReleaseMode)
                     TextButton(
                       onPressed: () {
@@ -459,7 +437,6 @@ class _AttendanceScreenState extends State<AttendanceScreen>
 
 const _scrimColor = Color(0xD906275C);
 
-/// Preview kamera memenuhi bingkai (dipotong). Dekoratif bagi TalkBack.
 class _Preview extends StatelessWidget {
   const _Preview(this.camera);
 
@@ -470,7 +447,6 @@ class _Preview extends StatelessWidget {
     child: FittedBox(
       fit: BoxFit.cover,
       child: SizedBox(
-        // Preview potret: lebar = sisi pendek sensor.
         width: 100,
         height: 100 * camera.value.aspectRatio,
         child: CameraPreview(camera),
@@ -479,7 +455,6 @@ class _Preview extends StatelessWidget {
   );
 }
 
-/// Foto selfie bulat bertepi cyan (V2.1). [path] null = simulasi.
 class _Photo extends StatelessWidget {
   const _Photo({required this.path, required this.kind});
 
@@ -512,7 +487,6 @@ class _Photo extends StatelessWidget {
                   File(path),
                   fit: BoxFit.cover,
                   semanticLabel: 'Foto $kind Anda',
-                  // File rusak: ikon, bukan teks galat mentah.
                   errorBuilder: (_, _, _) => const Icon(
                     LucideIcons.imageOff,
                     size: 56,
@@ -545,7 +519,6 @@ class _Photo extends StatelessWidget {
   }
 }
 
-/// Lembar bawah: waktu, lokasi, [warning]/[error] opsional, [action].
 class _Sheet extends StatelessWidget {
   const _Sheet({
     required this.now,
@@ -557,11 +530,9 @@ class _Sheet extends StatelessWidget {
 
   final DateTime now;
 
-  /// Lokasi GPS (login); null = lokasi MOCK tanpa sesi.
   final Future<LatLng?>? point;
   final String? warning;
 
-  /// Penolakan server / foto, siap tampil.
   final String? error;
   final Widget action;
 
@@ -578,13 +549,13 @@ class _Sheet extends StatelessWidget {
       child: Padding(
         padding: EdgeInsets.fromLTRB(
           MooverSpace.screen,
-          22, // V2.1
+          22,
           MooverSpace.screen,
           MooverSpace.xl + MediaQuery.paddingOf(context).bottom,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 14, // V2.1
+          spacing: 14,
           children: [
             spread(
               Column(
@@ -609,7 +580,6 @@ class _Sheet extends StatelessWidget {
                 children: [
                   Text('Jam operasional', style: muted),
                   Text(
-                    // Dari /app/reference (2026-12-17); demo 07.30–16.30.
                     appData.operatingHours,
                     style: strong?.copyWith(fontFeatures: tabularFigures),
                   ),
@@ -619,11 +589,9 @@ class _Sheet extends StatelessWidget {
             if (point case final point?)
               _GpsLocation(point)
             else
-              // MOCK/DEMO lokasi (pemilik project 2026-10-11). Radius
-              // kantor Belum ditentukan: tanpa klaim "di dalam area".
               MergeSemantics(
                 child: Container(
-                  padding: const EdgeInsets.all(14), // V2.1
+                  padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: MooverColors.background,
                     borderRadius: BorderRadius.circular(MooverRadius.md),
@@ -670,7 +638,6 @@ class _Sheet extends StatelessWidget {
                 ),
               ),
             if (error case final error?)
-              // Teks + warna (D7): err di putih 6,5:1.
               Semantics(
                 liveRegion: true,
                 child: Text(
@@ -682,7 +649,6 @@ class _Sheet extends StatelessWidget {
                 ),
               ),
             if (warning case final warning?)
-              // Teks + warna (D7): warn di putih 6,4:1.
               Text(
                 warning,
                 style: textTheme.bodyMedium?.copyWith(
@@ -698,8 +664,6 @@ class _Sheet extends StatelessWidget {
   }
 }
 
-/// Lokasi GPS yang ikut dikirim. Radius kantor Belum ditentukan: hanya
-/// koordinat, tanpa klaim "di dalam area".
 class _GpsLocation extends StatelessWidget {
   const _GpsLocation(this.point);
 
@@ -728,7 +692,7 @@ class _GpsLocation extends StatelessWidget {
         };
         return MergeSemantics(
           child: Container(
-            padding: const EdgeInsets.all(14), // V2.1
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: MooverColors.background,
               borderRadius: BorderRadius.circular(MooverRadius.md),

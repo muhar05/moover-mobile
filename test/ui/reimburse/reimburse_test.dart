@@ -13,7 +13,6 @@ import 'package:moover/ui/support/support_screen.dart' show openExternal;
 import '../core/design_system_test.dart' show contrast;
 import '../trip/trip_flow_test.dart' show app, tap;
 
-/// Main Menu → tab Reimburse (DB seed di memori, flutter_test_config.dart).
 Future<void> openTab(WidgetTester tester, {double textScale = 1}) async {
   await tester.pumpWidget(app(textScale: textScale));
   await tester.pumpAndSettle();
@@ -26,7 +25,6 @@ Finder item(String number) =>
 
 void main() {
   setUp(() {
-    // Viewport tinggi: seluruh form/daftar terbangun tanpa gulir.
     final view =
         TestWidgetsFlutterBinding.instance.platformDispatcher.views.single;
     view
@@ -64,7 +62,7 @@ void main() {
       ))
         d.decoration,
     ];
-    expect(decorations, hasLength(5)); // 3 isian + 2 pilihan
+    expect(decorations, hasLength(5));
     for (final d in decorations) {
       expect(d.labelText, isNull);
       expect(d.prefixIcon, isNotNull);
@@ -82,8 +80,6 @@ void main() {
       ))
         w.number,
     ];
-    // Hanya tab Reimburse: "Reimburse terakhir" di Beranda dihapus
-    // (pemilik project 2026-11-29).
     expect(numbers, [
       'RMB-202610-0004',
       'RMB-202610-0003',
@@ -108,7 +104,6 @@ void main() {
     await tap(tester, find.text('Ajukan reimburse'));
     expect(find.byType(ReimburseFormScreen), findsOneWidget);
 
-    // Semua wajib kecuali trip, termasuk foto nota.
     await tap(tester, find.text('Kirim pengajuan'));
     for (final e in [
       'Pilih kategori.',
@@ -125,7 +120,6 @@ void main() {
     expect(contrast(err, MooverColors.surface), greaterThanOrEqualTo(4.5));
     expect(find.byType(ReimburseFormScreen), findsOneWidget);
 
-    // Ketuk kotak pilihan (teks petunjuk tidak menerima ketukan).
     await tap(
       tester,
       find.byWidgetPredicate((w) => w is DropdownButtonFormField<String>),
@@ -141,7 +135,6 @@ void main() {
     expect(find.text('Foto nota contoh'), findsOneWidget);
     await tap(tester, find.text('Kirim pengajuan'));
 
-    // D10: tanpa "berhasil".
     expect(find.byType(ReimburseFormScreen), findsNothing);
     final now = DateTime.now();
     final number =
@@ -176,7 +169,7 @@ void main() {
     );
     expect(
       [for (final t in tester.widgetList<Text>(labels)) t.data],
-      ['Dibayar', 'Dibayar', 'Disetujui', 'Diajukan'], // badge + timeline
+      ['Dibayar', 'Dibayar', 'Disetujui', 'Diajukan'],
     );
     expect(
       find.text('6 Okt 2026, 11.00 WIB · Finance (contoh)'),
@@ -264,13 +257,11 @@ void main() {
     expect(tester.takeException(), isNull);
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-    // Kirim di akhir isi; gulir bertahap agar overflow tertangkap.
     for (
       var i = 0;
       i < 40 && find.text('Kirim ulang').evaluate().isEmpty;
       i++
     ) {
-      // Mulai di padding kiri: field multiline juga Scrollable.
       await tester.dragFrom(const Offset(10, 400), const Offset(0, -300));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: 'gulir $i');
@@ -287,7 +278,7 @@ void main() {
   });
 
   test('skema SQLite menolak nilai di luar kontrak', () async {
-    await reimburseStore.load(); // buat DB + seed
+    await reimburseStore.load();
     final bad = (
       date: DateTime(2026, 10, 9),
       category: ReimburseCategory.toll.name,
@@ -297,7 +288,6 @@ void main() {
       tripNumber: null,
       receiptPhotos: const <String>[],
     );
-    // CHECK (amount > 0).
     await expectLater(reimburseStore.submit(bad), throwsA(anything));
   });
 
@@ -313,7 +303,6 @@ void main() {
       dir.deleteSync(recursive: true);
     });
 
-    /// Kamera palsu: file baru [bytes] byte tiap jepretan.
     void camera({int bytes = 100}) {
       var n = 0;
       takeReceiptPhoto = () async {
@@ -323,7 +312,6 @@ void main() {
       };
     }
 
-    /// Ketuk lalu tunggu IO asli (ukuran file + salin) sampai [done].
     Future<void> shoot(
       WidgetTester tester,
       String label,

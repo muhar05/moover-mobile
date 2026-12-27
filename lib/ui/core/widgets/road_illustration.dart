@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../themes/theme.dart';
 
-/// Jalan + mobil V2.1 dekoratif di latar navy (pemilik project 2026-10-14).
-/// Diam saat reduced motion (D9) atau tak tampil (Visibility.of).
 class MooverRoadIllustration extends StatefulWidget {
   const MooverRoadIllustration({super.key});
 
@@ -13,7 +11,6 @@ class MooverRoadIllustration extends StatefulWidget {
 
 class _MooverRoadIllustrationState extends State<MooverRoadIllustration>
     with SingleTickerProviderStateMixin {
-  // Satu siklus = satu putaran "roll" V2.1 (3s); marka jalan 3× per siklus.
   late final _motion = AnimationController(
     vsync: this,
     duration: const Duration(seconds: 3),
@@ -27,7 +24,7 @@ class _MooverRoadIllustrationState extends State<MooverRoadIllustration>
     } else {
       _motion
         ..stop()
-        ..value = 0.25; // mobil di tengah (dx 0), seperti versi statis
+        ..value = 0.25;
     }
   }
 
@@ -42,20 +39,16 @@ class _MooverRoadIllustrationState extends State<MooverRoadIllustration>
       ExcludeSemantics(child: CustomPaint(painter: _RoadPainter(_motion)));
 }
 
-/// Painter jalan + mobil (SVG V2.1 320×120); warna dari SVG, bukan token.
-/// Marka geser 28 px/s, mobil goyang ±6 px; [motion] 0..1 per 3s.
 class _RoadPainter extends CustomPainter {
   _RoadPainter(this.motion) : super(repaint: motion);
 
   final Animation<double> motion;
 
-  /// Geser mobil: −6 → 6 → −6, ease-in-out per paruh (keyframe CSS).
   static double carShift(double t) =>
       -6 + 12 * Curves.easeInOut.transform(t < 0.5 ? t * 2 : 2 - t * 2);
 
   @override
   void paint(Canvas canvas, Size size) {
-    // viewBox 320×120, "meet": skala seragam, di tengah.
     final s = (size.width / 320).clamp(0, size.height / 120).toDouble();
     canvas
       ..save()
@@ -81,7 +74,6 @@ class _RoadPainter extends CustomPainter {
     final dash = Paint.from(stroke)
       ..color = const Color(0xFF5C86C9)
       ..strokeWidth = 2;
-    // dashoffset 0 → −28 (geser kiri); mulai −28 agar tepi kiri terisi.
     final shift = (motion.value * 3 % 1) * 28;
     for (var x = -shift; x < 320; x += 28) {
       canvas.drawLine(Offset(x, 100), Offset(x + 14, 100), dash);

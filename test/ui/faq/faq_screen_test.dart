@@ -7,7 +7,6 @@ import 'package:moover/ui/main_menu/mock_data.dart';
 
 import '../core/design_system_test.dart' show contrast;
 
-// Nilai non-mock: terbukti datang dari parameter.
 const sample = <Faq>[
   (question: 'Pertanyaan Alfa?', answer: 'Jawaban pertama.'),
   (question: 'Pertanyaan Beta?', answer: 'Isi berisi kata Gamma.'),

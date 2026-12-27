@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../themes/theme.dart';
 
-/// Judul bagian + [trailing] muted opsional (V2.1, 2026-10-10).
 class MooverSectionHeader extends StatelessWidget {
   const MooverSectionHeader(this.title, {super.key, this.trailing});
 

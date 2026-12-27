@@ -6,16 +6,11 @@ import 'package:flutter/services.dart';
 import '../core/themes/theme.dart';
 import '../login/login_screen.dart';
 
-/// S01 Landing (DESIGN.md §6.3, Usulan aktif). Tanpa Register (KAK §5.1.1)
-/// dan Skip; carousel Welcome V2.1 (pemilik project 2026-10-10).
 class LandingScreen extends StatefulWidget {
   const LandingScreen({super.key});
 
-  /// Jeda autoplay V2.1.
   static const interval = Duration(milliseconds: 4500);
 
-  /// (foto, judul, isi). ponytail: foto placeholder Unsplash (pubspec.yaml);
-  /// ganti file di assets/images/welcome/ dengan foto perusahaan.
   static const slides = [
     (
       'assets/images/welcome/welcome_1_placeholder_unsplash_vFs-xMp6G7w.jpg',
@@ -57,7 +52,6 @@ class _LandingScreenState extends State<LandingScreen> {
     super.dispose();
   }
 
-  // Autoplay hanya tanpa reduced motion/pembaca layar dan saat tampil.
   void _syncTimer() {
     final auto =
         !_stopped &&
@@ -121,9 +115,7 @@ class _LandingScreenState extends State<LandingScreen> {
                     ),
                   ),
                 ),
-                // Geser ganti slide; titik = alternatif pembaca layar.
                 GestureDetector(
-                  // Aksi scroll tidak diekspos: titik sudah menjadi kontrolnya.
                   excludeFromSemantics: true,
                   onHorizontalDragEnd: (d) {
                     final v = d.primaryVelocity ?? 0;
@@ -142,7 +134,6 @@ class _LandingScreenState extends State<LandingScreen> {
                         child: SizedBox(
                           height: photoHeight,
                           child: ClipRRect(
-                            // 28: radius bingkai foto V2.1, di luar skala.
                             borderRadius: BorderRadius.circular(28),
                             child: Stack(
                               fit: StackFit.expand,
@@ -181,7 +172,7 @@ class _LandingScreenState extends State<LandingScreen> {
                       Padding(
                         padding: const EdgeInsets.fromLTRB(
                           MooverSpace.xl,
-                          28, // V2.1, di luar skala
+                          28,
                           MooverSpace.xl,
                           0,
                         ),
@@ -196,7 +187,7 @@ class _LandingScreenState extends State<LandingScreen> {
                             child: Column(
                               key: ValueKey(_index),
                               crossAxisAlignment: CrossAxisAlignment.start,
-                              spacing: 10, // V2.1, di luar skala
+                              spacing: 10,
                               children: [
                                 Semantics(
                                   container: true,
@@ -229,7 +220,6 @@ class _LandingScreenState extends State<LandingScreen> {
                   ),
                 ),
                 Padding(
-                  // Kotak sentuh 48 membuat titik pertama tampak sejajar teks.
                   padding: const EdgeInsetsDirectional.only(
                     start: MooverSpace.md,
                     top: MooverSpace.sm,
@@ -260,7 +250,6 @@ class _LandingScreenState extends State<LandingScreen> {
               MooverSpace.sm,
             ),
             child: FilledButton(
-              // Cyan + label navy: 8,63:1.
               style: FilledButton.styleFrom(
                 backgroundColor: MooverColors.cyan,
                 foregroundColor: MooverColors.navy,
@@ -277,8 +266,6 @@ class _LandingScreenState extends State<LandingScreen> {
   }
 }
 
-/// Indikator slide V2.1. Nonaktif #3D6CB8 (2,78:1) diganti sky (9,54:1),
-/// area sentuh 32 → 48 (D9).
 class _Dot extends StatelessWidget {
   const _Dot({
     required this.index,

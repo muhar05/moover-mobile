@@ -28,7 +28,6 @@ Future<void> openForm(WidgetTester tester, {double textScale = 1}) async {
   expect(find.byType(NewTripScreen), findsOneWidget);
 }
 
-/// Scrollable form S11 (Main Menu di bawahnya punya Scrollable sendiri).
 Finder formScroll() => find
     .descendant(
       of: find.byType(NewTripScreen),
@@ -52,7 +51,6 @@ Future<void> reveal(WidgetTester tester, Finder f) async {
   }
 }
 
-/// Isian di bawah [label] (MooverField).
 Finder labeled(String label) => find.descendant(
   of: find.widgetWithText(MooverField, label),
   matching: find.byType(TextFormField),
@@ -86,7 +84,6 @@ Future<void> pickPoint(WidgetTester tester, String label, Offset by) async {
 
 const sample = {'Nama penumpang': 'Penumpang Uji', 'Divisi': 'Divisi Uji'};
 
-/// Geocoding palsu: Kantor Pusat → 'Gedung A', lain → 'Gedung → B'.
 final geocoded = <LatLng>[];
 Future<String?> fakeGeocode(LatLng p) async {
   geocoded.add(p);
@@ -133,7 +130,6 @@ void main() {
     expect(find.text('Pilih lokasi jemput di peta.'), findsOneWidget);
     expect(find.byType(NewTripScreen), findsOneWidget);
 
-    // Nama lokasi hanya dari peta (koreksi 2026-10-14).
     for (final label in ['Lokasi jemput', 'Tujuan']) {
       await reveal(tester, locationField(label));
       final f = tester.widget<TextField>(
@@ -149,11 +145,10 @@ void main() {
     expect(find.text('Gedung A'), findsOneWidget);
     expect(find.text('Pilih lokasi jemput di peta.'), findsNothing);
     expect(find.text('Pilih tujuan di peta.'), findsOneWidget);
-    // Peta ke kiri-atas → titik ke timur-selatan; rute palsu 1 belokan.
     const bend = LatLng(-6.19, 106.84);
     fetchRoute = (p) async =>
         (line: [p.first, bend, p.last], meters: 1000, seconds: 60);
-    expect(find.byType(PolylineLayer), findsNothing); // baru satu titik
+    expect(find.byType(PolylineLayer), findsNothing);
     await pickPoint(tester, 'Tujuan', const Offset(-150, -150));
     expect(find.text('Gedung → B'), findsOneWidget);
     expect(find.text('Pilih tujuan di peta.'), findsNothing);
@@ -165,14 +160,12 @@ void main() {
         .points;
     expect(preview, hasLength(3));
     expect(preview[1], bend);
-    // Alamat manual opsional (2026-10-14).
     await fill(tester, {
       'Alamat lengkap tujuan (opsional)': '  Jl. Uji No. 7, Lt. 3  ',
     });
     await tapInForm(tester, 'Simpan trip');
     expect(find.byType(NewTripScreen), findsNothing);
     final number = firstNumberToday();
-    // D10: tanpa "berhasil".
     expect(
       find.textContaining('$number disimpan di perangkat'),
       findsOneWidget,
@@ -187,19 +180,16 @@ void main() {
 
     await tester.tap(find.text('Beranda').last);
     await tester.pumpAndSettle();
-    expect(find.text('3 trip'), findsWidgets); // agenda + judul bagian
+    expect(find.text('3 trip'), findsWidgets);
     final items = tester.widgetList<MooverTripItem>(
       find.byType(MooverTripItem),
     );
     final added = items.last;
-    // Panah di isian diganti agar rute tetap "Asal → Tujuan".
     expect(
       (added.destination, added.status, added.passengers),
       ('Gedung - B', 'Terjadwal', 'Penumpang Uji (Divisi Uji)'),
     );
 
-    // Snackbar "disimpan" menutupi kartu terakhir (jadwal di bawah
-    // ringkasan, 2026-11-29): tutup dulu, seperti driver menunggunya hilang.
     ScaffoldMessenger.of(tester.element(find.byType(MooverTripItem).last))
         .hideCurrentSnackBar();
     await tester.pumpAndSettle();
@@ -245,8 +235,6 @@ void main() {
       of: find.byType(LocationPickerScreen),
       matching: find.byType(TextField),
     );
-    // Kurang dari 3 huruf: pesan di app, tanpa memanggil server (batas
-    // server 3–120, 2026-12-17).
     await tester.enterText(search, 'ab');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
@@ -270,7 +258,6 @@ void main() {
       plaza.point,
     );
     await tap(tester, find.text('Pilih titik ini'));
-    // Nama hasil dipakai apa adanya, tanpa geocoding ulang.
     expect(geocoded, isEmpty);
     expect(find.text(plaza.name), findsOneWidget);
 
@@ -373,7 +360,6 @@ void main() {
       await tripStore.load();
       await Future<void>.delayed(const Duration(milliseconds: 50));
 
-      // "Tutup app": memori kosong, DB file tetap.
       await tripStore.reset();
       expect(tripPoints[trip.number], isNull);
       tripStatus.value = {};
@@ -387,7 +373,6 @@ void main() {
       const LatLng(-6.2, 106.8),
       const LatLng(-6.3, 106.9),
     ));
-    // Alamat manual ikut pulih (2026-10-14).
     expect(extraTrips.value.single.address, 'Jl. Uji No. 5');
     expect(statusOf(trip), onTrip);
     expect(activeTrip.value?.trip.number, trip.number);
@@ -472,7 +457,7 @@ void main() {
   });
 
   test('skema SQLite menolak isian kosong', () async {
-    await tripStore.load(); // buat DB
+    await tripStore.load();
     await expectLater(
       tripStore.add((
         passengerName: ' ',
@@ -521,7 +506,7 @@ void main() {
 
       await tripStore.load();
       expect(extraTrips.value.single.number, 'TRP-20261014-0001');
-      expect(tripPoints['TRP-20261014-0001'], isNull); // tanpa peta
+      expect(tripPoints['TRP-20261014-0001'], isNull);
       final trip = await tripStore.add((
         passengerName: 'Penumpang Uji',
         passengerDivision: 'Divisi Uji',

@@ -288,4 +288,57 @@ void main() {
       },
     );
   });
+
+  group('kamera mengikuti mobil (gaya Google Maps, 2026-12-27)', () {
+    Widget followMap(TripPosition p, ValueNotifier<bool> follow) => MaterialApp(
+      home: FlutterMap(
+        options: const MapOptions(
+          initialCenter: LatLng(-6.3, 106.9),
+          initialZoom: 12,
+        ),
+        children: [DriverMarkerLayer(p, follow: follow)],
+      ),
+    );
+    MapCamera cam(WidgetTester tester) =>
+        MapCamera.of(tester.element(find.byType(DriverCar)));
+
+    testWidgets('fokus ke mobil, zoom jalan, peta diputar searah gerak, '
+        'mobil miring 3D', (tester) async {
+      final follow = ValueNotifier(true);
+      addTearDown(follow.dispose);
+      await tester.pumpWidget(followMap(pos(-6.2, 106.8, 90), follow));
+      await tester.pump();
+      await tester.pump();
+      final c = cam(tester);
+      expect(c.zoom, DriverMarkerLayer.followZoom);
+      expect(c.rotation, closeTo(-90, 1e-6), reason: 'arah gerak ke atas');
+      // Mobil di bawah tengah layar (jalan di depan terlihat).
+      final car = tester.getCenter(find.byType(DriverCar));
+      final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+      expect(car.dx, closeTo(screen.width / 2, 2));
+      expect(car.dy, greaterThan(screen.height / 2));
+      expect(
+        tester.widget<DriverCar>(find.byType(DriverCar)).tilt,
+        DriverCar.followTilt,
+      );
+    });
+
+    testWidgets('tidak mengikuti: kamera diam, mobil tampak atas', (
+      tester,
+    ) async {
+      final follow = ValueNotifier(false);
+      addTearDown(follow.dispose);
+      await tester.pumpWidget(followMap(pos(-6.2, 106.8, 90), follow));
+      await tester.pump();
+      await tester.pump();
+      expect(cam(tester).zoom, 12);
+      expect(cam(tester).rotation, 0);
+      expect(tester.widget<DriverCar>(find.byType(DriverCar)).tilt, 0);
+      // Diaktifkan lagi (tombol fokus): kamera kembali ke mobil.
+      follow.value = true;
+      await tester.pump();
+      await tester.pump();
+      expect(cam(tester).zoom, DriverMarkerLayer.followZoom);
+    });
+  });
 }

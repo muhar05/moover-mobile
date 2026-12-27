@@ -25,6 +25,9 @@ class _ActiveTripScreenState extends State<ActiveTripScreen>
 
   ActiveTrip get active => widget.active;
 
+  /// Kamera mengikuti mobil sejak trip dibuka (gaya navigasi Google Maps).
+  final _follow = ValueNotifier(true);
+
   @override
   void initState() {
     super.initState();
@@ -41,6 +44,7 @@ class _ActiveTripScreenState extends State<ActiveTripScreen>
     WidgetsBinding.instance.removeObserver(this);
     tripTracker.watch(false);
     _slide.dispose();
+    _follow.dispose();
     _map.dispose();
     super.dispose();
   }
@@ -56,7 +60,15 @@ class _ActiveTripScreenState extends State<ActiveTripScreen>
     }
   }
 
+  /// Tombol fokus: kembali mengikuti mobil bila posisi GPS ada, selain itu
+  /// tampilkan rute saat ini.
   void _focusMap(List<LatLng> segment, EdgeInsets padding) {
+    if (tripTracker.position.value != null) {
+      _setDetail(false);
+      _follow.value = true;
+      return;
+    }
+    _map.rotate(0);
     _setDetail(false);
     _map.fitCamera(
       CameraFit.coordinates(
@@ -187,12 +199,14 @@ class _ActiveTripScreenState extends State<ActiveTripScreen>
                           controller: _map,
                           onTap: focusMap,
                           onRoute: (r) => setState(() => _road = r),
+                          onUserMove: () => _follow.value = false,
                           overlay: ValueListenableBuilder(
                             valueListenable: tripTracker.position,
                             builder: (context, p, _) => DriverMarkerLayer(
                               p,
                               pickup: pickup,
                               destination: stops[current].point,
+                              follow: _follow,
                             ),
                           ),
                         )
@@ -1330,9 +1344,18 @@ class DriverMarkerLayer extends StatefulWidget {
     super.key,
     this.pickup,
     this.destination,
+    this.follow,
   });
 
   final TripPosition? position;
+
+  /// Kamera mengikuti mobil seperti navigasi Google Maps (pemilik project
+  /// 2026-12-27): peta diputar searah gerak, mobil di sepertiga bawah layar.
+  /// null = tidak mengikuti.
+  final ValueNotifier<bool>? follow;
+
+  /// Zoom saat mengikuti (setingkat jalan).
+  static const followZoom = 17.0;
 
   final LatLng? pickup;
 
@@ -1460,14 +1483,41 @@ class _DriverMarkerLayerState extends State<DriverMarkerLayer>
     super.dispose();
   }
 
+  /// Gerakkan kamera ke posisi mobil yang sedang meluncur (tiap frame
+  /// animasi, jadi mulus). Mobil diletakkan di bawah tengah layar agar jalan
+  /// di depan terlihat.
+  void _followCamera(BuildContext context, LatLng car) {
+    final follow = widget.follow;
+    if (follow == null || !follow.value) return;
+    final controller = MapController.maybeOf(context);
+    if (controller == null) return;
+    final camera = MapCamera.of(context);
+    final rotation = -_currentHeading;
+    final ahead = camera.nonRotatedSize.height * 0.25;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !follow.value) return;
+      controller
+        ..rotate(rotation, id: 'follow')
+        // Mobil di bawah tengah layar: jalan di depan lebih banyak terlihat.
+        ..move(
+          car,
+          DriverMarkerLayer.followZoom,
+          offset: Offset(0, ahead),
+          id: 'follow',
+        );
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_to == null) return const SizedBox.shrink();
     return AnimatedBuilder(
-      animation: _move,
+      animation: Listenable.merge([_move, ?widget.follow]),
       builder: (context, _) {
-        final length = carLength(MapCamera.of(context).zoom);
+        final camera = MapCamera.of(context);
+        final length = carLength(camera.zoom);
         final car = _current, target = _target;
+        _followCamera(context, car);
         return Stack(
           children: [
             if (target != null)
@@ -1489,9 +1539,17 @@ class _DriverMarkerLayerState extends State<DriverMarkerLayer>
                   point: car,
                   width: length,
                   height: length,
+                  // Arah mobil relatif terhadap peta yang ikut diputar.
                   child: Transform.rotate(
-                    angle: _currentHeading * pi / 180,
-                    child: Center(child: DriverCar(length: length)),
+                    angle: (_currentHeading + camera.rotation) * pi / 180,
+                    child: Center(
+                      child: DriverCar(
+                        length: length,
+                        tilt: (widget.follow?.value ?? false)
+                            ? DriverCar.followTilt
+                            : 0,
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -1519,15 +1577,33 @@ double _nearestTurn(double from, double to) {
 
 @visibleForTesting
 class DriverCar extends StatelessWidget {
-  const DriverCar({super.key, this.length = 44});
+  const DriverCar({super.key, this.length = 44, this.tilt = 0});
 
   final double length;
 
+  /// Kemiringan 3D (radian) seperti panah navigasi Google Maps: mobil
+  /// dilihat dari belakang-atas saat kamera mengikuti. 0 = tampak atas.
+  final double tilt;
+
+  /// Kemiringan saat mode ikuti.
+  static const followTilt = 0.85;
+
   @override
-  Widget build(BuildContext context) => CustomPaint(
-    size: Size(length * CarPainter.w / CarPainter.h, length),
-    painter: const CarPainter(),
-  );
+  Widget build(BuildContext context) {
+    final car = CustomPaint(
+      size: Size(length * CarPainter.w / CarPainter.h, length),
+      painter: const CarPainter(),
+    );
+    if (tilt == 0) return car;
+    // Perspektif: bagian depan menjauh (mengecil), belakang mendekat.
+    return Transform(
+      alignment: Alignment.center,
+      transform: Matrix4.identity()
+        ..setEntry(3, 2, 0.0025)
+        ..rotateX(-tilt),
+      child: car,
+    );
+  }
 }
 
 @visibleForTesting

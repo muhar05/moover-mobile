@@ -227,6 +227,54 @@ void main() {
     );
   });
 
+  testWidgets('S08 mengikuti mobil (2026-12-27): geser peta = berhenti '
+      'mengikuti; tombol fokus = ikuti lagi', (tester) async {
+    final gps = StreamController<TripPosition>.broadcast();
+    addTearDown(gps.close);
+    tripTracker = TripTracker(
+      ensurePermission: () async => LocationPermission.whileInUse,
+      serviceEnabled: () async => true,
+      positions: (_) => gps.stream,
+      send: (_, _) async {},
+    );
+    await openFirst(tester);
+    await start(tester);
+    gps.add((
+      at: DateTime(2030, 1, 2, 9, 30),
+      lat: -6.19,
+      lng: 106.83,
+      accuracyM: 5,
+      speedKmh: 20,
+      heading: 0,
+      mocked: false,
+    ));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    MapCamera camera() =>
+        MapCamera.of(tester.element(find.byType(OsmAttribution)));
+    DriverCar car() => tester.widget<DriverCar>(find.byType(DriverCar));
+    expect(camera().zoom, DriverMarkerLayer.followZoom, reason: 'ikuti');
+    expect(car().tilt, DriverCar.followTilt);
+
+    final map = tester.getRect(find.byType(FlutterMap));
+    await tester.dragFrom(map.center.translate(0, -150), const Offset(-150, 0));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(car().tilt, 0, reason: 'berhenti mengikuti setelah digeser');
+    final moved = camera().center;
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(camera().center, moved, reason: 'kamera tidak ditarik balik');
+
+    await tester.tap(find.byTooltip('Fokus ke rute saat ini'));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(car().tilt, DriverCar.followTilt, reason: 'ikuti lagi');
+    expect(camera().zoom, DriverMarkerLayer.followZoom);
+  });
+
   testWidgets('lokasi tiruan (fake GPS): banner peringatan, trip tetap '
       'berjalan', (tester) async {
     final gps = StreamController<TripPosition>.broadcast();

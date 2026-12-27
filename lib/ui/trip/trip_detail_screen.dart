@@ -463,6 +463,7 @@ class RouteMap extends StatefulWidget {
     this.onTap,
     this.onRoute,
     this.overlay,
+    this.onUserMove,
   }) : assert(points.length > 1);
 
   final List<LatLng> points;
@@ -477,6 +478,9 @@ class RouteMap extends StatefulWidget {
   final ValueChanged<RoadRoute>? onRoute;
 
   final Widget? overlay;
+
+  /// Driver menggeser/zoom peta sendiri (S08: berhenti mengikuti mobil).
+  final VoidCallback? onUserMove;
 
   @override
   State<RouteMap> createState() => _RouteMapState();
@@ -625,6 +629,9 @@ class _RouteMapState extends State<RouteMap> {
                   onTap: widget.onTap == null
                       ? null
                       : (_, _) => widget.onTap!(),
+                  onPositionChanged: (_, gesture) {
+                    if (gesture) widget.onUserMove?.call();
+                  },
                   initialCameraFit: CameraFit.coordinates(
                     coordinates: [...line, ...points],
                     padding: padding,

@@ -437,33 +437,29 @@ class _StatGrid extends StatelessWidget {
   );
 }
 
-/// Judul, angka besar + ikon 3D, keterangan; dibaca satu item. [highlight]:
-/// gradien blue700 → navy (web bg-highlight), putih 7,59:1, sky 5,01:1.
+/// Judul, angka besar + ikon 3D, keterangan; dibaca satu item. Semua petak
+/// putih (pemilik project 2026-12-26, gradien dihapus); [highlight] = tepi
+/// primary (7,59:1 di putih), selebihnya hairline. Teks 16,4:1 / 6,13:1.
 class _StatTile extends StatelessWidget {
   const _StatTile(this.stat, {this.highlight = false});
 
   final _Stat stat;
   final bool highlight;
 
-  static const gradient = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [MooverColors.blue700, MooverColors.navy],
-  );
-
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final fg = highlight ? MooverColors.surface : MooverColors.text;
-    final muted = highlight ? MooverColors.sky : MooverColors.textMuted;
+    const fg = MooverColors.text;
+    const muted = MooverColors.textMuted;
     return MergeSemantics(
       child: Container(
         constraints: const BoxConstraints(minHeight: 128), // web min-h 128
         padding: const EdgeInsets.all(14), // seperti kartu trip
         decoration: BoxDecoration(
-          color: highlight ? null : MooverColors.surface,
-          gradient: highlight ? gradient : null,
-          border: highlight ? null : Border.all(color: MooverColors.hairline),
+          color: MooverColors.surface,
+          border: highlight
+              ? Border.all(color: MooverColors.primary, width: 1.5)
+              : Border.all(color: MooverColors.hairline),
           borderRadius: BorderRadius.circular(MooverRadius.card),
         ),
         child: Column(
@@ -508,7 +504,7 @@ class _StatTile extends StatelessWidget {
                     ),
                   },
                 ),
-                _ArtIcon(stat.icon, inverse: highlight),
+                _ArtIcon(stat.icon),
               ],
             ),
             Text(stat.note, style: textTheme.bodySmall?.copyWith(color: muted)),
@@ -523,12 +519,9 @@ class _StatTile extends StatelessWidget {
 /// kilap atas, sisi tebal, bayangan jatuh, miring −8°. Dekoratif.
 /// ponytail: tanpa inset shadow (tidak ada di Flutter); kilap = radial.
 class _ArtIcon extends StatelessWidget {
-  const _ArtIcon(this.icon, {this.inverse = false});
+  const _ArtIcon(this.icon);
 
   final IconData icon;
-
-  /// Tile terang untuk petak gelap (art-tile-inv).
-  final bool inverse;
 
   static const size = 44.0;
 
@@ -548,17 +541,11 @@ class _ArtIcon extends StatelessWidget {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 stops: const [0, 0.45, 1],
-                colors: inverse
-                    ? [
-                        white,
-                        Color.lerp(white, MooverColors.blue500, 0.1)!,
-                        Color.lerp(white, MooverColors.blue500, 0.28)!,
-                      ]
-                    : const [
-                        MooverColors.blue500,
-                        MooverColors.blue700,
-                        MooverColors.navy,
-                      ],
+                colors: const [
+                  MooverColors.blue500,
+                  MooverColors.blue700,
+                  MooverColors.navy,
+                ],
               ),
               boxShadow: [
                 BoxShadow(
@@ -568,10 +555,7 @@ class _ArtIcon extends StatelessWidget {
                   spreadRadius: -6,
                 ),
                 // Sisi tebal: bayangan padat 5 dp ke bawah.
-                BoxShadow(
-                  color: inverse ? MooverColors.sky : MooverColors.navy,
-                  offset: const Offset(0, 5),
-                ),
+                const BoxShadow(color: MooverColors.navy, offset: Offset(0, 5)),
               ],
             ),
             child: DecoratedBox(
@@ -581,7 +565,7 @@ class _ArtIcon extends StatelessWidget {
                   center: const Alignment(-0.4, -1),
                   radius: 0.9,
                   colors: [
-                    white.withValues(alpha: inverse ? 0.9 : 0.45),
+                    white.withValues(alpha: 0.45),
                     white.withValues(alpha: 0),
                   ],
                 ),
@@ -591,7 +575,7 @@ class _ArtIcon extends StatelessWidget {
                 child: Icon(
                   icon,
                   size: size * 0.52,
-                  color: inverse ? MooverColors.navy : white,
+                  color: white,
                   shadows: [
                     Shadow(
                       color: MooverColors.text.withValues(alpha: 0.25),

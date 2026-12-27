@@ -1756,8 +1756,10 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('gaya kartu web: petak pertama gradien, ikon 3D miring '
-        'dekoratif, kontras; 320dp teks 200%', (tester) async {
+    testWidgets('gaya kartu: semua petak putih, petak pertama tepi biru '
+        '(2026-12-26), ikon 3D miring dekoratif, kontras; 320dp teks 200%', (
+      tester,
+    ) async {
       final handle = tester.ensureSemantics();
       await tester.pumpWidget(app());
       await showSummary(tester);
@@ -1773,10 +1775,18 @@ void main() {
                   )
                   .decoration!
               as BoxDecoration;
-      final hi = box('Trip selesai').gradient! as LinearGradient;
-      expect(hi.colors, [MooverColors.blue700, MooverColors.navy]);
-      expect(box('Jarak').gradient, isNull);
-      expect(box('Jarak').color, MooverColors.surface);
+      // Gradien dihapus (pemilik project 2026-12-26): semua putih.
+      for (final t in ['Trip selesai', 'Jarak', 'Penumpang', 'Jam kerja']) {
+        expect(box(t).gradient, isNull, reason: t);
+        expect(box(t).color, MooverColors.surface, reason: t);
+      }
+      final hiBorder = (box('Trip selesai').border! as Border).top;
+      expect(hiBorder.color, MooverColors.primary);
+      expect(
+        contrast(hiBorder.color, MooverColors.surface),
+        greaterThanOrEqualTo(3), // non-teks D9
+      );
+      expect((box('Jarak').border! as Border).top.color, MooverColors.hairline);
 
       Color color(String text) => tester
           .widget<Text>(
@@ -1789,17 +1799,15 @@ void main() {
           )
           .style!
           .color!;
-      // Teks di setiap stop gradien dan di petak putih ≥4,5.
-      for (final stop in hi.colors) {
-        for (final t in ['Trip selesai', '0', 'dari 2 trip hari ini']) {
-          expect(
-            contrast(color(t), stop),
-            greaterThanOrEqualTo(4.5),
-            reason: '$t / $stop',
-          );
-        }
-      }
-      for (final t in ['Jarak', '0 km', 'Estimasi rute jalan']) {
+      // Teks di petak putih ≥4,5 (petak tepi biru juga).
+      for (final t in [
+        'Trip selesai',
+        '0',
+        'dari 2 trip hari ini',
+        'Jarak',
+        '0 km',
+        'Estimasi rute jalan',
+      ]) {
         expect(
           contrast(color(t), MooverColors.surface),
           greaterThanOrEqualTo(4.5),
@@ -1839,14 +1847,15 @@ void main() {
             .dx,
         greaterThan(tester.getCenter(find.text('0 km')).dx),
       );
-      // Ikon putih di petak biru (art-tile), navy di petak terang (inv).
+      // Ikon sama di semua petak (2026-12-26): art-tile biru, ikon putih.
       Color iconColor(String t) => tester
           .widget<Icon>(
             find.descendant(of: tile(t), matching: find.byType(Icon)),
           )
           .color!;
-      expect(iconColor('Jarak'), MooverColors.surface);
-      expect(iconColor('Trip selesai'), MooverColors.navy);
+      for (final t in ['Trip selesai', 'Jarak', 'Penumpang', 'Jam kerja']) {
+        expect(iconColor(t), MooverColors.surface, reason: t);
+      }
       handle.dispose();
 
       tester.view

@@ -482,8 +482,8 @@ class MascotPainter extends CustomPainter {
         _glove(canvas, const Offset(106, 76), angle: 0.4 + 0.35 * wave);
       case MascotMood.success:
         final up = -2 * wave.abs();
-        _thumb(canvas, Offset(12, 102 + up));
-        _thumb(canvas, Offset(108, 102 + up));
+        _thumb(canvas, Offset(13, 100 + up));
+        _thumb(canvas, Offset(107, 100 + up), mirror: true);
       case MascotMood.confused:
         _glove(canvas, Offset(24 + wave, 36 + wave), angle: -0.9);
         _glove(canvas, const Offset(98, 108), angle: 0.2);
@@ -535,29 +535,50 @@ class MascotPainter extends CustomPainter {
       ..restore();
   }
 
-  void _thumb(Canvas canvas, Offset c) {
-    final shape = Path.combine(
+  /// Jempol ke atas: kepalan miring (lipatan jari) + jempol di SISI atas
+  /// kepalan, condong keluar, + manset. Bukan batang di tengah atas: itu
+  /// terbaca jari tengah (pemilik project 2026-12-27). [mirror] = tangan
+  /// kanan (jempol condong ke kanan).
+  void _thumb(Canvas canvas, Offset c, {bool mirror = false}) {
+    final ink = _stroke..strokeWidth = 1.8;
+    final fill = Paint()..color = _white;
+    canvas
+      ..save()
+      ..translate(c.dx, c.dy);
+    if (mirror) canvas.scale(-1, 1);
+    // Desain untuk tangan kiri (jempol condong ke kiri-atas).
+    final cuff = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(-6, 8, 13, 6),
+      const Radius.circular(2),
+    );
+    final fist = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(-7, -3, 15, 13),
+      const Radius.circular(5),
+    );
+    // Jempol: dari sisi kiri-atas kepalan, condong keluar, ujung bulat.
+    final thumb = Path()
+      ..moveTo(-6, 0)
+      ..lineTo(-6.5, -8)
+      ..quadraticBezierTo(-6.2, -12.5, -2.5, -11.5)
+      ..quadraticBezierTo(0.5, -10.5, 0, -6)
+      ..lineTo(0.5, -2)
+      ..close();
+    final hand = Path.combine(
       PathOperation.union,
-      Path()..addRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(center: c, width: 14, height: 12),
-          const Radius.circular(5),
-        ),
-      ),
-      Path()..addRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(
-            center: c + const Offset(-1, -9),
-            width: 5,
-            height: 10,
-          ),
-          const Radius.circular(2.5),
-        ),
-      ),
+      Path()..addRRect(fist),
+      thumb,
     );
     canvas
-      ..drawPath(shape, Paint()..color = _white)
-      ..drawPath(shape, _stroke..strokeWidth = 1.8);
+      ..drawRRect(cuff, fill)
+      ..drawRRect(cuff, ink)
+      ..drawPath(hand, fill)
+      ..drawPath(hand, ink);
+    // Lipatan jari: tiga garis pendek di sisi kanan kepalan.
+    final crease = _stroke..strokeWidth = 1.2;
+    for (final y in [1.5, 4.5, 7.5]) {
+      canvas.drawLine(Offset(3, y), Offset(7.5, y), crease);
+    }
+    canvas.restore();
   }
 
   void _phone(Canvas canvas, Offset c) {

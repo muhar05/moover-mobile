@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'ui/core/themes/theme.dart';
 import 'ui/core/widgets/widgets.dart';
 import 'ui/splash/splash_screen.dart';
+import 'ui/trip/trip_store.dart';
+import 'ui/trip/trip_tracker.dart';
 
 void main() {
   LicenseRegistry.addLicense(() async* {
@@ -16,6 +18,7 @@ void main() {
   // ini main() melempar galat dan app tertahan di splash (2026-12-20).
   WidgetsFlutterBinding.ensureInitialized();
   connection.start();
+  positionQueue = sqlitePositionQueue;
   runApp(const MainApp());
 }
 

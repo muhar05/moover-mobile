@@ -6,10 +6,14 @@ import 'package:latlong2/latlong.dart';
 
 import '../login/session.dart';
 import '../main_menu/mock_data.dart';
+import '../reimburse/reimburse_store.dart' show deleteLocalPhotos;
 
 const maxPhotoBytes = 1024 * 1024;
 
-Future<LatLng?> Function() currentPoint = () async {
+/// Lokasi + tanda lokasi tiruan (fake GPS) untuk absensi.
+typedef GpsPoint = ({LatLng point, bool mocked});
+
+Future<GpsPoint?> Function() currentPoint = () async {
   try {
     var permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
@@ -25,7 +29,7 @@ Future<LatLng?> Function() currentPoint = () async {
         timeLimit: Duration(seconds: 10),
       ),
     );
-    return LatLng(p.latitude, p.longitude);
+    return (point: LatLng(p.latitude, p.longitude), mocked: p.isMocked);
   } on Exception {
     return null;
   }
@@ -50,7 +54,7 @@ Future<void> loadAttendance() async {
 Future<void> punch({
   required bool out,
   required String photoPath,
-  LatLng? point,
+  GpsPoint? point,
 }) async {
   final j = await session.authed(
     'POST',
@@ -58,13 +62,15 @@ Future<void> punch({
     form: (
       fields: {
         if (point != null) ...{
-          'lat': '${point.latitude}',
-          'lng': '${point.longitude}',
+          'lat': '${point.point.latitude}',
+          'lng': '${point.point.longitude}',
+          'is_mocked': '${point.mocked}',
         },
       },
       files: [('photo', photoPath)],
     ),
   );
+  await deleteLocalPhotos([photoPath]);
   applyAttendanceDay(j);
   if (out) unawaited(loadAttendance());
 }

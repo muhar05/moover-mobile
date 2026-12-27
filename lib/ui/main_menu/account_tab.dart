@@ -134,6 +134,7 @@ class _AccountTab extends StatelessWidget {
     serverTimeLogs.value = null;
     appData.clear();
     reimburseStore.clear();
+    unawaited(deleteAllReceiptPhotos());
     nav.pushAndRemoveUntil(
       MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
       (_) => false,

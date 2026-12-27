@@ -253,8 +253,14 @@ class _ReimburseDetailScreenState extends State<ReimburseDetailScreen> {
   }
 }
 
+/// Hanya https: link dari server tidak boleh membuka skema lain (intent:,
+/// file:, javascript:) bila data server disusupi.
+@visibleForTesting
+bool safeProofUrl(String url) => Uri.tryParse(url)?.scheme == 'https';
+
 Future<void> _openProof(BuildContext context, String url) async {
-  if (await openExternal(Uri.parse(url)) || !context.mounted) return;
+  if (safeProofUrl(url) && await openExternal(Uri.parse(url))) return;
+  if (!context.mounted) return;
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(

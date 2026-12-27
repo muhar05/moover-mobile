@@ -1100,10 +1100,16 @@ class _LocationBanner extends StatelessWidget {
   const _LocationBanner();
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: tripTracker.state,
-    builder: (context, state, _) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([tripTracker.state, tripTracker.mocked]),
+    builder: (context, _) {
+      final state = tripTracker.state.value;
       final (message, fix) = switch (state) {
+        _ when tripTracker.mocked.value => (
+          'Lokasi tiruan terdeteksi. Matikan aplikasi lokasi palsu; '
+              'posisi ditandai ke admin.',
+          null,
+        ),
         TrackingState.denied => ('Lokasi tidak dibagikan ke admin.', 'Izinkan'),
         TrackingState.serviceOff => (
           'GPS mati, lokasi tidak dibagikan.',
@@ -1141,16 +1147,19 @@ class _LocationBanner extends StatelessWidget {
                 ),
               ),
             ),
-            TextButton(
-              onPressed: () async {
-                state == TrackingState.denied
-                    ? await openLocationAppSettings()
-                    : await openLocationServiceSettings();
-                await tripTracker.retry();
-              },
-              style: TextButton.styleFrom(foregroundColor: tone.foreground),
-              child: Text(fix!),
-            ),
+            if (fix != null)
+              TextButton(
+                onPressed: () async {
+                  state == TrackingState.denied
+                      ? await openLocationAppSettings()
+                      : await openLocationServiceSettings();
+                  await tripTracker.retry();
+                },
+                style: TextButton.styleFrom(foregroundColor: tone.foreground),
+                child: Text(fix),
+              )
+            else
+              const SizedBox(width: MooverSpace.md),
           ],
         ),
       );
@@ -1331,6 +1340,10 @@ class DriverMarkerLayer extends StatefulWidget {
 
   static const rerouteAfterM = 200.0;
 
+  /// Jumlah pemotongan rute (tes: memastikan tidak per frame).
+  @visibleForTesting
+  static int trims = 0;
+
   static const glide = Duration(milliseconds: 3200);
 
   @override
@@ -1376,16 +1389,31 @@ class _DriverMarkerLayerState extends State<DriverMarkerLayer>
     }, onError: (_) {});
   }
 
+  /// Sisa rute setelah titik terdekat dari titik GPS [_to]. Dihitung sekali
+  /// per titik GPS / rute baru, bukan tiap frame animasi (60×/dtk).
+  List<LatLng>? _rest;
+  (LatLng?, List<LatLng>?, LatLng?)? _restKey;
+
   List<LatLng> _line(LatLng car, LatLng target) {
     final road = _road;
     if (road == null || _routeTo != target) return [car, target];
-    var nearest = 0;
-    for (var i = 1; i < road.length; i++) {
-      if (_distance(car, road[i]) < _distance(car, road[nearest])) {
-        nearest = i;
+    final key = (_to, road, target);
+    if (key != _restKey) {
+      _restKey = key;
+      DriverMarkerLayer.trims++;
+      final at = _to ?? car;
+      var nearest = 0;
+      var best = double.infinity;
+      for (var i = 0; i < road.length; i++) {
+        final d = _distance(at, road[i]);
+        if (d < best) {
+          best = d;
+          nearest = i;
+        }
       }
+      _rest = road.sublist(nearest + 1);
     }
-    return [car, ...road.skip(nearest + 1)];
+    return [car, ..._rest!];
   }
 
   @override

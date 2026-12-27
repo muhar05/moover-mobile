@@ -397,6 +397,8 @@ class ReceiptPhoto extends StatelessWidget {
         child: path != null && path.startsWith('http')
             ? Image.network(
                 path,
+                cacheWidth:
+                    1080, // decode seukuran layar, bukan resolusi kamera
                 fit: BoxFit.cover,
                 width: double.infinity,
                 semanticLabel: label,
@@ -410,6 +412,8 @@ class ReceiptPhoto extends StatelessWidget {
             : file != null && file.existsSync()
             ? Image.file(
                 file,
+                cacheWidth:
+                    1080, // decode seukuran layar, bukan resolusi kamera
                 fit: BoxFit.cover,
                 width: double.infinity,
                 semanticLabel: label,

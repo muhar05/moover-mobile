@@ -42,13 +42,19 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('bergerak berulang; reduced motion = diam', (tester) async {
+  testWidgets('bergerak beberapa putaran lalu berhenti (hemat baterai); '
+      'memuat terus bergerak; reduced motion = diam', (tester) async {
     await tester.pumpWidget(_app(const MooverMascot(mood: MascotMood.happy)));
     final a = _anim(tester).value;
     await tester.pump(const Duration(milliseconds: 600));
     expect(_anim(tester).value, isNot(a));
-    await tester.pump(MooverMascot.period * 3);
     expect(tester.hasRunningAnimations, isTrue);
+    await tester.pump(MooverMascot.period * (MooverMascot.cycles + 1));
+    expect(tester.hasRunningAnimations, isFalse, reason: 'berhenti');
+
+    await tester.pumpWidget(_app(const MooverMascot(mood: MascotMood.loading)));
+    await tester.pump(MooverMascot.period * (MooverMascot.cycles + 2));
+    expect(tester.hasRunningAnimations, isTrue, reason: 'memuat');
 
     await tester.pumpWidget(
       _app(const MooverMascot(mood: MascotMood.happy), reduce: true),

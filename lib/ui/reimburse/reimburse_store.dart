@@ -190,6 +190,7 @@ class ReimburseStore extends ChangeNotifier {
         '/app/reimbursements',
         form: _form(d),
       );
+      await deleteLocalPhotos(d.receiptPhotos);
       await load();
       return _map(j)['number']! as String;
     }
@@ -222,6 +223,7 @@ class ReimburseStore extends ChangeNotifier {
         '/app/reimbursements/$id/resubmit',
         form: _form(d),
       );
+      await deleteLocalPhotos(d.receiptPhotos);
       _detailed.add(id);
       _replace(reimbursementFromApi(_map(j)));
       return;
@@ -259,6 +261,34 @@ final reimburseStore = ReimburseStore();
 
 @visibleForTesting
 String? receiptDir;
+
+/// Hapus file foto HP (nota/selfie) setelah diterima server: privasi, tidak
+/// menumpuk. URL server dan file yang sudah hilang diabaikan.
+Future<void> deleteLocalPhotos(Iterable<String> paths) async {
+  for (final p in paths) {
+    if (p.startsWith('http')) continue;
+    try {
+      final f = File(p);
+      if (await f.exists()) await f.delete();
+    } on FileSystemException catch (e) {
+      debugPrint('Foto lokal gagal dihapus: ${e.osError?.errorCode}');
+    }
+  }
+}
+
+/// Logout: semua salinan foto nota di folder app.
+Future<void> deleteAllReceiptPhotos() async {
+  try {
+    final dir = Directory(receiptDir ?? await getDatabasesPath());
+    if (!await dir.exists()) return;
+    await deleteLocalPhotos([
+      await for (final f in dir.list())
+        if (f is File && f.uri.pathSegments.last.startsWith('nota_')) f.path,
+    ]);
+  } on FileSystemException catch (e) {
+    debugPrint('Folder foto gagal dibersihkan: ${e.osError?.errorCode}');
+  }
+}
 
 Future<String> keepReceiptPhoto(String tempPath) async {
   final dir = receiptDir ?? await getDatabasesPath();

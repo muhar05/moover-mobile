@@ -417,4 +417,29 @@ void main() {
       expect(opened, hasLength(2));
     });
   });
+
+  test('bukti transfer: hanya link https yang dibuka', () {
+    expect(safeProofUrl('https://s3.uji.example/bukti.pdf'), isTrue);
+    for (final bad in [
+      'http://s3.uji.example/bukti.pdf',
+      'intent://scan#Intent;end',
+      'file:///sdcard/x',
+      'javascript:alert(1)',
+      'bukan url',
+    ]) {
+      expect(safeProofUrl(bad), isFalse, reason: bad);
+    }
+  });
+
+  test('logout: semua salinan foto nota dihapus, file lain tidak', () async {
+    final dir = Directory.systemTemp.createTempSync('nota_logout');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    receiptDir = dir.path;
+    addTearDown(() => receiptDir = null);
+    final nota = File('${dir.path}/nota_1.jpg')..writeAsBytesSync([1]);
+    final db = File('${dir.path}/moover.db')..writeAsBytesSync([1]);
+    await deleteAllReceiptPhotos();
+    expect(nota.existsSync(), isFalse);
+    expect(db.existsSync(), isTrue, reason: 'DB tidak ikut terhapus');
+  });
 }

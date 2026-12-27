@@ -38,7 +38,20 @@ class MainMenuScreen extends StatefulWidget {
   State<MainMenuScreen> createState() => _MainMenuScreenState();
 }
 
-class _MainMenuScreenState extends State<MainMenuScreen> {
+/// Muat ulang data server (buka app, kembali ke app, tarik layar).
+Future<void> refreshServerData() async {
+  if (session.driver == null) return;
+  await Future.wait([
+    appData.load(),
+    loadAttendance(),
+    loadServerTrips(),
+    reimburseStore.load(),
+  ]);
+}
+
+class _MainMenuScreenState extends State<MainMenuScreen>
+    with WidgetsBindingObserver {
+  DateTime _loadedAt = DateTime.now();
   static const _tabs = <MooverNavItem>[
     (
       label: 'Beranda',
@@ -61,6 +74,7 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     if (reimburseStore.items == null) reimburseStore.load();
     tripStore.load();
     if (session.driver != null) {
@@ -72,6 +86,18 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
     _track();
   }
 
+  /// Jadwal baru dari admin muncul tanpa menutup app. Maks. sekali per
+  /// menit agar pindah app sebentar tidak memanggil server terus.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    if (DateTime.now().difference(_loadedAt) < const Duration(minutes: 1)) {
+      return;
+    }
+    _loadedAt = DateTime.now();
+    refreshServerData();
+  }
+
   void _track() => switch (activeTrip.value) {
     final active? => tripTracker.start(active.trip.number),
     null => tripTracker.stop(),
@@ -79,6 +105,7 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     activeTrip.removeListener(_track);
     tripTracker.stop();
     super.dispose();
@@ -214,7 +241,12 @@ class _TabPage extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => ListView(
+  Widget build(BuildContext context) =>
+      RefreshIndicator(onRefresh: refreshServerData, child: _list(context));
+
+  Widget _list(BuildContext context) => ListView(
+    // Tarik-untuk-refresh juga saat isi lebih pendek dari layar.
+    physics: const AlwaysScrollableScrollPhysics(),
     padding: EdgeInsets.only(
       bottom: MooverSpace.xl + MediaQuery.paddingOf(context).bottom,
     ),

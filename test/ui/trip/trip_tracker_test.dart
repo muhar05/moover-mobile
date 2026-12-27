@@ -2,10 +2,18 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart' show LocationPermission;
+import 'package:moover/ui/trip/trip_store.dart';
 import 'package:moover/ui/trip/trip_tracker.dart';
 
-TripPosition at(DateTime t, [double lat = -6.2]) =>
-    (at: t, lat: lat, lng: 106.8, accuracyM: 10, speedKmh: 30, heading: 90);
+TripPosition at(DateTime t, [double lat = -6.2]) => (
+  at: t,
+  lat: lat,
+  lng: 106.8,
+  accuracyM: 10,
+  speedKmh: 30,
+  heading: 90,
+  mocked: false,
+);
 
 void main() {
   final t0 = DateTime(2030, 1, 2, 9, 30);
@@ -227,6 +235,85 @@ void main() {
       'accuracy_m': 10.0,
       'speed_kmh': 30.0,
       'heading': 90.0,
+      'is_mocked': false,
     });
   });
+
+  test('antrean posisi bertahan: app ditutup paksa saat offline → titik '
+      'terkirim setelah dibuka lagi', () async {
+    final saved = <String, List<TripPosition>>{};
+    final PositionQueue disk = (
+      load: (trip) async => saved[trip] ?? const [],
+      save: (trip, pending) async => saved[trip] = List.of(pending),
+    );
+    failSend = true;
+    final a = TripTracker(
+      ensurePermission: () async => permission,
+      serviceEnabled: () async => serviceOn,
+      positions: (_) => gps.stream,
+      send: (trip, batch) async {
+        if (failSend) throw Exception('offline');
+        sent.add((trip, List.of(batch)));
+      },
+      queue: disk,
+    );
+    await a.start('TRP-1');
+    gps.add(at(t0));
+    await pumpEventQueue();
+    expect(saved['TRP-1'], hasLength(1), reason: 'tersimpan di disk');
+
+    // App mati tanpa stop() (proses dibunuh): GPS lama berhenti total,
+    // antrean di memori hilang. Tracker baru setelah dibuka lagi, online.
+    await gps.close();
+    gps = StreamController<TripPosition>.broadcast();
+    failSend = false;
+    final b = TripTracker(
+      ensurePermission: () async => permission,
+      serviceEnabled: () async => serviceOn,
+      positions: (_) => gps.stream,
+      send: (trip, batch) async => sent.add((trip, List.of(batch))),
+      queue: disk,
+    );
+    await b.start('TRP-1');
+    gps.add(at(t0.add(const Duration(minutes: 6))));
+    await pumpEventQueue();
+    expect(sent.single.$2, hasLength(2), reason: 'titik lama ikut terkirim');
+    expect(saved['TRP-1'], isEmpty, reason: 'antrean kosong setelah terkirim');
+    await b.stop();
+  });
+
+  test('antrean posisi SQLite: simpan, baca urut, kosongkan', () async {
+    final a = at(t0), b = at(t0.add(const Duration(minutes: 5)), -6.3);
+    await sqlitePositionQueue.save('TRP-9', [b, a]);
+    final got = await sqlitePositionQueue.load('TRP-9');
+    expect(got.map((p) => p.at), [a.at, b.at], reason: 'urut waktu');
+    expect(got.last.lat, -6.3);
+    expect(await sqlitePositionQueue.load('TRP-LAIN'), isEmpty);
+    await sqlitePositionQueue.save('TRP-9', const []);
+    expect(await sqlitePositionQueue.load('TRP-9'), isEmpty);
+  });
+
+  test(
+    'lokasi tiruan: ditandai ke server + peringatan di layar trip',
+    () async {
+      final t = tracker();
+      await t.start('TRP-1');
+      gps.add((
+        at: t0,
+        lat: -6.2,
+        lng: 106.8,
+        accuracyM: 5,
+        speedKmh: 0,
+        heading: 0,
+        mocked: true,
+      ));
+      await pumpEventQueue();
+      expect(t.mocked.value, isTrue);
+      expect(positionJson(sent.single.$2.single)['is_mocked'], isTrue);
+      gps.add(at(t0.add(const Duration(seconds: 3))));
+      await pumpEventQueue();
+      expect(t.mocked.value, isFalse, reason: 'kembali normal');
+      await t.stop();
+    },
+  );
 }

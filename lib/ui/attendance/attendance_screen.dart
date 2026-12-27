@@ -5,7 +5,6 @@ import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:latlong2/latlong.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../core/themes/theme.dart';
@@ -40,7 +39,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   CameraController? _camera;
 
   final bool _server = session.driver != null;
-  Future<LatLng?>? _point;
+  Future<GpsPoint?>? _point;
   String? _sendError;
 
   @override
@@ -485,6 +484,8 @@ class _Photo extends StatelessWidget {
                 )
               : Image.file(
                   File(path),
+                  cacheWidth:
+                      1080, // decode seukuran layar, bukan resolusi kamera
                   fit: BoxFit.cover,
                   semanticLabel: 'Foto $kind Anda',
                   errorBuilder: (_, _, _) => const Icon(
@@ -530,7 +531,7 @@ class _Sheet extends StatelessWidget {
 
   final DateTime now;
 
-  final Future<LatLng?>? point;
+  final Future<GpsPoint?>? point;
   final String? warning;
 
   final String? error;
@@ -667,7 +668,7 @@ class _Sheet extends StatelessWidget {
 class _GpsLocation extends StatelessWidget {
   const _GpsLocation(this.point);
 
-  final Future<LatLng?> point;
+  final Future<GpsPoint?> point;
 
   @override
   Widget build(BuildContext context) {
@@ -676,8 +677,15 @@ class _GpsLocation extends StatelessWidget {
     return FutureBuilder(
       future: point,
       builder: (context, snap) {
-        final p = snap.data;
+        final gps = snap.data;
+        final p = gps?.point;
         final (title, detail) = switch (snap.connectionState) {
+          // Lokasi tiruan tetap dikirim (server yang menilai), driver
+          // diberi tahu terus terang.
+          ConnectionState.done when gps != null && gps.mocked => (
+            'Lokasi tiruan terdeteksi',
+            'Matikan aplikasi lokasi palsu. Absensi ditandai ke admin.',
+          ),
           ConnectionState.done when p != null => (
             'Lokasi GPS',
             '${p.latitude.toStringAsFixed(5)}, '

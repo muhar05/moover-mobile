@@ -7,6 +7,7 @@ import '../login/session.dart';
 import '../main_menu/main_menu_screen.dart' show formatDate;
 import '../main_menu/mock_data.dart';
 import '../time_log/time_log_screen.dart' show formatHm;
+import 'trip_tracker.dart';
 
 typedef NewTrip = ({
   String passengerName,
@@ -36,7 +37,7 @@ class TripStore {
 
   Future<Database> _openNew() async => _opened = await openDatabase(
     tripDbPath,
-    version: 5,
+    version: 6,
     singleInstance: false,
     onCreate: (db, _) async {
       for (final sql in [
@@ -45,6 +46,7 @@ class TripStore {
         _addStops,
         ..._addAddress,
         _addReports,
+        _addPositions,
       ]) {
         await db.execute(sql);
       }
@@ -62,6 +64,7 @@ class TripStore {
         }
       }
       if (from < 5) await db.execute(_addReports);
+      if (from < 6) await db.execute(_addPositions);
     },
   );
 
@@ -256,6 +259,52 @@ class TripStore {
   }
 }
 
+/// Antrean posisi di SQLite; dipasang sekali (main, sebelum trip mulai).
+final PositionQueue sqlitePositionQueue = (
+  load: (trip) async {
+    final db = await tripStore._open();
+    return [
+      for (final r in await db.query(
+        'trip_position_queue',
+        where: 'trip_number = ?',
+        whereArgs: [trip],
+        orderBy: 'at',
+      ))
+        (
+          at: DateTime.parse(r['at']! as String),
+          lat: (r['lat']! as num).toDouble(),
+          lng: (r['lng']! as num).toDouble(),
+          accuracyM: (r['accuracy_m'] as num?)?.toDouble(),
+          speedKmh: (r['speed_kmh'] as num?)?.toDouble(),
+          heading: (r['heading'] as num?)?.toDouble(),
+          mocked: r['mocked'] == 1,
+        ),
+    ];
+  },
+  save: (trip, pending) async {
+    final db = await tripStore._open();
+    await db.transaction((tx) async {
+      await tx.delete(
+        'trip_position_queue',
+        where: 'trip_number = ?',
+        whereArgs: [trip],
+      );
+      for (final p in pending) {
+        await tx.insert('trip_position_queue', {
+          'trip_number': trip,
+          'at': p.at.toIso8601String(),
+          'lat': p.lat,
+          'lng': p.lng,
+          'accuracy_m': p.accuracyM,
+          'speed_kmh': p.speedKmh,
+          'heading': p.heading,
+          'mocked': p.mocked ? 1 : 0,
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+    });
+  },
+);
+
 final tripStore = TripStore();
 
 const tripSchema = [
@@ -307,6 +356,20 @@ const _addAddress = [
   'ALTER TABLE trip_stop ADD COLUMN address TEXT',
 ];
 
+/// Titik GPS belum terkirim (offline / app ditutup paksa), per trip.
+const _addPositions = '''
+CREATE TABLE trip_position_queue (
+  trip_number TEXT NOT NULL,
+  at TEXT NOT NULL,
+  lat REAL NOT NULL,
+  lng REAL NOT NULL,
+  accuracy_m REAL,
+  speed_kmh REAL,
+  heading REAL,
+  mocked INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (trip_number, at)
+)''';
+
 const _addReports = '''
 CREATE TABLE trip_report (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -356,18 +419,27 @@ final serverTrips = ValueNotifier<({List<Trip> today, List<Trip> history})?>(
 
 bool get tripsOnServer => session.driver != null;
 
+/// Jadwal hari ini tampil segera; riwayat (bisa banyak halaman) menyusul
+/// tanpa menahan jadwal.
 Future<void> loadServerTrips() async {
+  final history = session.allPages('/app/trips');
   try {
-    final [today, history] = await Future.wait([
-      session.authed('GET', '/app/trips/today'),
-      session.allPages('/app/trips'),
-    ]);
+    final today = await session.authed('GET', '/app/trips/today');
     serverTrips.value = (
       today: [for (final j in today! as List) applyTrip(_map(j))],
-      history: [for (final j in history! as List) applyTrip(_map(j))],
+      history: serverTrips.value?.history ?? const [],
     );
   } on ApiException catch (e) {
     debugPrint('Trip belum dimuat: ${e.code}');
+  }
+  try {
+    final past = [for (final j in await history) applyTrip(_map(j))];
+    serverTrips.value = (
+      today: serverTrips.value?.today ?? const [],
+      history: past,
+    );
+  } on ApiException catch (e) {
+    debugPrint('Riwayat trip belum dimuat: ${e.code}');
   }
 }
 

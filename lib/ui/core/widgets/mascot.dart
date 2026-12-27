@@ -40,6 +40,10 @@ class MooverMascot extends StatefulWidget {
 
   static const period = Duration(milliseconds: 2400);
 
+  /// Berhenti setelah beberapa putaran (hemat baterai). Memuat tetap
+  /// bergerak: tanda proses masih berjalan.
+  static const cycles = 3;
+
   @override
   State<MooverMascot> createState() => _MooverMascotState();
 }
@@ -50,6 +54,7 @@ class _MooverMascotState extends State<MooverMascot>
     vsync: this,
     duration: MooverMascot.period,
   );
+  bool _started = false;
 
   @override
   void didChangeDependencies() {
@@ -58,8 +63,20 @@ class _MooverMascotState extends State<MooverMascot>
       _t
         ..stop()
         ..value = 0.25;
-    } else if (!_t.isAnimating) {
-      _t.repeat();
+    } else if (!_started) {
+      _started = true;
+      _t.repeat(
+        count: widget.mood == MascotMood.loading ? null : MooverMascot.cycles,
+      );
+    }
+  }
+
+  @override
+  void didUpdateWidget(MooverMascot old) {
+    super.didUpdateWidget(old);
+    if (old.mood != widget.mood) {
+      _started = false;
+      didChangeDependencies();
     }
   }
 

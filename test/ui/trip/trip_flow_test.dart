@@ -177,6 +177,7 @@ void main() {
       accuracyM: 8,
       speedKmh: 20,
       heading: 0,
+      mocked: false,
     ));
     await tester.pump();
     expect(sent, [(first.number, 1)]);
@@ -223,6 +224,40 @@ void main() {
       tripTracker.state.value,
       TrackingState.sharing,
       reason: 'tetap kirim',
+    );
+  });
+
+  testWidgets('lokasi tiruan (fake GPS): banner peringatan, trip tetap '
+      'berjalan', (tester) async {
+    final gps = StreamController<TripPosition>.broadcast();
+    addTearDown(gps.close);
+    tripTracker = TripTracker(
+      ensurePermission: () async => LocationPermission.whileInUse,
+      serviceEnabled: () async => true,
+      positions: (_) => gps.stream,
+      send: (_, _) async {},
+    );
+    await openFirst(tester);
+    await start(tester);
+    gps.add((
+      at: DateTime(2030, 1, 2, 9, 30),
+      lat: -6.19,
+      lng: 106.83,
+      accuracyM: 5,
+      speedKmh: 0,
+      heading: 0,
+      mocked: true,
+    ));
+    await tester.pump(); // event GPS
+    await tester.pump(); // banner dibangun ulang
+    final banner = find.textContaining('Lokasi tiruan terdeteksi');
+    expect(banner, findsOneWidget);
+    final c = tester.widget<Text>(banner).style!.color!;
+    expect(contrast(c, StatusTone.warn.background), greaterThanOrEqualTo(4.5));
+    expect(
+      find.byType(ActiveTripScreen),
+      findsOneWidget,
+      reason: 'tidak diblokir',
     );
   });
 
@@ -1164,6 +1199,7 @@ void main() {
         accuracyM: 5,
         speedKmh: 0,
         heading: 0,
+        mocked: false,
       ));
       await tester.pump();
       await tester.pump();

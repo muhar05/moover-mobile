@@ -16,6 +16,7 @@ TripPosition pos(double lat, double lng, [double? heading]) => (
   accuracyM: 5,
   speedKmh: 30,
   heading: heading,
+  mocked: false,
 );
 
 Widget map(TripPosition? p, {bool reduce = false}) => MaterialApp(
@@ -214,6 +215,35 @@ void main() {
       expect(l.first, const LatLng(-6.2, 106.8), reason: 'mulai dari mobil');
       expect(l.last, pickup);
       expect(l, hasLength(3), reason: 'ikut jalan, bukan garis lurus');
+    });
+
+    testWidgets('meluncur: garis ikut ujung mobil tanpa menghitung ulang '
+        'potongan rute tiap frame', (tester) async {
+      var calls = 0;
+      final inner = fetchRoute;
+      fetchRoute = (pts) {
+        calls++;
+        return inner(pts);
+      };
+      await tester.pumpWidget(layer(pos(-6.2, 106.8)));
+      await tester.pump();
+      await tester.pumpWidget(layer(pos(-6.2003, 106.8)));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 300));
+        final l = line(tester);
+        // Ujung garis = posisi mobil yang sedang meluncur.
+        expect(l.first, marker(tester).point);
+      }
+      expect(calls, 1, reason: 'geser <200 m: tanpa minta rute ulang');
+      // Frame meluncur tanpa titik GPS baru: rute tidak dipotong ulang.
+      DriverMarkerLayer.trims = 0;
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(DriverMarkerLayer.trims, 0, reason: 'bukan per frame');
+      await tester.pumpWidget(layer(pos(-6.2006, 106.8)));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(DriverMarkerLayer.trims, 1, reason: 'titik GPS baru');
     });
 
     testWidgets('rute gagal/offline: garis lurus tetap ada', (tester) async {

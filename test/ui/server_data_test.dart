@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
@@ -71,7 +73,8 @@ void main() {
     serverTrips.value = null;
     serverTimeLogs.value = null;
     clockIn.value = clockOut.value = null;
-    currentPoint = () async => const LatLng(-6.2, 106.8);
+    currentPoint = () async =>
+        (point: const LatLng(-6.2, 106.8), mocked: false);
   });
   tearDown(() {
     clearServerTrips();
@@ -130,7 +133,7 @@ void main() {
       () async {
         final photo = File('${Directory.systemTemp.path}/selfie-uji.jpg')
           ..writeAsBytesSync(List.filled(1000, 1));
-        addTearDown(photo.deleteSync);
+        addTearDown(() => photo.existsSync() ? photo.deleteSync() : null);
         api.overrides['/app/attendance/clock-in'] = (_) => (
           status: 201,
           body: {
@@ -142,17 +145,19 @@ void main() {
         await punch(
           out: false,
           photoPath: photo.path,
-          point: const LatLng(-6.2, 106.8),
+          point: (point: const LatLng(-6.2, 106.8), mocked: true),
         );
         final (method, path, form, _) = api.calls.last;
         expect((method, path), ('POST', '/app/attendance/clock-in'));
         final f = form! as Multipart;
         expect(f.files, [('photo', photo.path)]);
-        expect(f.fields, {'lat': '-6.2', 'lng': '106.8'});
+        // Lokasi tiruan ikut dikirim apa adanya; server yang menilai.
+        expect(f.fields, {'lat': '-6.2', 'lng': '106.8', 'is_mocked': 'true'});
         expect(
           clockIn.value?.at,
           DateTime.parse('2030-01-02T07:31:00+07:00').toLocal(),
         );
+        expect(photo.existsSync(), isFalse, reason: 'selfie dihapus');
       },
     );
 
@@ -482,8 +487,8 @@ void main() {
           ..writeAsBytesSync([1, 2, 3]);
         final photo2 = File('${Directory.systemTemp.path}/nota-uji-2.jpg')
           ..writeAsBytesSync([4, 5]);
-        addTearDown(photo.deleteSync);
-        addTearDown(photo2.deleteSync);
+        addTearDown(() => photo.existsSync() ? photo.deleteSync() : null);
+        addTearDown(() => photo2.existsSync() ? photo2.deleteSync() : null);
         api.overrides['/app/reimbursements'] = (form) => form == null
             ? (
                 status: 200,
@@ -519,6 +524,11 @@ void main() {
           ('receipt_photo', photo2.path),
         ]);
         expect(reimburseStore.items, hasLength(1));
+        expect(
+          [photo, photo2].any((f) => f.existsSync()),
+          isFalse,
+          reason: 'foto nota dihapus setelah diterima',
+        );
       },
     );
 
@@ -552,7 +562,7 @@ void main() {
       'pesan server, tanpa berhasil', (tester) async {
     final photo = File('${Directory.systemTemp.path}/selfie-alur.jpg')
       ..writeAsBytesSync(List.filled(500, 1));
-    addTearDown(photo.deleteSync);
+    addTearDown(() => photo.existsSync() ? photo.deleteSync() : null);
     fakeCamera(tester, photo: photo.path);
     api.overrides['/app/attendance/clock-in'] = (_) =>
         err(409, 'ALREADY', 'Anda sudah clock-in hari ini.');
@@ -710,5 +720,58 @@ void main() {
       ),
     );
     expect(find.text('Tampilkan QR feedback'), findsNothing);
+  });
+
+  test('jadwal hari ini tampil sebelum riwayat selesai dimuat', () async {
+    final gate = Completer<void>();
+    api.overrides['/app/trips/today'] = (_) =>
+        (status: 200, body: [tripJson()]);
+    final real = session;
+    session = Session(
+      http: (m, u, {json, token, form}) async {
+        if (u.path.endsWith('/app/trips')) await gate.future;
+        return api.call(m, u, json: json, token: token, form: form);
+      },
+      store: MemoryStore().store,
+    );
+    await session.login(fakePn, fakePassword);
+    addTearDown(() => session = real);
+    final done = loadServerTrips();
+    await pumpEventQueue();
+    expect(todayTrips().single.number, 'TRP-UJI-0001', reason: 'tanpa tunggu');
+    expect(pastTrips().where((t) => t.number == 'TRP-UJI-0001'), isEmpty);
+    gate.complete();
+    await done;
+  });
+
+  testWidgets('tarik layar = muat ulang; kembali ke app (>1 mnt) = muat '
+      'ulang (2026-12-27)', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: mooverTheme(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
+        home: const MainMenuScreen(),
+      ),
+    );
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    int todayCalls() =>
+        api.calls.where((c) => c.$2 == '/app/trips/today').length;
+    final before = todayCalls();
+    await tester.fling(find.byType(ListView).first, const Offset(0, 400), 1000);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    }
+    expect(todayCalls(), greaterThan(before), reason: 'tarik layar');
+
+    // Kembali ke app segera: tidak memanggil server lagi (hemat).
+    final afterPull = todayCalls();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    expect(todayCalls(), afterPull, reason: '<1 menit');
   });
 }

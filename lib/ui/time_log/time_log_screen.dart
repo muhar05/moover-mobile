@@ -366,6 +366,8 @@ class _ProofSheetState extends State<_ProofSheet> {
                   else if (photo.startsWith('http'))
                     Image.network(
                       photo,
+                      cacheWidth:
+                          1080, // decode seukuran layar, bukan resolusi kamera
                       fit: BoxFit.cover,
                       semanticLabel: 'Foto $kind',
                       errorBuilder: (_, _, _) => const ColoredBox(
@@ -381,6 +383,8 @@ class _ProofSheetState extends State<_ProofSheet> {
                   else
                     Image.file(
                       File(photo),
+                      cacheWidth:
+                          1080, // decode seukuran layar, bukan resolusi kamera
                       fit: BoxFit.cover,
                       semanticLabel: 'Foto $kind',
                     ),

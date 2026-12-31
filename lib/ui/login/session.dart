@@ -115,6 +115,17 @@ class Session extends ChangeNotifier {
 
   Driver? get driver => _driver;
 
+  bool _ended = false;
+
+  /// Sesi berakhir sendiri (token ditolak server), bukan karena logout.
+  bool get ended => _ended;
+
+  static const endedError = ApiException(
+    401,
+    'UNAUTHENTICATED',
+    'Sesi berakhir, silakan login kembali.',
+  );
+
   @visibleForTesting
   set driver(Driver? d) {
     _driver = d;
@@ -134,7 +145,7 @@ class Session extends ChangeNotifier {
     try {
       await _renew();
     } on ApiException catch (e) {
-      if (e.status != 0) await _clear();
+      debugPrint('Sesi belum diperbarui: ${e.status} ${e.code}');
     }
   }
 
@@ -181,11 +192,12 @@ class Session extends ChangeNotifier {
     Multipart? form,
   }) async {
     if (_expired) await _renew();
+    final sent = _access;
     try {
-      return await _call(method, path, json, token: _access, form: form);
+      return await _call(method, path, json, token: sent, form: form);
     } on ApiException catch (e) {
       if (e.status != 401 || _refresh == null) rethrow;
-      await _renew();
+      if (_access == sent) await _renew();
       return _call(method, path, json, token: _access, form: form);
     }
   }
@@ -207,24 +219,30 @@ class Session extends ChangeNotifier {
       _expires != null &&
       DateTime.now().isAfter(_expires!.subtract(const Duration(minutes: 1)));
 
-  Future<void> _renew() async {
+  Future<void>? _renewing;
+
+  /// Wajib satu refresh untuk semua request bersamaan: refresh token sekali
+  /// pakai, refresh kedua ditolak 401 dan driver ter-logout sendiri (bug).
+  Future<void> _renew() =>
+      _renewing ??= _renewOnce().whenComplete(() => _renewing = null);
+
+  Future<void> _renewOnce() async {
     final refresh = _refresh;
     if (refresh == null) {
-      await _clear();
-      throw const ApiException(
-        401,
-        'UNAUTHENTICATED',
-        'Sesi berakhir, silakan login kembali.',
-      );
+      await _clear(ended: true);
+      throw endedError;
     }
     try {
       final body = await _call('POST', '/app/auth/refresh', {
         'refresh_token': refresh,
       });
+      if (_refresh != refresh) throw endedError;
       _apply(body! as Map<String, Object?>);
       await _save();
     } on ApiException catch (e) {
-      if (e.status != 0) await _clear();
+      if (_refresh == refresh && (e.status == 401 || e.status == 403)) {
+        await _clear(ended: true);
+      }
       rethrow;
     }
   }
@@ -259,6 +277,7 @@ class Session extends ChangeNotifier {
     _refresh = m['refresh_token'] as String?;
     _expires = DateTime.tryParse('${m['expires_at']}');
     _driver = driverFromJson(m['driver']! as Map<String, Object?>);
+    _ended = false;
   }
 
   Future<void> _save() => _store.write(
@@ -270,10 +289,12 @@ class Session extends ChangeNotifier {
     }),
   );
 
-  Future<void> _clear({bool save = true}) async {
+  Future<void> _clear({bool save = true, bool ended = false}) async {
     _access = _refresh = null;
     _expires = null;
     _driver = null;
+    _ended = ended;
+    notifyListeners();
     if (save) {
       try {
         await _store.delete();
@@ -281,7 +302,6 @@ class Session extends ChangeNotifier {
         debugPrint('Sesi gagal dihapus: ${e.runtimeType}');
       }
     }
-    notifyListeners();
   }
 }
 

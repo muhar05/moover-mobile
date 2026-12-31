@@ -553,6 +553,7 @@ Trip applyTrip(Map<String, Object?> j) {
     status: status.$1,
     tone: status.$2,
   );
+  tripDays[number] = DateTime(at.year, at.month, at.day);
   tripPassengers[number] = passengers;
   final (from, to) = (
     _point(j['origin_coords']),

@@ -294,6 +294,7 @@ Future<String> keepReceiptPhoto(String tempPath) async {
   final dir = receiptDir ?? await getDatabasesPath();
   final file = await File(tempPath)
       .copy('$dir/nota_${DateTime.now().microsecondsSinceEpoch}.jpg');
+  await deleteLocalPhotos([tempPath]);
   return file.path;
 }
 

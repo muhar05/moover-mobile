@@ -353,6 +353,8 @@ final tripFeedbackQr = <String, String>{};
 
 String feedbackQrOf(Trip t) => tripFeedbackQr[t.number] ?? t.number;
 
+final tripDays = <String, DateTime>{};
+
 final tripPassengers = <String, List<Passenger>>{
   'TRP-20261009-0001': [
     (name: 'Rina Contoh', division: 'IT Development & Operation'),

@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:geolocator/geolocator.dart' show LocationPermission;
+import 'package:geolocator/geolocator.dart' show LocationPermission, Position;
 import 'package:moover/ui/trip/trip_store.dart';
 import 'package:moover/ui/trip/trip_tracker.dart';
 
@@ -314,6 +314,49 @@ void main() {
       await pumpEventQueue();
       expect(t.mocked.value, isFalse, reason: 'kembali normal');
       await t.stop();
+    },
+  );
+
+  test('arah GPS hanya saat bergerak; tanpa data arah bukan utara (0)', () {
+    Position gps({double heading = 0, bool has = false, double speed = 0}) =>
+        Position(
+          latitude: -6.2,
+          longitude: 106.8,
+          timestamp: t0,
+          accuracy: 5,
+          altitude: 0,
+          altitudeAccuracy: 0,
+          heading: heading,
+          headingAccuracy: 0,
+          speed: speed,
+          speedAccuracy: 0,
+          hasHeading: has,
+        );
+    expect(positionFromGps(gps()).heading, isNull);
+    expect(positionFromGps(gps(speed: 8)).heading, isNull);
+    expect(positionFromGps(gps(heading: 90, has: true)).heading, isNull);
+    expect(positionFromGps(gps(heading: 90, has: true, speed: 8)).heading, 90);
+    expect(positionFromGps(gps(has: true, speed: 8)).heading, 0);
+  });
+
+  test(
+    'sesi habis: titik GPS tetap di antrean, bukan dianggap terkirim',
+    () async {
+      final saved = <String, List<TripPosition>>{};
+      final t = TripTracker(
+        ensurePermission: () async => permission,
+        serviceEnabled: () async => serviceOn,
+        positions: (_) => gps.stream,
+        queue: (
+          load: (trip) async => saved[trip] ?? const [],
+          save: (trip, pending) async => saved[trip] = List.of(pending),
+        ),
+      );
+      await t.start('TRP-1');
+      gps.add(at(t0));
+      await pumpEventQueue();
+      await t.stop();
+      expect(saved['TRP-1'], hasLength(1));
     },
   );
 }

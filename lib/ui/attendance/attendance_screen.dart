@@ -14,6 +14,7 @@ import '../main_menu/main_menu_screen.dart' show formatClock, formatDate;
 import '../main_menu/mock_data.dart' show Punch, clockIn, clockOut;
 import '../login/app_data.dart';
 import '../login/session.dart';
+import '../reimburse/reimburse_store.dart' show deleteLocalPhotos;
 import 'attendance_api.dart';
 
 class AttendanceScreen extends StatefulWidget {
@@ -59,7 +60,13 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     WidgetsBinding.instance.removeObserver(this);
     _timer.cancel();
     _camera?.dispose();
+    if (!_busy) _discardPhoto();
     super.dispose();
+  }
+
+  void _discardPhoto() {
+    final path = _photoPath;
+    if (_server && path != null) unawaited(deleteLocalPhotos([path]));
   }
 
   @override
@@ -116,7 +123,10 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     if (camera.value.isTakingPicture) return;
     try {
       final photo = await camera.takePicture();
-      if (!mounted) return;
+      if (!mounted) {
+        await deleteLocalPhotos([photo.path]);
+        return;
+      }
       setState(() {
         _photoPath = photo.path;
         _shotAt = DateTime.now();
@@ -130,6 +140,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   }
 
   void _retake() {
+    _discardPhoto();
     setState(() {
       _photoPath = null;
       _shotAt = null;
@@ -151,7 +162,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       return;
     }
     final error = await _send();
-    if (!mounted) return;
+    if (!mounted) return _discardPhoto();
     if (error != null) {
       setState(() {
         _busy = false;

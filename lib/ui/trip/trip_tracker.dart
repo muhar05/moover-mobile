@@ -197,38 +197,37 @@ Future<LocationPermission> _requestPermission() async {
       : now;
 }
 
-Stream<TripPosition> _gpsStream(Duration every) =>
-    Geolocator.getPositionStream(
-      locationSettings: AndroidSettings(
-        accuracy: LocationAccuracy.high,
-        intervalDuration: every,
-        foregroundNotificationConfig: const ForegroundNotificationConfig(
-          notificationTitle: 'Moover membagikan lokasi trip',
-          notificationText: 'Lokasi dikirim tiap 5 menit selama trip berjalan.',
-          notificationChannelName: 'Lokasi trip',
-          setOngoing: true,
-          // Wajib izin WAKE_LOCK di AndroidManifest: tanpa itu GPS gagal
-          // total (ditemukan di HP 2026-12-24); izin ditambah 2026-12-24.
-          enableWakeLock: true,
-        ),
-      ),
-    ).map(
-      (p) => (
-        at: p.timestamp,
-        lat: p.latitude,
-        lng: p.longitude,
-        accuracyM: p.accuracy,
-        speedKmh: p.speed < 0 ? null : p.speed * 3.6,
-        heading: p.heading < 0 ? null : p.heading,
-        mocked: p.isMocked,
-      ),
-    );
+Stream<TripPosition> _gpsStream(Duration every) => Geolocator.getPositionStream(
+  locationSettings: AndroidSettings(
+    accuracy: LocationAccuracy.high,
+    intervalDuration: every,
+    foregroundNotificationConfig: const ForegroundNotificationConfig(
+      notificationTitle: 'Moover membagikan lokasi trip',
+      notificationText: 'Lokasi dikirim tiap 5 menit selama trip berjalan.',
+      notificationChannelName: 'Lokasi trip',
+      setOngoing: true,
+      // Wajib izin WAKE_LOCK di AndroidManifest: tanpa itu GPS gagal
+      // total (ditemukan di HP 2026-12-24); izin ditambah 2026-12-24.
+      enableWakeLock: true,
+    ),
+  ),
+).map(positionFromGps);
+
+/// Arah hanya dipakai saat bergerak (≥1 m/dtk). Tanpa data arah plugin
+/// mengisi 0 = utara: mobil dan peta berputar sendiri saat berhenti (bug).
+@visibleForTesting
+TripPosition positionFromGps(Position p) => (
+  at: p.timestamp,
+  lat: p.latitude,
+  lng: p.longitude,
+  accuracyM: p.accuracy,
+  speedKmh: p.speed < 0 ? null : p.speed * 3.6,
+  heading: p.hasHeading && p.speed >= 1 ? p.heading : null,
+  mocked: p.isMocked,
+);
 
 Future<void> _serverSend(String trip, List<TripPosition> batch) async {
-  if (session.driver == null) {
-    debugPrint('Posisi trip $trip: ${batch.length} titik (tanpa sesi)');
-    return;
-  }
+  if (session.driver == null) throw Session.endedError;
   await session.authed(
     'POST',
     '/app/trips/$trip/positions',

@@ -175,4 +175,67 @@ void main() {
       expect(body, isNot(contains(Directory.systemTemp.path)));
     },
   );
+
+  group('token habis (2026-12-31)', () {
+    late int refreshes;
+
+    /// Refresh token sekali pakai, seperti server asli.
+    Future<Session> expired() async {
+      final used = <Object?>{};
+      refreshes = 0;
+      api.overrides['/app/auth/refresh'] = (json) {
+        refreshes++;
+        if (!used.add((json! as Map)['refresh_token'])) {
+          return err(401, 'UNAUTHENTICATED', 'Sesi berakhir.');
+        }
+        return (
+          status: 200,
+          body: fakeSessionJson(access: 'akses-2', refresh: 'segar-2'),
+        );
+      };
+      store.value = jsonEncode(
+        fakeSessionJson(valid: const Duration(seconds: 61)),
+      );
+      final s = make();
+      await s.restore();
+      await Future<void>.delayed(const Duration(milliseconds: 1100));
+      api.calls.clear();
+      return s;
+    }
+
+    test(
+      'request bersamaan: satu refresh, semua berhasil, tetap login',
+      () async {
+        final s = await expired();
+        await Future.wait([
+          for (final p in ['/app/me', '/app/trips/today', '/app/reference'])
+            s.authed('GET', p),
+        ]);
+        expect(refreshes, 1);
+        expect(s.driver, isNotNull);
+        expect(store.value, contains('segar-2'));
+        expect(s.ended, isFalse);
+      },
+    );
+
+    test('server error 5xx saat refresh: sesi tetap', () async {
+      final s = await expired();
+      api.overrides['/app/auth/refresh'] = (_) => err(500, 'INTERNAL', 'x');
+      await expectLater(s.authed('GET', '/app/me'), throwsA(anything));
+      expect(s.driver, isNotNull);
+      expect(store.value, isNotNull);
+    });
+
+    test('refresh ditolak: sesi ditandai berakhir; logout tidak', () async {
+      final s = await expired();
+      api.overrides['/app/auth/refresh'] = (_) =>
+          err(401, 'UNAUTHENTICATED', 'x');
+      await expectLater(s.authed('GET', '/app/me'), throwsA(anything));
+      expect((s.driver, s.ended), (null, true));
+      await s.login(fakePn, fakePassword);
+      expect(s.ended, isFalse);
+      await s.logout();
+      expect((s.driver, s.ended), (null, false));
+    });
+  });
 }

@@ -6,12 +6,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:moover/ui/attendance/attendance_api.dart';
+import 'package:moover/ui/attendance/attendance_screen.dart';
 import 'package:moover/ui/core/widgets/widgets.dart';
 import 'package:moover/ui/core/themes/theme.dart';
 import 'package:moover/ui/login/app_data.dart';
+import 'package:moover/ui/login/login_screen.dart';
 import 'package:moover/ui/login/session.dart';
 import 'package:moover/ui/main_menu/main_menu_screen.dart';
 import 'package:moover/ui/main_menu/mock_data.dart';
+import 'package:moover/ui/reimburse/reimburse_form_screen.dart';
 import 'package:moover/ui/reimburse/reimburse_store.dart';
 import 'package:moover/ui/time_log/time_log_screen.dart';
 import 'package:moover/ui/trip/trip_detail_screen.dart';
@@ -773,5 +776,171 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     expect(todayCalls(), afterPull, reason: '<1 menit');
+  });
+
+  group('perbaikan bug (2026-12-31)', () {
+    Widget menu() => MaterialApp(
+      theme: mooverTheme(),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: true),
+        child: child!,
+      ),
+      home: const MainMenuScreen(),
+    );
+
+    testWidgets('sesi berakhir: ke Login + pesan, data contoh tidak pernah '
+        'terlihat', (tester) async {
+      await tester.pumpWidget(menu());
+      await tester.runAsync(loadServerTrips);
+      await tester.pump();
+      ApiResponse denied(Object? _) => err(401, 'UNAUTHENTICATED', 'x');
+      api.overrides['/app/me'] = denied;
+      api.overrides['/app/auth/refresh'] = denied;
+      await tester.runAsync(
+        () => session.authed('GET', '/app/me').catchError((_) => null),
+      );
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(find.textContaining('(contoh)'), findsNothing);
+      }
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(find.byType(MainMenuScreen), findsNothing);
+      expect(find.text(Session.endedError.message), findsOneWidget);
+    });
+
+    testWidgets('rating Akun hanya dari trip server, bukan contoh', (
+      tester,
+    ) async {
+      await tester.pumpWidget(menu());
+      await tester.runAsync(loadServerTrips);
+      await tester.tap(find.byTooltip('Akun'));
+      await tester.pump();
+      expect(find.text('Belum ada feedback'), findsOneWidget);
+
+      api.overrides['/app/trips'] = (_) => (
+        status: 200,
+        body: {
+          'items': [
+            {
+              ...tripJson(status: 'completed'),
+              'feedback': {'rating': 5, 'comment': null},
+            },
+          ],
+          'page': 1,
+          'total': 1,
+        },
+      );
+      await tester.runAsync(loadServerTrips);
+      await tester.pump();
+      expect(find.text('5,0'), findsOneWidget);
+      expect(find.text('dari 1 feedback penumpang'), findsOneWidget);
+    });
+
+    test('filter tanggal memakai jadwal, bukan nomor trip', () {
+      for (final number in ['TRP-20260928-0019', 'TRP-202612-0001']) {
+        final t = applyTrip({
+          ...tripJson(number: number),
+          'scheduled_at': '2026-10-01T15:03:00+07:00',
+        });
+        expect(tripDay(t), DateTime(2026, 10));
+        DateTimeRange on(int m, int d) => DateTimeRange(
+          start: DateTime(2026, m, d),
+          end: DateTime(2026, m, d),
+        );
+        expect(filterTrips([t], range: on(10, 1)), [t]);
+        expect(filterTrips([t], range: on(9, 28)), isEmpty);
+      }
+    });
+
+    testWidgets('riwayat kosong: filter tanggal nonaktif', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(theme: mooverTheme(), home: const TripHistoryScreen()),
+      );
+      await tester.tap(find.text('Semua tanggal'), warnIfMissed: false);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(DateRangePickerDialog), findsNothing);
+    });
+
+    testWidgets('selfie yang diulang dan yang batal dikirim dihapus', (
+      tester,
+    ) async {
+      final photo = File('${Directory.systemTemp.path}/selfie-ulang.jpg');
+      addTearDown(() => photo.existsSync() ? photo.deleteSync() : null);
+      fakeCamera(tester, photo: photo.path);
+      Future<void> settle() async {
+        for (var i = 0; i < 10; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
+
+      await tester.pumpWidget(
+        MaterialApp(theme: mooverTheme(), home: const AttendanceScreen()),
+      );
+      await settle();
+      for (final leave in [false, true]) {
+        photo.writeAsBytesSync([1, 2, 3]);
+        await tester.ensureVisible(find.byTooltip('Ambil foto'));
+        await tester.tap(find.byTooltip('Ambil foto'));
+        await settle();
+        expect(photo.existsSync(), isTrue);
+        if (leave) {
+          await tester.pumpWidget(const SizedBox());
+        } else {
+          await tester.ensureVisible(find.text('Ulangi'));
+          await tester.tap(find.text('Ulangi'));
+        }
+        await settle();
+        expect(photo.existsSync(), isFalse, reason: 'keluar=$leave');
+      }
+    });
+
+    testWidgets('nota: file asli kamera, yang dihapus, dan form yang batal '
+        'tidak tertinggal', (tester) async {
+      tester.view
+        ..physicalSize = const Size(1200, 4000)
+        ..devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      final cam = Directory.systemTemp.createTempSync('cam_uji');
+      final kept = Directory.systemTemp.createTempSync('nota_uji');
+      receiptDir = kept.path;
+      var n = 0;
+      final original = takeReceiptPhoto;
+      takeReceiptPhoto = () async =>
+          (File('${cam.path}/${n++}.jpg')..writeAsBytesSync([1])).path;
+      addTearDown(() {
+        takeReceiptPhoto = original;
+        receiptDir = null;
+        cam.deleteSync(recursive: true);
+        kept.deleteSync(recursive: true);
+      });
+      Future<void> settle() async {
+        for (var i = 0; i < 10; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+          await tester.pump();
+        }
+      }
+
+      await tester.pumpWidget(
+        MaterialApp(theme: mooverTheme(), home: const ReimburseFormScreen()),
+      );
+      await tester.tap(find.text('Ambil foto nota'));
+      await settle();
+      await tester.tap(find.text('Tambah foto (1/5)'));
+      await settle();
+      expect(kept.listSync(), hasLength(2));
+      expect(cam.listSync(), isEmpty, reason: 'file asli kamera');
+      await tester.tap(find.byTooltip('Hapus foto nota 1'));
+      await settle();
+      expect(kept.listSync(), hasLength(1));
+      await tester.pumpWidget(const SizedBox());
+      await settle();
+      expect(kept.listSync(), isEmpty, reason: 'form ditutup');
+    });
   });
 }

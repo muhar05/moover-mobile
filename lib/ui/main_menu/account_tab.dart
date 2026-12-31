@@ -126,19 +126,8 @@ class _AccountTab extends StatelessWidget {
     );
     if (ok != true || !context.mounted) return;
     final nav = Navigator.of(context);
-    await session.logout();
-    clearRouteCache();
-    pickedUp.value = const {};
-    clearServerTrips();
-    clockIn.value = clockOut.value = null;
-    serverTimeLogs.value = null;
-    appData.clear();
-    reimburseStore.clear();
-    unawaited(deleteAllReceiptPhotos());
-    nav.pushAndRemoveUntil(
-      MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
-      (_) => false,
-    );
+    unawaited(session.logout());
+    leaveToLogin(nav);
   }
 
   @override
@@ -430,7 +419,9 @@ class _RatingCard extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: tripStatus,
     builder: (context, _) {
-      final ratings = [for (final r in tripResults.values) ?r.rating];
+      final ratings = [
+        for (final t in pastTrips()) ?tripResults[t.number]?.rating,
+      ];
       final avg = ratings.isEmpty
           ? null
           : ratings.reduce((a, b) => a + b) / ratings.length;

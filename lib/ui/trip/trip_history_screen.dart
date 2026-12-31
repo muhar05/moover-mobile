@@ -2,7 +2,8 @@ part of 'trip_detail_screen.dart';
 
 const pastStatuses = ['Selesai', 'Menunggu Feedback', 'Dibatalkan'];
 
-DateTime tripDay(Trip t) => DateTime.parse(t.number.substring(4, 12));
+DateTime tripDay(Trip t) =>
+    tripDays[t.number] ?? DateTime.parse(t.number.substring(4, 12));
 
 List<Trip> filterTrips(
   List<Trip> trips, {
@@ -147,7 +148,7 @@ class _TripHistoryScreenState extends State<TripHistoryScreen> {
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: () => _pickRange(trips),
+                  onPressed: trips.isEmpty ? null : () => _pickRange(trips),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: MooverColors.text,
                   ),

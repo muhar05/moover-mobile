@@ -49,6 +49,26 @@ Future<void> refreshServerData() async {
   ]);
 }
 
+/// Bersihkan data akun lalu ke Login. Tanpa animasi: layar lama tanpa sesi
+/// berisi data contoh dan tidak boleh sempat terlihat.
+void leaveToLogin(NavigatorState nav, {String? message}) {
+  clearRouteCache();
+  pickedUp.value = const {};
+  clearServerTrips();
+  clockIn.value = clockOut.value = null;
+  serverTimeLogs.value = null;
+  appData.clear();
+  reimburseStore.clear();
+  unawaited(deleteAllReceiptPhotos());
+  nav.pushAndRemoveUntil(
+    PageRouteBuilder<void>(
+      transitionDuration: Duration.zero,
+      pageBuilder: (_, _, _) => LoginScreen(message: message),
+    ),
+    (_) => false,
+  );
+}
+
 class _MainMenuScreenState extends State<MainMenuScreen>
     with WidgetsBindingObserver {
   DateTime _loadedAt = DateTime.now();
@@ -84,6 +104,15 @@ class _MainMenuScreenState extends State<MainMenuScreen>
     }
     activeTrip.addListener(_track);
     _track();
+    _session.addListener(_onSession);
+  }
+
+  final _session = session;
+
+  void _onSession() {
+    if (!mounted || !_session.ended) return;
+    _session.removeListener(_onSession);
+    leaveToLogin(Navigator.of(context), message: Session.endedError.message);
   }
 
   /// Jadwal baru dari admin muncul tanpa menutup app. Maks. sekali per
@@ -106,6 +135,7 @@ class _MainMenuScreenState extends State<MainMenuScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _session.removeListener(_onSession);
     activeTrip.removeListener(_track);
     tripTracker.stop();
     super.dispose();

@@ -11,7 +11,9 @@ const demoEmployeeId = 'DEMO001';
 const demoDriverName = 'Driver Demo';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.message});
+
+  final String? message;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -23,7 +25,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _password = TextEditingController();
   bool _obscure = true;
   bool _busy = false;
-  String? _message;
+  late String? _message = widget.message;
 
   Map<String, String> _fieldErrors = const {};
 

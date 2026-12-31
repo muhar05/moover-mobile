@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -46,9 +47,15 @@ class _ReimburseFormScreenState extends State<ReimburseFormScreen> {
   String? _cameraError;
   String? _saveError;
   bool _busy = false;
+  final _server = session.driver != null;
+
+  void _discard(List<String> photos) {
+    if (_server) unawaited(deleteLocalPhotos(photos));
+  }
 
   @override
   void dispose() {
+    if (!_busy) _discard(_photos);
     _amount.dispose();
     _description.dispose();
     super.dispose();
@@ -72,6 +79,7 @@ class _ReimburseFormScreenState extends State<ReimburseFormScreen> {
       final photo = await takeReceiptPhoto();
       if (photo == null) return;
       if (await File(photo).length() > maxReceiptBytes) {
+        await deleteLocalPhotos([photo]);
         if (mounted) {
           setState(
             () => _cameraError = 'Ukuran foto lebih dari 1 MB. Foto ulang.',
@@ -80,7 +88,7 @@ class _ReimburseFormScreenState extends State<ReimburseFormScreen> {
         return;
       }
       final kept = await keepReceiptPhoto(photo);
-      if (!mounted) return;
+      if (!mounted) return _discard([kept]);
       setState(() {
         _photos
           ..removeWhere((p) => p.startsWith('http'))
@@ -98,8 +106,7 @@ class _ReimburseFormScreenState extends State<ReimburseFormScreen> {
   }
 
   Future<void> _submit() async {
-    final server = session.driver != null;
-    final hasPhoto = _photos.isNotEmpty || (_simulated && !server);
+    final hasPhoto = _photos.isNotEmpty || (_simulated && !_server);
     setState(() {
       _photoMissing = !hasPhoto;
       _saveError = null;
@@ -131,6 +138,8 @@ class _ReimburseFormScreenState extends State<ReimburseFormScreen> {
           _busy = false;
           _saveError = e.detail;
         });
+      } else {
+        _discard(_photos);
       }
     } on Exception {
       if (mounted) {
@@ -295,7 +304,8 @@ class _ReimburseFormScreenState extends State<ReimburseFormScreen> {
                       tooltip: 'Hapus foto nota ${i + 1}',
                       onPressed: _busy
                           ? null
-                          : () => setState(() => _photos.removeAt(i)),
+                          : () =>
+                                setState(() => _discard([_photos.removeAt(i)])),
                       style: IconButton.styleFrom(
                         backgroundColor: MooverColors.surface,
                         foregroundColor: StatusTone.err.foreground,

@@ -18,7 +18,18 @@ void main() {
     data = AppData();
   });
 
-  test('belum dimuat: nilai demo (layar tetap jalan offline)', () {
+  test('login, belum dimuat: tanpa kendaraan/kontak/FAQ/kategori contoh '
+      '(2026-12-31)', () {
+    expect((data.vehicleReady, data.supportReady), (false, false));
+    expect(data.myVehicle, isNull);
+    expect(data.contactList, isEmpty);
+    expect(data.faqList, isEmpty);
+    expect(data.reimburseCategoryList, isEmpty);
+  });
+
+  test('tanpa sesi (tes): nilai demo', () async {
+    await session.logout();
+    expect((data.vehicleReady, data.supportReady), (true, true));
     expect(data.myVehicle, vehicle);
     expect(data.operatingHours, '07.30–16.30');
     expect(data.tripTarget, dailyTripTarget);
@@ -59,12 +70,26 @@ void main() {
     await data.load();
     expect(data.myVehicle, isNull);
     expect(data.tripTarget, 2, reason: 'endpoint lain tetap dimuat');
+    expect(data.vehicleReady, isTrue);
+    api.overrides.remove('/app/me/vehicle');
+    await data.load();
+    expect(data.myVehicle?.plate, 'B 1111 UJI', reason: 'baru ditugaskan');
   });
 
-  test('offline: nilai lama/demo tetap, tanpa crash', () async {
+  test('offline: belum siap, bukan contoh; data lama bertahan', () async {
     api.offline = true;
     await data.load();
-    expect(data.myVehicle, vehicle);
+    expect(
+      (data.vehicleReady, data.supportReady, data.loading),
+      (false, false, false),
+    );
+    expect(data.myVehicle, isNull);
+    api.offline = false;
+    await data.load();
+    api.offline = true;
+    await data.load();
+    expect(data.myVehicle?.plate, 'B 1111 UJI');
+    data.clear();
     expect(data.operatingHours, '07.30–16.30');
   });
 
@@ -94,10 +119,10 @@ void main() {
     expect(c[2].uri.toString(), 'tel:0211112222');
   });
 
-  test('clear (logout): kembali ke nilai demo', () async {
+  test('clear (logout): data akun lama hilang', () async {
     await data.load();
     data.clear();
-    expect(data.myVehicle, vehicle);
+    expect(data.myVehicle, isNull);
     expect(data.tripTarget, dailyTripTarget);
   });
 }

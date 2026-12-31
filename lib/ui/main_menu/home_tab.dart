@@ -97,15 +97,26 @@ class _HomeTabState extends State<_HomeTab> {
       children: [
         _TodaySummary(now: _now),
         ListenableBuilder(
-          listenable: Listenable.merge([tripStatus, extraTrips]),
+          listenable: Listenable.merge([
+            tripStatus,
+            extraTrips,
+            serverTrips,
+            todayLoad,
+          ]),
           builder: (context, _) => _Section(
             title: 'Jadwal hari ini',
-            trailing: '${todayTrips().length} trip',
+            trailing: tripsOnServer && todayLoad.value != true
+                ? null
+                : '${todayTrips().length} trip',
             children: [
               for (final (i, t) in todayTrips().indexed)
                 _TripItem(t, next: i == 0, onTap: () => openTrip(context, t)),
               if (todayTrips().isEmpty)
-                const EmptyView(message: 'Belum ada jadwal hari ini'),
+                _NoTrips(
+                  todayLoad.value,
+                  empty: 'Belum ada jadwal hari ini',
+                  failed: 'Jadwal hari ini belum bisa dimuat.',
+                ),
             ],
           ),
         ),
@@ -287,6 +298,7 @@ class _TodaySummaryState extends State<_TodaySummary> {
   final _listenable = Listenable.merge([
     tripStatus,
     extraTrips,
+    serverTrips,
     clockIn,
     clockOut,
   ]);

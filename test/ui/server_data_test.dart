@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'dart:async';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
@@ -941,6 +942,145 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await settle();
       expect(kept.listSync(), isEmpty, reason: 'form ditutup');
+    });
+  });
+
+  group('gagal dimuat (2026-12-31)', () {
+    Widget screen(Widget home) => MaterialApp(
+      theme: mooverTheme(),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: true),
+        child: child!,
+      ),
+      home: home,
+    );
+    Future<void> settle(WidgetTester tester) async {
+      for (var i = 0; i < 10; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 5)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    testWidgets('offline: jadwal, riwayat, kendaraan, kontak, FAQ bukan '
+        'contoh; Coba lagi memuat data server', (tester) async {
+      tester.view
+        ..physicalSize = const Size(1200, 4000)
+        ..devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      api.offline = true;
+      await tester.pumpWidget(screen(const MainMenuScreen()));
+      await settle(tester);
+      expect(find.text('Jadwal hari ini belum bisa dimuat.'), findsOneWidget);
+      expect(find.text('Belum ada jadwal hari ini'), findsNothing);
+      expect(
+        find.text('Riwayat trip belum bisa dimuat.', skipOffstage: false),
+        findsOneWidget,
+      );
+      await tester.tap(find.byTooltip('Akun'));
+      await settle(tester);
+      expect(find.text('Kendaraan belum dimuat'), findsOneWidget);
+      expect(find.text(vehicle.plate), findsNothing);
+
+      for (final (menu, ok) in [
+        ('Kendaraan', 'Mobil Uji Zenix'),
+        ('Bantuan & FAQ', 'Pertanyaan uji?'),
+        (
+          'Hubungi support',
+          'Kontak support belum tersedia. Hubungi admin kantor.',
+        ),
+      ]) {
+        appData.clear();
+        api.offline = true;
+        await settle(tester);
+        await tester.tap(find.text(menu));
+        await settle(tester);
+        expect(find.text('$menu belum bisa dimuat.'), findsOneWidget);
+        expect(find.text(ok), findsNothing);
+        api.offline = false;
+        await tester.tap(find.text('Coba lagi'));
+        await settle(tester);
+        expect(find.text(ok), findsOneWidget, reason: menu);
+        await tester.pageBack();
+        await settle(tester);
+      }
+
+      await tester.tap(find.byTooltip('Beranda'));
+      await settle(tester);
+      await tester.tap(find.text('Coba lagi'));
+      await settle(tester);
+      expect(find.text('Belum ada jadwal hari ini'), findsOneWidget);
+    });
+
+    testWidgets('internet kembali: data dimuat ulang sendiri', (tester) async {
+      final net = StreamController<List<ConnectivityResult>>.broadcast();
+      addTearDown(net.close);
+      connection = Connection(
+        changes: () => net.stream,
+        check: () async => const [ConnectivityResult.none],
+      )..start();
+      api.offline = true;
+      await tester.pumpWidget(screen(const MainMenuScreen()));
+      await settle(tester);
+      expect(connection.online, isFalse);
+      api.offline = false;
+      api.overrides['/app/trips/today'] = (_) =>
+          (status: 200, body: [tripJson()]);
+      net.add(const [ConnectivityResult.mobile]);
+      await settle(tester);
+      expect(find.text('Kantor Tujuan Uji'), findsWidgets);
+      expect(find.text('Jadwal hari ini belum bisa dimuat.'), findsNothing);
+
+      api.overrides['/app/trips/today'] = (_) => (status: 200, body: []);
+      await tester.runAsync(loadServerTrips);
+      await tester.pump();
+      expect(
+        find.text('Belum ada jadwal hari ini'),
+        findsOneWidget,
+        reason: 'trip dihapus admin ikut hilang',
+      );
+      expect(find.text('dari 0 trip hari ini'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      connection.dispose();
+    });
+
+    testWidgets('kategori reimburse gagal: coba lagi, form tidak terkirim', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = const Size(1200, 4000)
+        ..devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(screen(const ReimburseFormScreen()));
+      final retry = find.text('Kategori belum bisa dimuat. Coba lagi');
+      expect(retry, findsOneWidget);
+      final dir = Directory.systemTemp.createTempSync('kat_uji');
+      final original = takeReceiptPhoto;
+      receiptDir = dir.path;
+      takeReceiptPhoto = () async =>
+          (File('${dir.path}/a.jpg')..writeAsBytesSync([1])).path;
+      addTearDown(() {
+        takeReceiptPhoto = original;
+        receiptDir = null;
+        dir.deleteSync(recursive: true);
+      });
+      await tester.tap(find.text('Ambil foto nota'));
+      await settle(tester);
+      Finder field(String label) => find.descendant(
+        of: find.widgetWithText(MooverField, label),
+        matching: find.byType(TextFormField),
+      );
+      await tester.enterText(field('Nominal'), '1000');
+      await tester.enterText(field('Keterangan'), 'Uji');
+      await tester.tap(find.text('Kirim pengajuan'));
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      expect(api.calls.where((c) => c.$2 == '/app/reimbursements'), isEmpty);
+      await tester.tap(retry);
+      await settle(tester);
+      expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
+      expect(find.text('Pilih kategori'), findsOneWidget);
     });
   });
 }

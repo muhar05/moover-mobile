@@ -111,7 +111,9 @@ class _ReimburseFormScreenState extends State<ReimburseFormScreen> {
       _photoMissing = !hasPhoto;
       _saveError = null;
     });
-    if (!_form.currentState!.validate() || !hasPhoto) return;
+    if (!_form.currentState!.validate() || !hasPhoto || _category == null) {
+      return;
+    }
     setState(() => _busy = true);
     final categories = appData.reimburseCategoryList;
     final ReimburseDraft draft = (
@@ -203,22 +205,40 @@ class _ReimburseFormScreenState extends State<ReimburseFormScreen> {
             const SizedBox(height: MooverSpace.lg),
             MooverField(
               label: 'Kategori',
-              child: DropdownButtonFormField<String>(
-                initialValue:
-                    appData.reimburseCategoryList.any((c) => c.$1 == _category)
-                    ? _category
-                    : null,
-                isExpanded: true,
-                hint: const Text('Pilih kategori'),
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(LucideIcons.tag),
-                ),
-                items: [
-                  for (final (code, label) in appData.reimburseCategoryList)
-                    DropdownMenuItem(value: code, child: Text(label)),
-                ],
-                onChanged: _busy ? null : (c) => setState(() => _category = c),
-                validator: (c) => c == null ? 'Pilih kategori.' : null,
+              child: ListenableBuilder(
+                listenable: appData,
+                builder: (context, _) {
+                  final categories = appData.reimburseCategoryList;
+                  if (categories.isEmpty) {
+                    return OutlinedButton.icon(
+                      onPressed: appData.loading ? null : appData.load,
+                      icon: const Icon(LucideIcons.refreshCw),
+                      label: Text(
+                        appData.loading
+                            ? 'Memuat kategori…'
+                            : 'Kategori belum bisa dimuat. Coba lagi',
+                      ),
+                    );
+                  }
+                  return DropdownButtonFormField<String>(
+                    initialValue: categories.any((c) => c.$1 == _category)
+                        ? _category
+                        : null,
+                    isExpanded: true,
+                    hint: const Text('Pilih kategori'),
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(LucideIcons.tag),
+                    ),
+                    items: [
+                      for (final (code, label) in categories)
+                        DropdownMenuItem(value: code, child: Text(label)),
+                    ],
+                    onChanged: _busy
+                        ? null
+                        : (c) => setState(() => _category = c),
+                    validator: (c) => c == null ? 'Pilih kategori.' : null,
+                  );
+                },
               ),
             ),
             const SizedBox(height: MooverSpace.lg),

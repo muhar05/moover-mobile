@@ -105,9 +105,17 @@ class _MainMenuScreenState extends State<MainMenuScreen>
     activeTrip.addListener(_track);
     _track();
     _session.addListener(_onSession);
+    _connection.addListener(_onConnection);
   }
 
   final _session = session;
+  final _connection = connection;
+
+  void _onConnection() {
+    if (!_connection.online) return;
+    _loadedAt = DateTime.now();
+    refreshServerData();
+  }
 
   void _onSession() {
     if (!mounted || !_session.ended) return;
@@ -136,6 +144,7 @@ class _MainMenuScreenState extends State<MainMenuScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _session.removeListener(_onSession);
+    _connection.removeListener(_onConnection);
     activeTrip.removeListener(_track);
     tripTracker.stop();
     super.dispose();
@@ -382,6 +391,25 @@ class _NavyHeader extends StatelessWidget {
       ),
     );
   }
+}
+
+class _NoTrips extends StatelessWidget {
+  const _NoTrips(this.load, {required this.empty, required this.failed});
+
+  final bool? load;
+  final String empty;
+  final String failed;
+
+  @override
+  Widget build(BuildContext context) => switch (load) {
+    _ when !tripsOnServer => EmptyView(message: empty),
+    true => EmptyView(message: empty),
+    false => ErrorView(message: failed, onRetry: refreshServerData),
+    null => Semantics(
+      label: 'Memuat trip',
+      child: const SkeletonBox(height: 88),
+    ),
+  };
 }
 
 class _Section extends StatelessWidget {

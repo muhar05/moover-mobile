@@ -419,17 +419,25 @@ final serverTrips = ValueNotifier<({List<Trip> today, List<Trip> history})?>(
 
 bool get tripsOnServer => session.driver != null;
 
+/// null = memuat, false = gagal dan belum ada data, true = sudah dimuat.
+final todayLoad = ValueNotifier<bool?>(null);
+final historyLoad = ValueNotifier<bool?>(null);
+
 /// Jadwal hari ini tampil segera; riwayat (bisa banyak halaman) menyusul
 /// tanpa menahan jadwal.
 Future<void> loadServerTrips() async {
-  final history = session.allPages('/app/trips');
+  if (todayLoad.value == false) todayLoad.value = null;
+  if (historyLoad.value == false) historyLoad.value = null;
+  final history = session.allPages('/app/trips')..ignore();
   try {
     final today = await session.authed('GET', '/app/trips/today');
     serverTrips.value = (
       today: [for (final j in today! as List) applyTrip(_map(j))],
       history: serverTrips.value?.history ?? const [],
     );
+    todayLoad.value = true;
   } on ApiException catch (e) {
+    todayLoad.value ??= false;
     debugPrint('Trip belum dimuat: ${e.code}');
   }
   try {
@@ -438,13 +446,16 @@ Future<void> loadServerTrips() async {
       today: serverTrips.value?.today ?? const [],
       history: past,
     );
+    historyLoad.value = true;
   } on ApiException catch (e) {
+    historyLoad.value ??= false;
     debugPrint('Riwayat trip belum dimuat: ${e.code}');
   }
 }
 
 void clearServerTrips() {
   serverTrips.value = null;
+  todayLoad.value = historyLoad.value = null;
   activeTrip.value = null;
   tripStatus.value = const {};
 }

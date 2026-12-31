@@ -61,7 +61,12 @@ class _TripTab extends StatelessWidget {
           onAdd: () => _addTrip(context),
         ),
         ListenableBuilder(
-          listenable: Listenable.merge([tripStatus, extraTrips]),
+          listenable: Listenable.merge([
+            tripStatus,
+            extraTrips,
+            serverTrips,
+            historyLoad,
+          ]),
           builder: (context, _) {
             final all = pastTrips();
             final trips = all.take(_historyPreview).toList();
@@ -91,7 +96,11 @@ class _TripTab extends StatelessWidget {
                   ),
                 ),
                 if (trips.isEmpty)
-                  const EmptyView(message: 'Belum ada riwayat trip'),
+                  _NoTrips(
+                    historyLoad.value,
+                    empty: 'Belum ada riwayat trip',
+                    failed: 'Riwayat trip belum bisa dimuat.',
+                  ),
                 for (final date in {for (final t in trips) t.date})
                   _Section(
                     title: date,

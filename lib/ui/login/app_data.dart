@@ -10,8 +10,17 @@ import 'session.dart';
 class AppData extends ChangeNotifier {
   Map<String, Object?>? _me, _vehicle, _reference, _support;
   bool _vehicleMissing = false;
+  bool _loading = false;
+
+  bool get _live => session.driver != null;
+
+  bool get loading => _loading;
+  bool get vehicleReady => !_live || _vehicleMissing || _vehicle != null;
+  bool get supportReady => !_live || _support != null;
 
   Future<void> load() async {
+    _loading = true;
+    notifyListeners();
     Future<Map<String, Object?>?> get(String path) async {
       try {
         return await session.authed('GET', path) as Map<String, Object?>?;
@@ -31,9 +40,11 @@ class AppData extends ChangeNotifier {
       get('/app/support'),
     ]);
     _me = r[0] ?? _me;
+    if (r[1] != null) _vehicleMissing = false;
     _vehicle = r[1] ?? _vehicle;
     _reference = r[2] ?? _reference;
     _support = r[3] ?? _support;
+    _loading = false;
     notifyListeners();
   }
 
@@ -48,7 +59,7 @@ class AppData extends ChangeNotifier {
   Vehicle? get myVehicle {
     if (_vehicleMissing) return null;
     final v = _vehicle;
-    if (v == null) return vehicle;
+    if (v == null) return _live ? null : vehicle;
     return (
       model: v['model'] as String? ?? '',
       plate: v['plate_number'] as String? ?? '',
@@ -87,6 +98,7 @@ class AppData extends ChangeNotifier {
             if (c case {'code': final String code, 'label': final String label})
               (code, label),
         ],
+        _ when _live => const [],
         _ => [for (final c in ReimburseCategory.values) (c.name, c.label)],
       };
 
@@ -99,6 +111,7 @@ class AppData extends ChangeNotifier {
         if (f case {'question': final String q, 'answer': final String a})
           (question: q, answer: a),
     ],
+    _ when _live => const [],
     _ => faqs,
   };
 
@@ -112,6 +125,7 @@ class AppData extends ChangeNotifier {
         })
           ?_contact(type, label, value),
     ],
+    _ when _live => const [],
     _ => supportContacts,
   };
 }

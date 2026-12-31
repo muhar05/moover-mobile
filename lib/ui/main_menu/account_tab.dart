@@ -191,10 +191,15 @@ class _AccountTab extends StatelessWidget {
                                 shape: const StadiumBorder(),
                               ),
                               child: Text(
-                                appData.myVehicle?.plate ?? 'Tanpa kendaraan',
+                                switch (appData.myVehicle) {
+                                  final v? => v.plate,
+                                  null when appData.vehicleReady =>
+                                    'Tanpa kendaraan',
+                                  null => 'Kendaraan belum dimuat',
+                                },
                                 semanticsLabel: switch (appData.myVehicle) {
                                   final v? => 'Nomor polisi ${v.plate}',
-                                  null => 'Tanpa kendaraan',
+                                  null => null,
                                 },
                                 style: textTheme.labelMedium?.copyWith(
                                   fontSize: 11.5,
@@ -286,6 +291,42 @@ class _AccountTab extends StatelessWidget {
   }
 }
 
+class _FromServer extends StatelessWidget {
+  const _FromServer({
+    required this.title,
+    required this.ready,
+    required this.builder,
+  });
+
+  final String title;
+  final bool Function() ready;
+  final Widget Function() builder;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: appData,
+    builder: (context, _) => ready()
+        ? builder()
+        : Scaffold(
+            appBar: AppBar(
+              title: Text(
+                title,
+                style: Theme.of(context).textTheme.titleLarge
+                    ?.copyWith(fontWeight: FontWeight.w800),
+              ),
+            ),
+            body: Center(
+              child: appData.loading
+                  ? const MooverMascot(mood: MascotMood.loading)
+                  : ErrorView(
+                      message: '$title belum bisa dimuat.',
+                      onRetry: appData.load,
+                    ),
+            ),
+          ),
+  );
+}
+
 class _MenuGroup extends StatelessWidget {
   const _MenuGroup(this.title, this.tone, this.items);
 
@@ -331,19 +372,31 @@ class _MenuGroup extends StatelessWidget {
                         'Time Log' => () => _openTimeLog(context),
                         'Kendaraan' => () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
-                            builder: (_) =>
-                                VehicleScreen(vehicle: appData.myVehicle),
+                            builder: (_) => _FromServer(
+                              title: 'Kendaraan',
+                              ready: () => appData.vehicleReady,
+                              builder: () =>
+                                  VehicleScreen(vehicle: appData.myVehicle),
+                            ),
                           ),
                         ),
                         'Bantuan & FAQ' => () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
-                            builder: (_) => FaqScreen(faqs: appData.faqList),
+                            builder: (_) => _FromServer(
+                              title: 'Bantuan & FAQ',
+                              ready: () => appData.supportReady,
+                              builder: () => FaqScreen(faqs: appData.faqList),
+                            ),
                           ),
                         ),
                         'Hubungi support' => () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
-                            builder: (_) =>
-                                SupportScreen(contacts: appData.contactList),
+                            builder: (_) => _FromServer(
+                              title: 'Hubungi support',
+                              ready: () => appData.supportReady,
+                              builder: () =>
+                                  SupportScreen(contacts: appData.contactList),
+                            ),
                           ),
                         ),
                         _ => () => _notYet(context, label),

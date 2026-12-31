@@ -104,7 +104,7 @@ typedef SessionStore = ({
 class Session extends ChangeNotifier {
   Session({HttpCall? http, SessionStore? store})
     : _http = http ?? ioCall,
-      _store = store ?? _secureStore();
+      _store = store ?? secureStore('moover_session');
 
   final HttpCall _http;
   final SessionStore _store;
@@ -307,9 +307,8 @@ class Session extends ChangeNotifier {
 
 Session session = Session();
 
-SessionStore _secureStore() {
+SessionStore secureStore(String key) {
   const storage = FlutterSecureStorage();
-  const key = 'moover_session';
   return (
     read: () => storage.read(key: key),
     write: (v) => storage.write(key: key, value: v),

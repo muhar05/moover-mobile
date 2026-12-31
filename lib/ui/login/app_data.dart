@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' show IconData;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -8,6 +11,11 @@ import '../trip/trip_detail_screen.dart' show cancelReasons;
 import 'session.dart';
 
 class AppData extends ChangeNotifier {
+  AppData({SessionStore? referenceStore})
+    : _referenceStore = referenceStore ?? secureStore('moover_reference');
+
+  final SessionStore _referenceStore;
+
   Map<String, Object?>? _me, _vehicle, _reference, _support;
   bool _vehicleMissing = false;
   bool _loading = false;
@@ -21,6 +29,7 @@ class AppData extends ChangeNotifier {
   Future<void> load() async {
     _loading = true;
     notifyListeners();
+    unawaited(_restoreReference());
     Future<Map<String, Object?>?> get(String path) async {
       try {
         return await session.authed('GET', path) as Map<String, Object?>?;
@@ -46,6 +55,25 @@ class AppData extends ChangeNotifier {
     _support = r[3] ?? _support;
     _loading = false;
     notifyListeners();
+    if (r[2] case final reference?) {
+      try {
+        await _referenceStore.write(jsonEncode(reference));
+      } on Object catch (e) {
+        debugPrint('Referensi gagal disimpan: ${e.runtimeType}');
+      }
+    }
+  }
+
+  Future<void> _restoreReference() async {
+    if (_reference != null) return;
+    try {
+      final raw = await _referenceStore.read();
+      if (raw == null || _reference != null) return;
+      _reference = jsonDecode(raw) as Map<String, Object?>;
+      notifyListeners();
+    } on Object catch (e) {
+      debugPrint('Referensi tersimpan tidak terbaca: ${e.runtimeType}');
+    }
   }
 
   void clear() {
@@ -73,20 +101,27 @@ class AppData extends ChangeNotifier {
     if (h case {'start': final String start, 'end': final String end}) {
       return '${start.replaceAll(':', '.')}–${end.replaceAll(':', '.')}';
     }
-    return '07.30–16.30';
+    return _live ? '–' : '07.30–16.30';
   }
 
-  int get shiftEndMinutes {
+  /// Jam tutup "17.00"; null = belum diketahui.
+  String? get closingTime => switch (operatingHours.split('–').last) {
+    '' => null,
+    final t => t,
+  };
+
+  int? get shiftEndMinutes {
     final end = (_reference?['operating_hours'] as Map?)?['end'];
     if (end case final String e) {
       final [h, m] = e.split(':');
       return (int.tryParse(h) ?? 16) * 60 + (int.tryParse(m) ?? 30);
     }
-    return 16 * 60 + 30;
+    return _live ? null : 16 * 60 + 30;
   }
 
-  int get tripTarget =>
-      (_reference?['daily_trip_target'] as num?)?.toInt() ?? dailyTripTarget;
+  int? get tripTarget =>
+      (_reference?['daily_trip_target'] as num?)?.toInt() ??
+      (_live ? null : dailyTripTarget);
 
   List<String> get cancelReasonList =>
       _strings(_reference?['cancel_reasons']) ?? cancelReasons;

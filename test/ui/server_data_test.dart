@@ -214,7 +214,7 @@ void main() {
         clockIn: (at: DateTime(2030, 1, 2, 7), photo: null, point: null),
         clockOut: (at: DateTime(2030, 1, 2, h, m), photo: null, point: null),
       );
-      expect(isComplete(day(16, 45)), isTrue, reason: 'demo 16.30');
+      expect(isComplete(day(16, 45)), isTrue, reason: 'jam belum diketahui');
       await appData.load();
       expect(isComplete(day(16, 45)), isFalse);
       expect(isComplete(day(17, 0)), isTrue);
@@ -1082,5 +1082,57 @@ void main() {
       expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
       expect(find.text('Pilih kategori'), findsOneWidget);
     });
+  });
+
+  test(
+    'Time Log: status Lengkap mengikuti server, bukan hitungan HP',
+    () async {
+      Map<String, Object?> day(String date, String status) => {
+        'date': date,
+        'clock_in': punchJson('${date}T07:00:00+07:00'),
+        'clock_out': punchJson('${date}T16:45:00+07:00'),
+        'status': status,
+      };
+      api.overrides['/app/attendance'] = (_) => (
+        status: 200,
+        body: {
+          'items': [
+            day('2030-01-03', 'completed'),
+            day('2030-01-02', 'incomplete'),
+          ],
+          'page': 1,
+          'total': 2,
+        },
+      );
+      await loadAttendance();
+      expect(timeLogs().map(isComplete), [
+        true,
+        false,
+      ], reason: 'jam tak dikenal');
+      await appData.load();
+      expect(timeLogs().map(isComplete), [true, false], reason: 'tutup 17.00');
+    },
+  );
+
+  testWidgets('Beranda tanpa referensi: "–" dan tanpa target karangan', (
+    tester,
+  ) async {
+    api.offline = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: mooverTheme(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
+        home: const MainMenuScreen(),
+      ),
+    );
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump();
+    expect(find.text('Jam operasional –'), findsOneWidget);
+    expect(find.text('0 trip'), findsWidgets);
+    expect(find.textContaining('/30 trip'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 }

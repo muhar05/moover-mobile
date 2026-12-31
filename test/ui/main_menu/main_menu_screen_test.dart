@@ -1863,8 +1863,8 @@ void main() {
     final api = FakeApi();
     session = Session(http: api.call, store: MemoryStore().store);
     await tester.runAsync(() => session.login(fakePn, fakePassword));
-    appData = AppData();
-    addTearDown(() => appData = AppData());
+    appData = AppData(referenceStore: MemoryStore().store);
+    addTearDown(() => appData = AppData(referenceStore: MemoryStore().store));
     await tester.pumpWidget(app());
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.runAsync(() => appData.load());

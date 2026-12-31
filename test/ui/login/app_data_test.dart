@@ -9,13 +9,15 @@ import '../../fake_api.dart';
 void main() {
   late FakeApi api;
   late AppData data;
+  late MemoryStore reference;
 
   setUp(() async {
     api = FakeApi();
     session = Session(http: api.call, store: MemoryStore().store);
     await session.login(fakePn, fakePassword);
     api.calls.clear();
-    data = AppData();
+    reference = MemoryStore();
+    data = AppData(referenceStore: reference.store);
   });
 
   test('login, belum dimuat: tanpa kendaraan/kontak/FAQ/kategori contoh '
@@ -25,7 +27,37 @@ void main() {
     expect(data.contactList, isEmpty);
     expect(data.faqList, isEmpty);
     expect(data.reimburseCategoryList, isEmpty);
+    expect((data.operatingHours, data.closingTime), ('–', null));
+    expect((data.shiftEndMinutes, data.tripTarget), (null, null));
   });
+
+  test(
+    'jam operasional & target terakhir dipakai saat dibuka offline',
+    () async {
+      await data.load();
+      final reopened = AppData(referenceStore: reference.store);
+      api.offline = true;
+      await reopened.load();
+      expect(reopened.operatingHours, '08.00–17.00');
+      expect(reopened.closingTime, '17.00');
+      expect((reopened.shiftEndMinutes, reopened.tripTarget), (17 * 60, 2));
+      expect(reopened.reimburseCategoryList, [('CAT-TOL', 'Tol')]);
+      expect(reopened.vehicleReady, isFalse, reason: 'hanya referensi');
+
+      api.offline = false;
+      api.overrides['/app/reference'] = (_) =>
+          (status: 200, body: {...fakeReferenceJson, 'daily_trip_target': 7});
+      final again = AppData(referenceStore: reference.store);
+      await again.load();
+      expect(again.tripTarget, 7, reason: 'server menang atas simpanan');
+
+      reference.value = '{rusak';
+      api.offline = true;
+      final broken = AppData(referenceStore: reference.store);
+      await broken.load();
+      expect(broken.operatingHours, '–');
+    },
+  );
 
   test('tanpa sesi (tes): nilai demo', () async {
     await session.logout();
@@ -90,7 +122,7 @@ void main() {
     await data.load();
     expect(data.myVehicle?.plate, 'B 1111 UJI');
     data.clear();
-    expect(data.operatingHours, '07.30–16.30');
+    expect(data.operatingHours, '–');
   });
 
   test('kontak server → ikon + cara buka (wa.me / mailto / tel)', () async {
@@ -123,6 +155,6 @@ void main() {
     await data.load();
     data.clear();
     expect(data.myVehicle, isNull);
-    expect(data.tripTarget, dailyTripTarget);
+    expect(data.tripTarget, isNull);
   });
 }

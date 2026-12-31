@@ -57,6 +57,7 @@ void leaveToLogin(NavigatorState nav, {String? message}) {
   clearServerTrips();
   clockIn.value = clockOut.value = null;
   serverTimeLogs.value = null;
+  serverComplete.clear();
   appData.clear();
   reimburseStore.clear();
   unawaited(deleteAllReceiptPhotos());

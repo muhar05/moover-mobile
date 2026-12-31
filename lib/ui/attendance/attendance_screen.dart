@@ -194,9 +194,9 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     final textTheme = Theme.of(context).textTheme;
     final shot = _shotAt;
     final kind = widget.clockOut ? 'clock-out' : 'clock-in';
+    final end = appData.shiftEndMinutes;
     final early =
-        widget.clockOut &&
-        _now.hour * 60 + _now.minute < appData.shiftEndMinutes;
+        widget.clockOut && end != null && _now.hour * 60 + _now.minute < end;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -299,7 +299,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                     point: _server ? _point : null,
                     error: _sendError,
                     warning: early
-                        ? 'Sebelum ${appData.operatingHours.split('–').last}: '
+                        ? 'Sebelum ${appData.closingTime}: '
                               'status kehadiran hari ini Tidak Lengkap.'
                         : null,
                     action: shot == null

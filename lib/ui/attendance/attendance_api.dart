@@ -42,10 +42,16 @@ Future<void> loadAttendance() async {
       session.authed('GET', '/app/attendance?page_size=60'),
     ]);
     applyAttendanceDay(today);
-    serverTimeLogs.value = [
-      for (final d in (history! as Map)['items'] as List)
-        if (_day(d) case (final i?, final o?)) (clockIn: i, clockOut: o),
-    ];
+    final logs = <TimeLog>[];
+    for (final d in (history! as Map)['items'] as List) {
+      if (_day(d) case (final i?, final o?)) {
+        logs.add((clockIn: i, clockOut: o));
+        if ((d as Map)['status'] case final String status) {
+          serverComplete[i.at] = status == 'completed';
+        }
+      }
+    }
+    serverTimeLogs.value = logs;
   } on ApiException catch (e) {
     debugPrint('Absensi belum dimuat: ${e.code}');
   }

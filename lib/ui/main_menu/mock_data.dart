@@ -246,6 +246,9 @@ final pastTimeLogs = <TimeLog>[
   ),
 ];
 
+/// Lengkap/Tidak Lengkap dari server per waktu clock-in.
+final serverComplete = <DateTime, bool>{};
+
 final serverTimeLogs = ValueNotifier<List<TimeLog>?>(null);
 
 List<TimeLog> timeLogs() {

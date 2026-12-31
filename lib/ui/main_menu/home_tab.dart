@@ -87,8 +87,14 @@ class _HomeTabState extends State<_HomeTab> {
                     : 'Clock-in ${formatHm(inAt)} WIB',
                 clockedIn: inAt != null,
                 operatingHours: 'Jam operasional ${appData.operatingHours}',
-                progress: done / appData.tripTarget,
-                progressLabel: '$done/${appData.tripTarget} trip',
+                progress: switch (appData.tripTarget) {
+                  final target? when target > 0 => done / target,
+                  _ => 0,
+                },
+                progressLabel: switch (appData.tripTarget) {
+                  final target? => '$done/$target trip',
+                  null => '$done trip',
+                },
               );
             },
           ),

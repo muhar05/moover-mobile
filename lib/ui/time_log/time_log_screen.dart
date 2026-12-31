@@ -13,8 +13,11 @@ import '../main_menu/mock_data.dart';
 const shiftEnd = 16 * 60 + 30;
 const _shiftMinutes = 9 * 60;
 
-bool isComplete(TimeLog l) =>
-    l.clockOut.at.hour * 60 + l.clockOut.at.minute >= appData.shiftEndMinutes;
+bool isComplete(TimeLog l) {
+  if (serverComplete[l.clockIn.at] case final fromServer?) return fromServer;
+  final end = appData.shiftEndMinutes;
+  return end == null || l.clockOut.at.hour * 60 + l.clockOut.at.minute >= end;
+}
 
 (String, StatusTone) attendanceStatus(TimeLog l) => isComplete(l)
     ? ('Lengkap', StatusTone.ok)
@@ -243,7 +246,7 @@ class _DayCard extends StatelessWidget {
                 complete
                     ? 'Shift penuh'
                     : 'Clock-out sebelum '
-                          '${appData.operatingHours.split('–').last}',
+                          '${appData.closingTime ?? 'jam tutup'}',
                 style: textTheme.bodySmall?.copyWith(
                   color: MooverColors.textMuted,
                 ),

@@ -14,6 +14,7 @@ import '../faq/faq_screen.dart';
 import '../login/login_screen.dart';
 import '../login/app_data.dart';
 import '../login/session.dart';
+import '../onboarding/onboarding_screen.dart';
 import '../profile/profile_screen.dart';
 import '../reimburse/reimburse_detail_screen.dart';
 import '../reimburse/reimburse_store.dart';
@@ -102,6 +103,9 @@ class _MainMenuScreenState extends State<MainMenuScreen>
       appData.load();
       loadAttendance();
       loadServerTrips();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) showOnboardingOnce(context);
+      });
     }
     activeTrip.addListener(_track);
     _track();

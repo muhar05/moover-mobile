@@ -616,7 +616,7 @@ void main() {
     }
     const groups = {
       'Kerja': ['Kendaraan', 'Time Log'],
-      'Bantuan': ['Bantuan & FAQ', 'Hubungi support'],
+      'Bantuan': ['Panduan aplikasi', 'Bantuan & FAQ', 'Hubungi support'],
     };
     expect(
       tester.getTopLeft(find.text('Rating layanan')).dy,

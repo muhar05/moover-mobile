@@ -23,6 +23,7 @@ class _AccountTab extends StatelessWidget {
     (LucideIcons.history, 'Time Log', 'Riwayat clock-in dan clock-out'),
   ];
   static const _support = <_Menu>[
+    (LucideIcons.bookOpen, 'Panduan aplikasi', 'Cara pakai dan izin HP'),
     (LucideIcons.circleHelp, 'Bantuan & FAQ', 'Jawaban pertanyaan umum'),
     (LucideIcons.headset, 'Hubungi support', 'WhatsApp, email, atau telepon'),
   ];
@@ -370,6 +371,7 @@ class _MenuGroup extends StatelessWidget {
                     child: InkWell(
                       onTap: switch (label) {
                         'Time Log' => () => _openTimeLog(context),
+                        'Panduan aplikasi' => () => openOnboarding(context),
                         'Kendaraan' => () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
                             builder: (_) => _FromServer(
